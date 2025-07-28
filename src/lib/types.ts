@@ -1,0 +1,68 @@
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string;
+  role: 'admin' | 'teacher' | 'parent';
+};
+
+export type Teacher = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  phoneNumbers: string[];
+  subject: string;
+  department: string;
+  hireDate: string;
+  salaryGradeId: string;
+  avatarUrl: string;
+};
+
+export type SalaryGrade = {
+  id: string;
+  level: number;
+  name: string;
+  rate: number;
+};
+
+export type Student = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  classId: string;
+  avatarUrl: string;
+};
+
+export type Class = {
+  id: string;
+  name: string;
+  teacherId: string;
+};
+
+export type AttendanceRecord = {
+  id: string;
+  studentId: string;
+  date: string;
+  period: number;
+  status: 'present' | 'absent' | 'late';
+  notes?: string;
+};
+
+export type TimetableEntry = {
+  id: string;
+  day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+  period: number;
+  classId: string;
+  subject: string;
+  teacherId: string;
+};
+
+export type Notification = {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  read: boolean;
+  type: 'alert' | 'info' | 'request';
+}
