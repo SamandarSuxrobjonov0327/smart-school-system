@@ -77,7 +77,7 @@ export function AppSidebar() {
                 <CollapsibleContent>
                   {item.items.map((subItem) => (
                     <SidebarMenuItem key={subItem.href}>
-                      <Link href={subItem.href} legacyBehavior passHref>
+                      <Link href={subItem.href}>
                         <SidebarMenuButton
                           isActive={isActive(subItem.href)}
                           tooltip={subItem.label}
@@ -93,7 +93,7 @@ export function AppSidebar() {
               </Collapsible>
             ) : (
               <SidebarMenuItem key={item.href}>
-                <Link href={item.href} legacyBehavior passHref>
+                <Link href={item.href}>
                   <SidebarMenuButton isActive={isActive(item.href)} tooltip={item.label} className="justify-start">
                     <item.icon />
                     <span>{item.label}</span>
