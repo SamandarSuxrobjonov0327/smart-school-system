@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-// import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
+import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -84,10 +84,9 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             const studentStatuses = [...newAttendance[studentId]];
             studentStatuses[periodIndex] = status;
 
-            if (status === 'present') {
-                for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
-                    studentStatuses[i] = 'present';
-                }
+            // When a status is set, propagate it to subsequent periods for that day
+            for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
+                studentStatuses[i] = status;
             }
 
             newAttendance[studentId] = studentStatuses;
@@ -103,6 +102,30 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             date: date.toISOString().split('T')[0],
             records: attendance
         });
+
+        // Demo of the AI reasoning flow
+        // try {
+        //     const result = await attendanceReasoning({
+        //         teacherId: 'teacher-01',
+        //         studentId: 'student-01',
+        //         lessonTime: '2024-08-12 14:00',
+        //         absenceReason: 'Teacher not present'
+        //     });
+        //     if (result.flagForReview) {
+        //         toast({
+        //             variant: "destructive",
+        //             title: "Review Flagged by AI",
+        //             description: result.reasoning,
+        //         });
+        //     }
+        // } catch (e) {
+        //     console.error(e);
+        //     toast({
+        //         variant: "destructive",
+        //         title: "Error",
+        //         description: "Could not get reasoning from AI.",
+        //     });
+        // }
 
         await new Promise(resolve => setTimeout(resolve, 1500));
         
