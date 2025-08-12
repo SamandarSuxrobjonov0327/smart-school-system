@@ -4,38 +4,39 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { TimetableEntry, Class, Teacher } from "@/lib/types";
+import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
+
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Users } from "lucide-react";
+import { ClassTimetable } from "@/components/timetable/class-timetable";
+import { AnimatePresence, motion } from "framer-motion";
 
 export default function TimetablePage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [classes, setClasses] = useState<Class[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
+    const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-
-    const timeSlots = [
-        "08:20 - 09:05", "09:15 - 10:00", "10:10 - 10:55", "11:05 - 11:50",
-        "12:00 - 12:45", "12:55 - 13:40", "13:50 - 14:35", "14:45 - 15:30"
-    ];
-    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+    const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
     useEffect(() => {
       const fetchData = async () => {
         setIsLoading(true);
         try {
-          const [timetableSnapshot, classesSnapshot, teachersSnapshot] = await Promise.all([
+          const [timetableSnapshot, classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
             getDocs(collection(db, "timetables")),
             getDocs(collection(db, "classes")),
-            getDocs(collection(db, "teachers"))
+            getDocs(collection(db, "teachers")),
+            getDocs(collection(db, "students"))
           ]);
 
           setTimetable(timetableSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry)));
-          setClasses(classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
+          setClasses(classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)).sort((a, b) => a.name.localeCompare(b.name)));
           setTeachers(teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+          setStudents(studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
 
         } catch (error) {
           console.error("Error fetching timetable data: ", error);
@@ -46,68 +47,99 @@ export default function TimetablePage() {
       fetchData();
     }, []);
 
-    const getEntry = (day: string, period: number) => {
-        return timetable.find(e => e.day === day && e.period === period);
+    const getTeacherName = (teacherId: string) => {
+        const teacher = teachers.find(t => t.id === teacherId);
+        return teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A';
+    }
+
+    const getStudentCount = (classId: string) => {
+        return students.filter(s => s.classId === classId).length;
     }
     
-    const getClassName = (classId: string) => classes.find(c => c.id === classId)?.name || 'N/A';
-    const getTeacherName = (teacherId: string) => teachers.find(t => t.id === teacherId)?.lastName || 'N/A';
+    const handleViewTimetable = (classId: string) => {
+        setSelectedClassId(prevId => (prevId === classId ? null : classId));
+    }
+    
+    const selectedClass = classes.find(c => c.id === selectedClassId);
+
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Timetable">
         <Button>Create/Edit Timetable</Button>
       </PageHeader>
+
       <Card>
         <CardHeader>
-          <CardTitle>School Timetable</CardTitle>
-          <CardDescription>
-            Weekly schedule for all classes. The system will warn about conflicts during creation.
-          </CardDescription>
+            <CardTitle>Select a Class</CardTitle>
+            <CardDescription>Click "View Timetable" to see the weekly schedule for a specific class.</CardDescription>
         </CardHeader>
         <CardContent>
-            <div className="overflow-x-auto">
-              <Table className="border">
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="min-w-[120px]">Time</TableHead>
-                        {days.map(day => <TableHead key={day} className="min-w-[150px]">{day}</TableHead>)}
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {isLoading ? (
-                      Array.from({ length: timeSlots.length }).map((_, i) => (
-                        <TableRow key={i}>
-                          <TableCell><Skeleton className="h-12 w-full" /></TableCell>
-                          {days.map(day => <TableCell key={day}><Skeleton className="h-12 w-full" /></TableCell>)}
-                        </TableRow>
-                      ))
-                    ) : (
-                      timeSlots.map((slot, index) => (
-                        <TableRow key={slot}>
-                            <TableCell className="font-medium">{slot}</TableCell>
-                            {days.map(day => {
-                                const entry = getEntry(day, index + 1);
-                                return (
-                                    <TableCell key={day}>
-                                        {entry ? (
-                                            <div className="p-2 rounded-lg bg-secondary text-secondary-foreground">
-                                                <p className="font-bold">{getClassName(entry.classId)}</p>
-                                                <p>{entry.subject}</p>
-                                                <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
-                                            </div>
-                                        ) : null}
-                                    </TableCell>
-                                )
-                            })}
-                        </TableRow>
-                      ))
-                    )}
-                </TableBody>
-              </Table>
-            </div>
+            {isLoading ? (
+                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Card key={i}>
+                            <CardHeader>
+                                <Skeleton className="h-6 w-2/4" />
+                                <Skeleton className="h-4 w-3/4" />
+                            </CardHeader>
+                            <CardContent>
+                                <Skeleton className="h-4 w-1/3" />
+                            </CardContent>
+                            <CardFooter>
+                                <Skeleton className="h-10 w-full" />
+                            </CardFooter>
+                        </Card>
+                    ))}
+                </div>
+            ) : classes.length === 0 ? (
+                 <div className="text-center text-muted-foreground py-12">No classes found.</div>
+            ) : (
+                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {classes.map((c) => (
+                        <Card key={c.id}>
+                            <CardHeader>
+                                <CardTitle className="font-headline">{c.name}</CardTitle>
+                                <CardDescription>Class Teacher: {getTeacherName(c.teacherId)}</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center text-muted-foreground">
+                                    <Users className="w-4 h-4 mr-2" />
+                                    <span>{getStudentCount(c.id)} students</span>
+                                </div>
+                            </CardContent>
+                            <CardFooter>
+                                <Button 
+                                    onClick={() => handleViewTimetable(c.id)} 
+                                    className="w-full"
+                                    variant={selectedClassId === c.id ? 'secondary' : 'default'}
+                                >
+                                    {selectedClassId === c.id ? 'Hide Timetable' : 'View Timetable'}
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
+                </div>
+            )}
         </CardContent>
       </Card>
+      
+        <AnimatePresence>
+          {selectedClassId && selectedClass && (
+              <motion.div
+                  initial={{ opacity: 0, y: -20, height: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto' }}
+                  exit={{ opacity: 0, y: -20, height: 0 }}
+                  transition={{ duration: 0.3, ease: 'easeInOut' }}
+              >
+                  <ClassTimetable
+                      classData={selectedClass}
+                      timetableEntries={timetable.filter(e => e.classId === selectedClassId)}
+                      teachers={teachers}
+                  />
+              </motion.div>
+          )}
+        </AnimatePresence>
     </div>
   );
 }
