@@ -82,7 +82,7 @@ export default function KitchenSchedulePage() {
   }, []);
 
   useEffect(() => {
-    constfetchAll = async () => {
+    const fetchAll = async () => {
         setIsLoading(true);
         await Promise.all([fetchPresentStudents(), fetchData()]);
         setIsLoading(false);
