@@ -1,8 +1,9 @@
 
 "use client";
 
+import * as React from "react";
 import { useState } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { collection, doc, writeBatch, query, where, getDocs } from "firebase/firestore";
@@ -64,7 +65,6 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
     defaultValues: {
       schedule: getInitialSchedule(),
     },
-    // Rerender when schedule is changed
   });
   
   React.useEffect(() => {
