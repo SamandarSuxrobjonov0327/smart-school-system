@@ -70,11 +70,11 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
       firstName: teacher.firstName || "",
       lastName: teacher.lastName || "",
       email: teacher.email || "",
-      dateOfBirth: format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') || "",
+      dateOfBirth: teacher.dateOfBirth ? format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') : "",
       phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers[0] : "",
       subject: teacher.subject || "",
       department: teacher.department || "",
-      hireDate: format(new Date(teacher.hireDate), 'dd.MM.yyyy') || "",
+      hireDate: teacher.hireDate ? format(new Date(teacher.hireDate), 'dd.MM.yyyy') : "",
       salaryGradeId: teacher.salaryGradeId || "",
     }
   });
