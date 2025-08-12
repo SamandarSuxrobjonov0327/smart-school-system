@@ -82,3 +82,10 @@ export type KitchenMenu = {
     snack: string;
     dinner: string;
 }
+
+export type KitchenDuty = {
+    id: string; // e.g., 'Monday_breakfast'
+    day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+    meal: 'breakfast' | 'lunch' | 'snack' | 'dinner';
+    teacherIds: string[];
+}

@@ -4,40 +4,41 @@
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { format } from "date-fns";
-import { UtensilsCrossed, Edit } from "lucide-react";
+import { UtensilsCrossed, Edit, Users } from "lucide-react";
 
 import { db } from "@/lib/firebase";
-import type { AttendanceRecord, KitchenMenu } from "@/lib/types";
+import type { AttendanceRecord, KitchenMenu, KitchenDuty, Teacher } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EditMenuDialog } from "@/components/kitchen/edit-menu-dialog";
+import { EditDutyDialog } from "@/components/kitchen/edit-duty-dialog";
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const mealTimes = ["breakfast", "lunch", "snack", "dinner"];
 
 export default function KitchenSchedulePage() {
   const [menu, setMenu] = useState<KitchenMenu[]>([]);
+  const [duties, setDuties] = useState<KitchenDuty[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [presentStudents, setPresentStudents] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [isMenuLoading, setIsMenuLoading] = useState(true);
+  const [isDataLoading, setIsDataLoading] = useState(true);
 
   const fetchPresentStudents = useCallback(async () => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     try {
       const attendanceSnapshot = await getDocs(query(collection(db, "attendance"), where("date", "==", todayStr)));
       
-      let totalPresent = 0;
-      let totalStudentsWithRecords = 0;
-      const studentSet = new Set<string>();
+      let studentSet = new Set<string>();
 
       if (!attendanceSnapshot.empty) {
         const attendanceDocs = attendanceSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
         
         for (const record of attendanceDocs) {
              const studentIds = Object.keys(record.records);
-             totalStudentsWithRecords += studentIds.length;
              for (const studentId of studentIds) {
                 const status = record.records[studentId]?.[0]; // Check first period status
                 if (status === 'present' || status === 'late') {
@@ -53,36 +54,56 @@ export default function KitchenSchedulePage() {
     }
   }, []);
 
-  const fetchMenu = useCallback(async () => {
-    setIsMenuLoading(true);
+  const fetchData = useCallback(async () => {
+    setIsDataLoading(true);
     try {
-        const menuData: KitchenMenu[] = [];
-        for (const day of daysOfWeek) {
-            const docRef = doc(db, "kitchenMenu", day);
-            const docSnap = await getDoc(docRef);
+        const [menuSnapshot, dutiesSnapshot, teachersSnapshot] = await Promise.all([
+            Promise.all(daysOfWeek.map(day => getDoc(doc(db, "kitchenMenu", day)))),
+            getDocs(collection(db, "kitchenDuties")),
+            getDocs(collection(db, "teachers"))
+        ]);
+        
+        const menuData = menuSnapshot.map(docSnap => {
             if (docSnap.exists()) {
-                menuData.push({ id: docSnap.id, ...docSnap.data() } as KitchenMenu);
-            } else {
-                menuData.push({ id: day, day, breakfast: '-', lunch: '-', snack: '-', dinner: '-' });
+                return { id: docSnap.id, ...docSnap.data() } as KitchenMenu;
             }
-        }
+            return { id: docSnap.id, day: docSnap.id, breakfast: '-', lunch: '-', snack: '-', dinner: '-' } as KitchenMenu;
+        });
         setMenu(menuData);
+
+        setDuties(dutiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as KitchenDuty)));
+        setTeachers(teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+
     } catch (error) {
-        console.error("Error fetching menu:", error);
+        console.error("Error fetching kitchen data:", error);
     } finally {
-        setIsMenuLoading(false);
+        setIsDataLoading(false);
     }
   }, []);
 
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    await Promise.all([fetchPresentStudents(), fetchMenu()]);
-    setIsLoading(false);
-  }, [fetchPresentStudents, fetchMenu]);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    constfetchAll = async () => {
+        setIsLoading(true);
+        await Promise.all([fetchPresentStudents(), fetchData()]);
+        setIsLoading(false);
+    }
+    fetchAll();
+  }, [fetchPresentStudents, fetchData]);
+  
+  const getTeacherName = (teacherId: string) => {
+    const teacher = teachers.find(t => t.id === teacherId);
+    return teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A';
+  }
+
+  const getDutyTeachers = (day: string, meal: string) => {
+    const duty = duties.find(d => d.day === day && d.meal === meal);
+    if (!duty || !duty.teacherIds) return ["-", "-"];
+    return [
+      getTeacherName(duty.teacherIds[0]),
+      duty.teacherIds[1] ? getTeacherName(duty.teacherIds[1]) : "-"
+    ];
+  };
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -114,7 +135,7 @@ export default function KitchenSchedulePage() {
               The planned menu for the school kitchen for the week.
             </CardDescription>
           </div>
-          <EditMenuDialog currentMenu={menu} onMenuUpdated={fetchMenu}>
+          <EditMenuDialog currentMenu={menu} onMenuUpdated={fetchData}>
             <Button variant="outline">
               <Edit className="mr-2 h-4 w-4" />
               Edit Menu
@@ -122,7 +143,7 @@ export default function KitchenSchedulePage() {
           </EditMenuDialog>
         </CardHeader>
         <CardContent>
-            {isMenuLoading ? (
+            {isDataLoading ? (
                  <Table>
                     <TableHeader>
                         <TableRow>
@@ -171,6 +192,57 @@ export default function KitchenSchedulePage() {
             )}
         </CardContent>
       </Card>
+      
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Weekly Teacher Duty Roster</CardTitle>
+            <CardDescription>
+              Teachers assigned to supervise meal times.
+            </CardDescription>
+          </div>
+           <EditDutyDialog currentDuties={duties} teachers={teachers} onDutyUpdated={fetchData}>
+            <Button variant="outline">
+                <Users className="mr-2 h-4 w-4" />
+                Edit Duty Roster
+            </Button>
+          </EditDutyDialog>
+        </CardHeader>
+        <CardContent>
+            {isDataLoading ? (
+                <Skeleton className="h-48 w-full" />
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-[150px]">Day</TableHead>
+                            <TableHead>Breakfast</TableHead>
+                            <TableHead>Lunch</TableHead>
+                            <TableHead>Snack</TableHead>
+                            <TableHead>Dinner</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {daysOfWeek.map(day => (
+                            <TableRow key={day}>
+                                <TableCell className="font-semibold">{day}</TableCell>
+                                {mealTimes.map(meal => {
+                                    const [teacher1, teacher2] = getDutyTeachers(day, meal);
+                                    return (
+                                        <TableCell key={meal}>
+                                            <div>{teacher1}</div>
+                                            <div>{teacher2}</div>
+                                        </TableCell>
+                                    )
+                                })}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </CardContent>
+      </Card>
+
     </div>
   );
 }
