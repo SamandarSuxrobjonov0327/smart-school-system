@@ -13,8 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { mockSalaryGrades } from '@/lib/mock-data';
-import type { Teacher, TimetableEntry, AttendanceRecord } from '@/lib/types';
+import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 
 
@@ -48,7 +47,7 @@ export default function PayrollPage() {
             const startDateString = format(startDate, 'yyyy-MM-dd');
             const endDateString = format(endDate, 'yyyy-MM-dd');
 
-            const [teachersSnap, timetableSnap, attendanceSnap] = await Promise.all([
+            const [teachersSnap, timetableSnap, attendanceSnap, salaryGradesSnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "timetables")),
                 getDocs(query(
@@ -56,15 +55,20 @@ export default function PayrollPage() {
                     where("date", ">=", startDateString),
                     where("date", "<=", endDateString)
                 )),
+                getDocs(collection(db, "salaryGrades"))
             ]);
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
+            const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
             
-            const attendanceByDate: Record<string, AttendanceRecord> = {};
+            const attendanceByDate: Record<string, AttendanceRecord[]> = {};
             attendanceSnap.docs.forEach(doc => {
                 const data = doc.data() as AttendanceRecord;
-                attendanceByDate[data.date] = data;
+                if (!attendanceByDate[data.date]) {
+                    attendanceByDate[data.date] = [];
+                }
+                attendanceByDate[data.date].push(data);
             });
 
             const salaryByTeacher: Record<string, number> = {};
@@ -73,44 +77,48 @@ export default function PayrollPage() {
             for (const day of monthDays) {
                 const dayName = dayMap[getDay(day)];
                 const dateString = format(day, 'yyyy-MM-dd');
-                const attendanceRecord = attendanceByDate[dateString];
+                const dayAttendanceRecords = attendanceByDate[dateString];
                 
-                if (!attendanceRecord) continue;
+                if (!dayAttendanceRecords || dayAttendanceRecords.length === 0) continue;
 
-                const classTimetable = timetable.filter(t => t.classId === attendanceRecord.classId && t.day === dayName);
-                if (classTimetable.length === 0) continue;
+                for (const attendanceRecord of dayAttendanceRecords) {
+                    const classId = attendanceRecord.classId;
+                    const classTimetable = timetable.filter(t => t.classId === classId && t.day === dayName);
 
-                const studentIds = Object.keys(attendanceRecord.records);
-                if (studentIds.length === 0) continue;
-                
-                const maxPeriods = Math.max(...Object.values(attendanceRecord.records).map(r => r.length));
+                    if (classTimetable.length === 0) continue;
 
-                for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) {
-                    const lesson = classTimetable.find(l => l.period === periodIndex + 1);
-                    if (!lesson) continue;
+                    const studentIds = Object.keys(attendanceRecord.records);
+                    if (studentIds.length === 0) continue;
+                    
+                    const maxPeriods = Math.max(0, ...Object.values(attendanceRecord.records).map(r => r ? r.length : 0));
 
-                    let presentStudentCount = 0;
-                    for (const studentId of studentIds) {
-                        const status = attendanceRecord.records[studentId]?.[periodIndex];
-                        if (status === 'present' || status === 'late') {
-                            presentStudentCount++;
+                    for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) {
+                        const lesson = classTimetable.find(l => l.period === periodIndex + 1);
+                        if (!lesson) continue;
+
+                        let presentStudentCount = 0;
+                        for (const studentId of studentIds) {
+                            const status = attendanceRecord.records[studentId]?.[periodIndex];
+                            if (status === 'present' || status === 'late') {
+                                presentStudentCount++;
+                            }
                         }
-                    }
 
-                    if (presentStudentCount > 0) {
-                        const teacher = teachers.find(t => t.id === lesson.teacherId);
-                        if (teacher) {
-                            const salaryGrade = mockSalaryGrades.find(sg => sg.id === teacher.salaryGradeId);
-                            const rate = salaryGrade?.rate || 0;
-                            const lessonSalary = presentStudentCount * rate;
-                            salaryByTeacher[teacher.id] = (salaryByTeacher[teacher.id] || 0) + lessonSalary;
+                        if (presentStudentCount > 0) {
+                            const teacher = teachers.find(t => t.id === lesson.teacherId);
+                            if (teacher) {
+                                const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                                const rate = salaryGrade?.rate || 0;
+                                const lessonSalary = presentStudentCount * rate;
+                                salaryByTeacher[teacher.id] = (salaryByTeacher[teacher.id] || 0) + lessonSalary;
+                            }
                         }
                     }
                 }
             }
             
             const payrollData = teachers.map(teacher => {
-                const salaryGrade = mockSalaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
                 const totalSalary = salaryByTeacher[teacher.id] || 0;
                 return {
                     teacherId: teacher.id,
