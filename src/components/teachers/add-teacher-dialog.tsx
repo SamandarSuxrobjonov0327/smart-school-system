@@ -64,9 +64,14 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
   const form = useForm<TeacherFormData>({
     resolver: zodResolver(teacherSchema),
     defaultValues: {
-      phoneNumbers: "",
+      firstName: "",
+      lastName: "",
       dateOfBirth: "",
+      phoneNumbers: "",
+      subject: "",
+      department: "",
       hireDate: "",
+      salaryGradeId: "",
     }
   });
 
