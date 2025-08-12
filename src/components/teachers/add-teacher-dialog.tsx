@@ -5,9 +5,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { PlusCircle } from "lucide-react";
 import { parse } from "date-fns";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { SalaryGrade } from "@/lib/types";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -98,19 +99,22 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
   const onSubmit = async (data: TeacherFormData) => {
     setIsSubmitting(true);
     try {
+      // 1. Create user in Firebase Authentication
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      // 2. Save teacher data to Firestore with the same UID
       const dateOfBirthDate = parse(data.dateOfBirth, 'dd.MM.yyyy', new Date());
       const hireDateDate = parse(data.hireDate, 'dd.MM.yyyy', new Date());
 
-      // NOTE: This only saves the data to Firestore.
-      // Actual Firebase Auth user creation should be handled on a secure backend.
-      await addDoc(collection(db, "teachers"), {
+      const teacherDocRef = doc(db, "teachers", user.uid);
+
+      await setDoc(teacherDocRef, {
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
-        // In a real app, do NOT save passwords in plaintext. This is for demonstration.
-        // The password should be used to create a user with Firebase Auth on the backend.
-        dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
-        hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
+        dateOfBirth: dateOfBirthDate.toISOString().split('T')[0],
+        hireDate: hireDateDate.toISOString().split('T')[0],
         phoneNumbers: [data.phoneNumbers],
         subject: data.subject,
         department: data.department,
@@ -120,17 +124,21 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
       
       toast({
         title: "Muvaffaqiyatli!",
-        description: "Yangi o'qituvchi tizimga qo'shildi.",
+        description: "Yangi o'qituvchi tizimga qo'shildi va akkaunti yaratildi.",
       });
       onTeacherAdded();
       setIsOpen(false);
       form.reset();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error adding teacher: ", error);
+      let description = "O'qituvchini qo'shishda xatolik yuz berdi.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "Bu email manzili allaqachon ro'yxatdan o'tgan.";
+      }
       toast({
         variant: "destructive",
         title: "Xatolik!",
-        description: "O'qituvchini qo'shishda xatolik yuz berdi.",
+        description: description,
       });
     } finally {
       setIsSubmitting(false);
@@ -149,7 +157,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
         <DialogHeader>
           <DialogTitle>Yangi o'qituvchi qo'shish</DialogTitle>
           <DialogDescription>
-            Yangi o'qituvchining ma'lumotlarini kiriting.
+            Yangi o'qituvchining ma'lumotlarini kiriting. Akkaunt avtomatik yaratiladi.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

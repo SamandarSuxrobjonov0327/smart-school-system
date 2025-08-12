@@ -3,7 +3,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserSwitch } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog } from "lucide-react"
 import { useState, useEffect } from "react"
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
@@ -214,7 +214,7 @@ export function AppSidebar() {
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64 mb-2 ml-2" side="top" align="start">
                 <DropdownMenuItem onSelect={() => setIsSwitchAccountOpen(true)}>
-                    <UserSwitch className="mr-2 h-4 w-4" />
+                    <UserCog className="mr-2 h-4 w-4" />
                     <span>Akkauntni almashtirish</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
