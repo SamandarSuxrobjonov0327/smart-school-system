@@ -46,33 +46,65 @@ export default function PayrollPage() {
         try {
             const startDate = startOfMonth(new Date(parseInt(selectedYear), parseInt(selectedMonth)));
             const endDate = endOfMonth(startDate);
+            const dateRange = eachDayOfInterval({ start: startDate, end: endDate });
+            const dateStrings = dateRange.map(d => format(d, 'yyyy-MM-dd'));
 
-            const [teachersSnap, timetableSnap] = await Promise.all([
+            const [teachersSnap, timetableSnap, attendanceSnap, classesSnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "timetables")),
+                getDocs(query(collection(db, "attendance"), where("date", "in", dateStrings))),
+                getDocs(collection(db, "classes")),
             ]);
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
+            const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+            const attendanceRecords = attendanceSnap.docs.map(doc => doc.data() as AttendanceRecord);
             
-            const lessonsScheduledByTeacher: Record<string, number> = {};
+            // Map classId to its timetable entries for faster lookup
+            const timetableByClassId = timetable.reduce((acc, entry) => {
+                if (!acc[entry.classId]) {
+                    acc[entry.classId] = [];
+                }
+                acc[entry.classId].push(entry);
+                return acc;
+            }, {} as Record<string, TimetableEntry[]>);
 
-            const interval = eachDayOfInterval({ start: startDate, end: endDate });
+            const lessonsTaughtByTeacher: Record<string, number> = {};
 
-            for (const day of interval) {
+            // Iterate through each attendance record for the month
+            for (const record of attendanceRecords) {
+                const day = new Date(record.date + 'T00:00:00'); // Ensure correct date parsing
                 const dayName = dayMap[getDay(day)];
-                if (dayName === 'Sunday' || dayName === 'Saturday') continue;
+                const classTimetable = timetableByClassId[record.classId] || [];
+                const lessonsForDay = classTimetable.filter(entry => entry.day === dayName);
 
-                const lessonsForDay = timetable.filter(entry => entry.day === dayName);
+                // Check each period in the attendance record
+                const studentIds = Object.keys(record.records);
+                if (studentIds.length === 0) continue;
 
-                for (const lesson of lessonsForDay) {
-                     lessonsScheduledByTeacher[lesson.teacherId] = (lessonsScheduledByTeacher[lesson.teacherId] || 0) + 1;
+                for (let periodIndex = 0; periodIndex < 8; periodIndex++) { // 8 periods max
+                    let lessonWasTaught = false;
+                    for (const studentId of studentIds) {
+                        const status = record.records[studentId]?.[periodIndex];
+                        if (status === 'present' || status === 'late') {
+                            lessonWasTaught = true;
+                            break; // A single present/late student confirms the lesson was taught
+                        }
+                    }
+
+                    if (lessonWasTaught) {
+                        const lesson = lessonsForDay.find(l => l.period === periodIndex + 1);
+                        if (lesson) {
+                            lessonsTaughtByTeacher[lesson.teacherId] = (lessonsTaughtByTeacher[lesson.teacherId] || 0) + 1;
+                        }
+                    }
                 }
             }
             
             const payrollData = teachers.map(teacher => {
                 const salaryGrade = mockSalaryGrades.find(sg => sg.id === teacher.salaryGradeId);
-                const lessonsTaught = lessonsScheduledByTeacher[teacher.id] || 0;
+                const lessonsTaught = lessonsTaughtByTeacher[teacher.id] || 0;
                 const rate = salaryGrade?.rate || 0;
 
                 return {
@@ -86,11 +118,12 @@ export default function PayrollPage() {
             }).sort((a, b) => b.totalSalary - a.totalSalary);
 
             setReport(payrollData);
-            if (payrollData.length === 0) {
+            
+            if (attendanceSnap.empty) {
                  toast({
                     variant: "default",
                     title: "Hisobot bo'sh",
-                    description: "Tanlangan davr uchun dars jadvallari topilmadi.",
+                    description: "Tanlangan davr uchun davomat yozuvlari topilmadi. Hisob-kitob qilib bo'lmadi.",
                 });
             }
 
@@ -118,7 +151,7 @@ export default function PayrollPage() {
                 <CardHeader>
                     <CardTitle>Generate Payroll Report</CardTitle>
                     <CardDescription>
-                       Select a month and year to generate a payroll report based on scheduled lessons. For accurate calculation based on taught lessons, please ensure attendance is recorded.
+                       Select a month and year to generate a payroll report based on taught lessons (attendance records).
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -182,7 +215,7 @@ export default function PayrollPage() {
                     <CardHeader>
                         <CardTitle>Payroll for {months.find(m => m.value === selectedMonth)?.label} {selectedYear}</CardTitle>
                         <CardDescription>
-                            This report shows the calculated salary for each teacher based on scheduled lessons in the selected period.
+                            This report shows the calculated salary for each teacher based on actual lessons taught in the selected period.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -190,7 +223,7 @@ export default function PayrollPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Teacher</TableHead>
-                                    <TableHead className="text-center">Scheduled Lessons</TableHead>
+                                    <TableHead className="text-center">Taught Lessons</TableHead>
                                     <TableHead>Salary Grade</TableHead>
                                     <TableHead className="text-right">Rate (per lesson)</TableHead>
                                     <TableHead className="text-right">Total Salary</TableHead>
@@ -229,7 +262,6 @@ export default function PayrollPage() {
             )}
         </div>
     );
-
-    
+}
 
     
