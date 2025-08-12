@@ -21,6 +21,8 @@ import type { Teacher } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
 import { MoreHorizontal } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 
 export default function TeachersPage() {
