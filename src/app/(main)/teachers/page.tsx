@@ -2,12 +2,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlusCircle, MoreHorizontal } from "lucide-react";
 import { collection, getDocs } from "firebase/firestore";
 
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -22,26 +19,29 @@ import { db } from "@/lib/firebase";
 import { mockSalaryGrades } from "@/lib/mock-data";
 import type { Teacher } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
+import { MoreHorizontal } from "lucide-react";
+
 
 export default function TeachersPage() {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
-        const fetchTeachers = async () => {
-            setIsLoading(true);
-            try {
-                const querySnapshot = await getDocs(collection(db, "teachers"));
-                const teachersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
-                setTeachers(teachersData);
-            } catch (error) {
-                console.error("Error fetching teachers: ", error);
-                // Optionally, show a toast notification for the error
-            } finally {
-                setIsLoading(false);
-            }
-        };
+    const fetchTeachers = async () => {
+        setIsLoading(true);
+        try {
+            const querySnapshot = await getDocs(collection(db, "teachers"));
+            const teachersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+            setTeachers(teachersData);
+        } catch (error) {
+            console.error("Error fetching teachers: ", error);
+            // Optionally, show a toast notification for the error
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
+    useEffect(() => {
         fetchTeachers();
     }, []);
 
@@ -52,10 +52,7 @@ export default function TeachersPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Teachers">
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add New Teacher
-        </Button>
+        <AddTeacherDialog onTeacherAdded={fetchTeachers} />
       </PageHeader>
       
       <Card>
