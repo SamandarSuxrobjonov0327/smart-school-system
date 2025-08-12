@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,19 +12,26 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
+import { ScrollArea } from "@/components/ui/scroll-area";
+// import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
 
 type AttendanceStatus = "present" | "absent" | "late";
-type AttendanceState = Record<string, AttendanceStatus>;
+type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
 
 type AttendanceSheetProps = {
     classId: string;
     date: Date;
 };
 
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:00", "12:55", "13:50", "14:45"
+];
+const NUM_PERIODS = timeSlots.length;
+
 export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
-    const [attendance, setAttendance] = useState<AttendanceState>({});
+    const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
@@ -33,6 +40,8 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         const fetchStudents = async () => {
             setIsLoading(true);
             try {
+                // Firestore doesn't support orderBy on a different field than the where clause without an index.
+                // We'll fetch and then sort in the client.
                 const studentsQuery = query(
                     collection(db, "students"),
                     where("classId", "==", classId)
@@ -46,9 +55,9 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 setStudents(studentsData);
 
                 // Initialize attendance state
-                const initialAttendance: AttendanceState = {};
+                const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
-                    initialAttendance[student.id] = "present"; // Default to 'present'
+                    initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
                 });
                 setAttendance(initialAttendance);
 
@@ -69,43 +78,32 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         }
     }, [classId, toast]);
 
-    const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
-        setAttendance(prev => ({ ...prev, [studentId]: status }));
+    const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
+        setAttendance(prev => {
+            const newAttendance = { ...prev };
+            const studentStatuses = [...newAttendance[studentId]];
+            studentStatuses[periodIndex] = status;
+
+            // If status is set to 'present', propagate it to subsequent periods
+            if (status === 'present') {
+                for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
+                    studentStatuses[i] = 'present';
+                }
+            }
+
+            newAttendance[studentId] = studentStatuses;
+            return newAttendance;
+        });
     };
 
     const handleSaveAttendance = async () => {
         setIsSubmitting(true);
         
-        // This is a placeholder for saving data to Firestore
         console.log("Saving attendance:", {
             classId,
             date: date.toISOString().split('T')[0],
             records: attendance
         });
-
-        /*
-        // Example of calling the AI flow for a specific case - Temporarily disabled
-        try {
-            const result = await attendanceReasoning({
-                teacherId: 'teacher-dummy-id',
-                studentId: 'student-dummy-id',
-                lessonTime: new Date().toISOString(),
-                absenceReason: 'Teacher not present'
-            });
-            console.log("AI Reasoning Result:", result);
-
-             toast({
-                title: result.flagForReview ? "Review Flagged by AI" : "AI Check Passed",
-                description: result.reasoning,
-                variant: result.flagForReview ? "destructive" : "default",
-                duration: 9000
-            });
-            
-        } catch (e) {
-            console.error(e);
-        }
-        */
-
 
         // Simulate API call
         await new Promise(resolve => setTimeout(resolve, 1500));
@@ -122,15 +120,19 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
              <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Student</TableHead>
-                        <TableHead className="text-right">Status</TableHead>
+                        <TableHead className="min-w-[200px]">Student</TableHead>
+                        {Array.from({ length: NUM_PERIODS }).map((_, i) => (
+                             <TableHead key={i}><Skeleton className="h-5 w-20" /></TableHead>
+                        ))}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i}>
                             <TableCell><Skeleton className="h-10 w-48" /></TableCell>
-                            <TableCell><Skeleton className="h-10 w-full" /></TableCell>
+                            {Array.from({ length: NUM_PERIODS }).map((_, j) => (
+                                <TableCell key={j}><Skeleton className="h-10 w-24" /></TableCell>
+                            ))}
                         </TableRow>
                     ))}
                 </TableBody>
@@ -141,57 +143,72 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
 
     return (
         <div className="border rounded-lg p-4">
-            <h3 className="font-bold mb-4">Student List</h3>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Student</TableHead>
-                        <TableHead className="text-right">Status</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {students.map(student => (
-                        <TableRow key={student.id}>
-                            <TableCell>
-                                <div className="flex items-center gap-3">
-                                    <Avatar>
-                                        <AvatarImage src={student.avatarUrl} alt={student.firstName} />
-                                        <AvatarFallback>
-                                            {student.firstName?.charAt(0)}{student.lastName?.charAt(0)}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <span className="font-medium">{student.firstName} {student.lastName}</span>
-                                </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                                <RadioGroup
-                                    value={attendance[student.id]}
-                                    onValueChange={(value) => handleStatusChange(student.id, value as AttendanceStatus)}
-                                    className="flex justify-end gap-4"
-                                >
-                                    <div className="flex items-center space-x-2">
-                                        <RadioGroupItem value="present" id={`p-${student.id}`} />
-                                        <Label htmlFor={`p-${student.id}`}>Present</Label>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <RadioGroupItem value="absent" id={`a-${student.id}`} />
-                                        <Label htmlFor={`a-${student.id}`}>Absent</Label>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <RadioGroupItem value="late" id={`l-${student.id}`} />
-                                        <Label htmlFor={`l-${student.id}`}>Late</Label>
-                                    </div>
-                                </RadioGroup>
-                            </TableCell>
+            <h3 className="font-bold mb-4">Student List for {date.toLocaleDateString()}</h3>
+            <ScrollArea className="w-full whitespace-nowrap">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
+                            {timeSlots.map((slot, i) => (
+                                <TableHead key={i} className="text-center">
+                                    <div>{i + 1}-soat</div>
+                                    <div className="text-xs font-normal text-muted-foreground">{slot}</div>
+                                </TableHead>
+                            ))}
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            <div className="flex justify-end mt-6">
+                    </TableHeader>
+                    <TableBody>
+                        {students.map(student => (
+                            <TableRow key={student.id}>
+                                <TableCell className="sticky left-0 bg-card z-10">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="w-8 h-8">
+                                            <AvatarImage src={student.avatarUrl} alt={student.firstName} />
+                                            <AvatarFallback>
+                                                {student.firstName?.charAt(0)}{student.lastName?.charAt(0)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <span className="font-medium">{student.firstName} {student.lastName}</span>
+                                    </div>
+                                </TableCell>
+                                {Array.from({ length: NUM_PERIODS }).map((_, i) => (
+                                    <TableCell key={i}>
+                                         <RadioGroup
+                                            value={attendance[student.id]?.[i]}
+                                            onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
+                                            className="flex justify-center gap-2"
+                                        >
+                                            <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
+                                            <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
+                                            <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
+                                        </RadioGroup>
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </ScrollArea>
+             <div className="flex justify-end mt-6">
+                 <div className="flex items-center gap-6 mr-auto pl-4">
+                    <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div>
+                        <span className="text-sm">Present</span>
+                    </div>
+                     <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div>
+                        <span className="text-sm">Absent</span>
+                    </div>
+                     <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div>
+                        <span className="text-sm">Late</span>
+                    </div>
+                </div>
                 <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
                     {isSubmitting ? "Saving..." : "Save Attendance"}
                 </Button>
             </div>
         </div>
     );
-}
+
+    
