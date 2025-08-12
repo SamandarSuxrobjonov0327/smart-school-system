@@ -48,10 +48,16 @@ const menuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname()
-  const { state } = useSidebar()
+  const { state, isMobile, setOpenMobile } = useSidebar()
 
   const isActive = (href: string) => {
     return pathname === href
+  }
+  
+  const handleLinkClick = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
   }
 
   return (
@@ -77,7 +83,7 @@ export function AppSidebar() {
                 <CollapsibleContent>
                   {item.items.map((subItem) => (
                     <SidebarMenuItem key={subItem.href}>
-                      <Link href={subItem.href}>
+                      <Link href={subItem.href} onClick={handleLinkClick}>
                         <SidebarMenuButton
                           isActive={isActive(subItem.href)}
                           tooltip={subItem.label}
@@ -93,7 +99,7 @@ export function AppSidebar() {
               </Collapsible>
             ) : (
               <SidebarMenuItem key={item.href}>
-                <Link href={item.href}>
+                <Link href={item.href} onClick={handleLinkClick}>
                   <SidebarMenuButton isActive={isActive(item.href)} tooltip={item.label} className="justify-start">
                     <item.icon />
                     <span>{item.label}</span>
