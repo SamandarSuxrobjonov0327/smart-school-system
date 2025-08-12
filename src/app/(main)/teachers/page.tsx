@@ -18,8 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { db } from "@/lib/firebase";
-import { mockSalaryGrades } from "@/lib/mock-data";
-import type { Teacher } from "@/lib/types";
+import type { Teacher, SalaryGrade } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
 import { MoreHorizontal } from "lucide-react";
@@ -31,16 +30,24 @@ import { DeleteTeacherDialog } from "@/components/teachers/delete-teacher-dialog
 
 export default function TeachersPage() {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
+    const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchTeachers = async () => {
+    const fetchData = async () => {
         setIsLoading(true);
         try {
-            const querySnapshot = await getDocs(collection(db, "teachers"));
-            const teachersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+            const [teachersSnapshot, gradesSnapshot] = await Promise.all([
+                getDocs(collection(db, "teachers")),
+                getDocs(collection(db, "salaryGrades"))
+            ]);
+            
+            const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+            const gradesData = gradesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+
             setTeachers(teachersData);
+            setSalaryGrades(gradesData);
         } catch (error) {
-            console.error("Error fetching teachers: ", error);
+            console.error("Error fetching data: ", error);
             // Optionally, show a toast notification for the error
         } finally {
             setIsLoading(false);
@@ -48,17 +55,17 @@ export default function TeachersPage() {
     };
 
     useEffect(() => {
-        fetchTeachers();
+        fetchData();
     }, []);
 
     const getGradeName = (gradeId: string) => {
-        return mockSalaryGrades.find(g => g.id === gradeId)?.name || 'N/A';
+        return salaryGrades.find(g => g.id === gradeId)?.name || 'N/A';
     }
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Teachers">
-        <AddTeacherDialog onTeacherAdded={fetchTeachers} />
+        <AddTeacherDialog salaryGrades={salaryGrades} onTeacherAdded={fetchData} />
       </PageHeader>
       
       <Card>
@@ -135,11 +142,11 @@ export default function TeachersPage() {
                                         <DropdownMenuItem asChild>
                                           <Link href={`/teachers/${teacher.id}`}>View Profile</Link>
                                         </DropdownMenuItem>
-                                        <EditTeacherDialog teacher={teacher} onTeacherUpdated={fetchTeachers}>
+                                        <EditTeacherDialog teacher={teacher} salaryGrades={salaryGrades} onTeacherUpdated={fetchData}>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
                                         </EditTeacherDialog>
                                         <DropdownMenuSeparator />
-                                        <DeleteTeacherDialog teacherId={teacher.id} teacherName={`${teacher.firstName} ${teacher.lastName}`} onTeacherDeleted={fetchTeachers}>
+                                        <DeleteTeacherDialog teacherId={teacher.id} teacherName={`${teacher.firstName} ${teacher.lastName}`} onTeacherDeleted={fetchData}>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
                                         </DeleteTeacherDialog>
                                     </DropdownMenuContent>

@@ -35,8 +35,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import { mockSalaryGrades } from "@/lib/mock-data";
-import type { Teacher } from "@/lib/types";
+import type { Teacher, SalaryGrade } from "@/lib/types";
 
 
 const teacherSchema = z.object({
@@ -54,11 +53,12 @@ type TeacherFormData = z.infer<typeof teacherSchema>;
 
 type EditTeacherDialogProps = {
   teacher: Teacher;
+  salaryGrades: SalaryGrade[];
   onTeacherUpdated: () => void;
   children: React.ReactNode;
 };
 
-export function EditTeacherDialog({ teacher, onTeacherUpdated, children }: EditTeacherDialogProps) {
+export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, children }: EditTeacherDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -249,7 +249,7 @@ export function EditTeacherDialog({ teacher, onTeacherUpdated, children }: EditT
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {mockSalaryGrades.map((grade) => (
+                      {salaryGrades.map((grade) => (
                         <SelectItem key={grade.id} value={grade.id}>
                           {grade.name} ({grade.rate} so'm)
                         </SelectItem>

@@ -2,20 +2,19 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, getDocs } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit } from "lucide-react";
 import Link from "next/link";
 
 import { db } from "@/lib/firebase";
-import type { Teacher } from "@/lib/types";
+import type { Teacher, SalaryGrade } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { mockSalaryGrades } from "@/lib/mock-data";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 
 
@@ -35,22 +34,29 @@ const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: st
 export default function TeacherProfilePage() {
     const { id } = useParams();
     const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchTeacher = useCallback(async () => {
+    const fetchData = useCallback(async () => {
         if (typeof id !== 'string') return;
         
         try {
-            const docRef = doc(db, "teachers", id);
-            const docSnap = await getDoc(docRef);
+            const [teacherDocSnap, gradesSnapshot] = await Promise.all([
+                getDoc(doc(db, "teachers", id)),
+                getDocs(collection(db, "salaryGrades"))
+            ]);
 
-            if (docSnap.exists()) {
-                setTeacher({ id: docSnap.id, ...docSnap.data() } as Teacher);
+            if (teacherDocSnap.exists()) {
+                setTeacher({ id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher);
             } else {
                 notFound();
             }
+
+            const gradesData = gradesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+            setSalaryGrades(gradesData);
+
         } catch (error) {
-            console.error("Error fetching teacher: ", error);
+            console.error("Error fetching data: ", error);
         } finally {
             setIsLoading(false);
         }
@@ -58,11 +64,11 @@ export default function TeacherProfilePage() {
 
     useEffect(() => {
         setIsLoading(true);
-        fetchTeacher();
-    }, [fetchTeacher]);
+        fetchData();
+    }, [fetchData]);
 
     const getGradeName = (gradeId: string) => {
-        const grade = mockSalaryGrades.find(g => g.id === gradeId);
+        const grade = salaryGrades.find(g => g.id === gradeId);
         return grade ? `${grade.name} (${grade.rate.toLocaleString('uz-UZ')} so'm)` : 'N/A';
     }
 
@@ -112,7 +118,7 @@ export default function TeacherProfilePage() {
                             Back to Teachers
                         </Link>
                     </Button>
-                     <EditTeacherDialog teacher={teacher} onTeacherUpdated={fetchTeacher}>
+                     <EditTeacherDialog teacher={teacher} salaryGrades={salaryGrades} onTeacherUpdated={fetchData}>
                         <Button>
                             <Edit className="mr-2 h-4 w-4" />
                             Edit Profile
