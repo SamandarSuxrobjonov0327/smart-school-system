@@ -149,14 +149,12 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         const today = startOfDay(now);
         const selectedDay = startOfDay(date);
 
-        if (selectedDay.getTime() < today.getTime()) {
+        // If selected day is in the past or future, it's not editable.
+        if (selectedDay.getTime() !== today.getTime()) {
             return false;
         }
 
-        if (selectedDay.getTime() > today.getTime()) {
-            return true;
-        }
-
+        // If it's today, check the time slot
         const [hours, minutes] = timeSlots[periodIndex].split(':').map(Number);
         const slotTime = new Date();
         slotTime.setHours(hours, minutes, 0, 0);
