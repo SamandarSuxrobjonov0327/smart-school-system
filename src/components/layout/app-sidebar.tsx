@@ -4,6 +4,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Banknote, Bell, CalendarDays, ChefHat, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users } from "lucide-react"
+import { useState, useEffect } from "react"
 
 import {
   Collapsible,
@@ -48,6 +49,45 @@ const menuItems = [
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
+function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
+  const { state } = useSidebar();
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    setIsOpen(true);
+  }, []);
+
+  if (!item.isCollapsible || !item.items) return null;
+
+  return (
+    <Collapsible key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
+      <CollapsibleTrigger asChild>
+        <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
+          {item.label}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {item.items.map((subItem) => (
+          <SidebarMenuItem key={subItem.href}>
+            <Link href={subItem.href}>
+              <SidebarMenuButton
+                isActive={usePathname() === subItem.href}
+                tooltip={subItem.label}
+                className="justify-start"
+              >
+                <subItem.icon />
+                <span>{subItem.label}</span>
+              </SidebarMenuButton>
+            </Link>
+          </SidebarMenuItem>
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+
 export function AppSidebar() {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
@@ -76,30 +116,7 @@ export function AppSidebar() {
         <SidebarMenu>
           {menuItems.map((item) =>
             item.isCollapsible ? (
-              <Collapsible key={item.label} className="w-full">
-                <CollapsibleTrigger asChild>
-                    <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
-                        {item.label}
-                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
-                    </div>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  {item.items.map((subItem) => (
-                    <SidebarMenuItem key={subItem.href}>
-                      <Link href={subItem.href} onClick={handleLinkClick}>
-                        <SidebarMenuButton
-                          isActive={isActive(subItem.href)}
-                          tooltip={subItem.label}
-                          className="justify-start"
-                        >
-                          <subItem.icon />
-                          <span>{subItem.label}</span>
-                        </SidebarMenuButton>
-                      </Link>
-                    </SidebarMenuItem>
-                  ))}
-                </CollapsibleContent>
-              </Collapsible>
+              <CollapsibleMenu key={item.label} item={item} />
             ) : (
               <SidebarMenuItem key={item.href}>
                 <Link href={item.href} onClick={handleLinkClick}>
