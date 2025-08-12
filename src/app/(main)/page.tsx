@@ -1,28 +1,67 @@
-import { Users, School, ClipboardCheck, AlertTriangle } from "lucide-react";
 
-import { mockStudents, mockTeachers, mockNotifications } from "@/lib/mock-data";
+"use client";
+
+import { useEffect, useState } from "react";
+import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
+import { Users, ClipboardCheck, AlertTriangle } from "lucide-react";
+
+import { db } from "@/lib/firebase";
+import type { Student, Teacher } from "@/lib/types";
+import { mockNotifications } from "@/lib/mock-data";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { AttendanceChart } from "@/components/dashboard/attendance-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardPage() {
-  const totalStudents = mockStudents.length;
-  const totalTeachers = mockTeachers.length;
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [totalTeachers, setTotalTeachers] = useState(0);
+  const [recentTeachers, setRecentTeachers] = useState<Teacher[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // This can be developed further
   const attendanceToday = "94%";
   const pendingActions = mockNotifications.filter(n => !n.read && n.type === 'alert').length;
   
-  const recentTeachers = mockTeachers.slice(0, 5);
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [studentsSnapshot, teachersSnapshot] = await Promise.all([
+          getDocs(collection(db, "students")),
+          getDocs(query(collection(db, "teachers"), orderBy("hireDate", "desc"), limit(5)))
+        ]);
+        
+        const allTeachersSnapshot = await getDocs(collection(db, "teachers"));
+
+        setTotalStudents(studentsSnapshot.size);
+        setTotalTeachers(allTeachersSnapshot.size);
+        
+        const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+        setRecentTeachers(teachersData);
+
+      } catch (error) {
+        console.error("Error fetching dashboard data:", error);
+        // Optionally show a toast message here
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Dashboard" />
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Students" value={totalStudents.toString()} icon={Users} />
-        <StatCard title="Total Teachers" value={totalTeachers.toString()} icon={Users} />
+        <StatCard title="Total Students" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalStudents.toString()} icon={Users} />
+        <StatCard title="Total Teachers" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalTeachers.toString()} icon={Users} />
         <StatCard title="Attendance Today" value={attendanceToday} icon={ClipboardCheck} description="Across all classes"/>
         <StatCard title="Pending Actions" value={pendingActions.toString()} icon={AlertTriangle} description="Require admin review"/>
       </div>
@@ -45,7 +84,15 @@ export default function DashboardPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {recentTeachers.map(teacher => (
+                    {isLoading ? (
+                      Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i}>
+                          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                          <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                        </TableRow>
+                      ))
+                    ) : recentTeachers.map(teacher => (
                         <TableRow key={teacher.id}>
                             <TableCell className="font-medium">{teacher.firstName} {teacher.lastName}</TableCell>
                             <TableCell>{teacher.subject}</TableCell>
