@@ -22,8 +22,10 @@ export default function DashboardPage() {
   const [recentTeachers, setRecentTeachers] = useState<Teacher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // This can be developed further
-  const attendanceToday = "94%";
+  // MOCK DATA for attendance until the feature is built
+  const [presentStudents, setPresentStudents] = useState(0);
+  const [attendancePercentage, setAttendancePercentage] = useState(0);
+
   const pendingActions = mockNotifications.filter(n => !n.read && n.type === 'alert').length;
   
   useEffect(() => {
@@ -36,10 +38,17 @@ export default function DashboardPage() {
         ]);
         
         const allTeachersSnapshot = await getDocs(collection(db, "teachers"));
-
-        setTotalStudents(studentsSnapshot.size);
+        const studentsCount = studentsSnapshot.size;
+        setTotalStudents(studentsCount);
         setTotalTeachers(allTeachersSnapshot.size);
         
+        // Mock attendance calculation
+        if (studentsCount > 0) {
+          const mockPresent = Math.floor(studentsCount * 0.94); // Assume 94% attendance
+          setPresentStudents(mockPresent);
+          setAttendancePercentage(94);
+        }
+
         const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
         setRecentTeachers(teachersData);
 
@@ -62,7 +71,13 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Total Students" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalStudents.toString()} icon={Users} />
         <StatCard title="Total Teachers" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalTeachers.toString()} icon={Users} />
-        <StatCard title="Attendance Today" value={attendanceToday} icon={ClipboardCheck} description="Across all classes"/>
+        <StatCard 
+          title="Attendance Today" 
+          value={isLoading ? <Skeleton className="h-6 w-12"/> : presentStudents.toString()} 
+          percentage={isLoading ? undefined : attendancePercentage}
+          icon={ClipboardCheck} 
+          description="Across all classes"
+        />
         <StatCard title="Pending Actions" value={pendingActions.toString()} icon={AlertTriangle} description="Require admin review"/>
       </div>
 

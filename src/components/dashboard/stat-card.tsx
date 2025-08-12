@@ -3,12 +3,13 @@ import type { LucideIcon } from "lucide-react";
 
 type StatCardProps = {
     title: string;
-    value: string;
+    value: React.ReactNode;
     icon: LucideIcon;
     description?: string;
+    percentage?: number;
 }
 
-export function StatCard({ title, value, icon: Icon, description }: StatCardProps) {
+export function StatCard({ title, value, icon: Icon, description, percentage }: StatCardProps) {
     return (
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -16,7 +17,14 @@ export function StatCard({ title, value, icon: Icon, description }: StatCardProp
               <Icon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{value}</div>
+              <div className="flex items-baseline gap-2">
+                <div className="text-2xl font-bold">{value}</div>
+                {percentage !== undefined && (
+                    <span className="text-sm font-semibold text-muted-foreground">
+                        ({percentage}%)
+                    </span>
+                )}
+              </div>
               {description && <p className="text-xs text-muted-foreground">{description}</p>}
             </CardContent>
         </Card>
