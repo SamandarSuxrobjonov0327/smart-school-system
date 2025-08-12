@@ -51,16 +51,12 @@ const menuItems = [
 
 function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
   const { state } = useSidebar();
-  const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    setIsOpen(true);
-  }, []);
+  const [isOpen, setIsOpen] = useState(true);
 
   if (!item.isCollapsible || !item.items) return null;
 
   return (
-    <Collapsible key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
+    <Collapsible defaultOpen={true} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
       <CollapsibleTrigger asChild>
         <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
           {item.label}
