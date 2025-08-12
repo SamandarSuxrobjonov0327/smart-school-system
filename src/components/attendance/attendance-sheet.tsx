@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -36,7 +36,6 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 const studentsQuery = query(
                     collection(db, "students"),
                     where("classId", "==", classId)
-                    // orderBy("firstName") // Temporarily removed to avoid composite index requirement
                 );
                 const studentsSnapshot = await getDocs(studentsQuery);
                 const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
@@ -84,7 +83,8 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             records: attendance
         });
 
-        // Example of calling the AI flow for a specific case
+        /*
+        // Example of calling the AI flow for a specific case - Temporarily disabled
         try {
             const result = await attendanceReasoning({
                 teacherId: 'teacher-dummy-id',
@@ -104,6 +104,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         } catch (e) {
             console.error(e);
         }
+        */
 
 
         // Simulate API call
