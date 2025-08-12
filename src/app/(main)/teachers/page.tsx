@@ -106,7 +106,9 @@ export default function TeachersPage() {
                                     <div className="flex items-center gap-3">
                                         <Avatar>
                                             <AvatarImage src={teacher.avatarUrl} alt={teacher.firstName} />
-                                            <AvatarFallback>{teacher.firstName.charAt(0)}{teacher.lastName.charAt(0)}</AvatarFallback>
+                                            <AvatarFallback>
+                                                {teacher.firstName?.charAt(0)}{teacher.lastName?.charAt(0)}
+                                            </AvatarFallback>
                                         </Avatar>
                                         <div className="font-medium">{teacher.firstName} {teacher.lastName}</div>
                                     </div>
