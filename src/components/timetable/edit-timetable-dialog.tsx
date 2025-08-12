@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const timeSlots = [
-    "08:30", "09:25", "10:20", "11:15",
+    "08:20", "09:15", "10:10", "11:05",
     "12:50", "13:45", "14:40", "15:35"
 ];
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
@@ -165,7 +165,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                     <FormItem>
                                                         <Select 
                                                             onValueChange={(value) => {
-                                                                field.onChange(value);
+                                                                field.onChange(value === "none" ? "" : value);
                                                                 // Reset teacher when subject changes
                                                                 form.setValue(`schedule.${dayIndex}.${periodIndex}.teacherId`, "");
                                                             }} 
@@ -177,6 +177,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                                 </SelectTrigger>
                                                             </FormControl>
                                                             <SelectContent>
+                                                                <SelectItem value="none">- Dars yo'q -</SelectItem>
                                                                 {allSubjects.map(subject => (
                                                                     <SelectItem key={subject} value={subject}>{subject}</SelectItem>
                                                                 ))}
