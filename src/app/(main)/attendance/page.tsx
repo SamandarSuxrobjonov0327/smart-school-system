@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { Class, Teacher } from "@/lib/types";
+import type { Class, Teacher, TimetableEntry } from "@/lib/types";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,33 +12,50 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar as CalendarIcon, User } from "lucide-react";
+import { Calendar as CalendarIcon, Clock, BookOpen, User } from "lucide-react";
 import { format } from "date-fns";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:00", "12:55", "13:50", "14:45", "15:40"
+];
+const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+
+type CurrentLessonInfo = {
+  subject: string;
+  teacherName: string;
+} | null;
+
 export default function AttendancePage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
+  const [now, setNow] = useState(new Date());
 
   useEffect(() => {
     // Set date on client mount to avoid hydration mismatch
     setSelectedDate(new Date());
+    const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
 
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const [classesSnapshot, teachersSnapshot] = await Promise.all([
+        const [classesSnapshot, teachersSnapshot, timetableSnapshot] = await Promise.all([
           getDocs(query(collection(db, "classes"), orderBy("name"))),
-          getDocs(collection(db, "teachers"))
+          getDocs(collection(db, "teachers")),
+          getDocs(collection(db, "timetables"))
         ]);
         
         setClasses(classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
         setTeachers(teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+        setTimetable(timetableSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry)));
 
       } catch (error) {
         console.error("Error fetching data: ", error);
@@ -47,6 +64,8 @@ export default function AttendancePage() {
       }
     };
     fetchData();
+
+    return () => clearInterval(timer);
   }, []);
 
   const handleShowStudents = () => {
@@ -55,14 +74,90 @@ export default function AttendancePage() {
     }
   };
   
-  const getTeacherForSelectedClass = () => {
+  const getCurrentLessonInfo = (): CurrentLessonInfo => {
+    if (!selectedClassId) return null;
+
+    const dayName = daysOfWeek[now.getDay()];
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+
+    let currentPeriod = -1;
+
+    for (let i = 0; i < timeSlots.length; i++) {
+        const [hour, minute] = timeSlots[i].split(':').map(Number);
+        const nextHour = i + 1 < timeSlots.length ? parseInt(timeSlots[i+1].split(':')[0], 10) : 24;
+        const nextMinute = i + 1 < timeSlots.length ? parseInt(timeSlots[i+1].split(':')[1], 10) : 0;
+        
+        const slotTime = new Date(now);
+        slotTime.setHours(hour, minute, 0, 0);
+        
+        const nextSlotTime = new Date(now);
+        nextSlotTime.setHours(nextHour, nextMinute, 0, 0);
+
+        if (now >= slotTime && now < nextSlotTime) {
+            currentPeriod = i + 1;
+            break;
+        }
+    }
+
+    if (currentPeriod === -1) return null; // No lesson right now
+
+    const lesson = timetable.find(entry => 
+      entry.classId === selectedClassId && 
+      entry.day === dayName && 
+      entry.period === currentPeriod
+    );
+
+    if (!lesson) return null;
+
+    const teacher = teachers.find(t => t.id === lesson.teacherId);
+    
+    return {
+        subject: lesson.subject,
+        teacherName: teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A'
+    }
+  }
+  
+  const getClassTeacher = () => {
       if (!selectedClassId) return null;
       const selectedClass = classes.find(c => c.id === selectedClassId);
       if (!selectedClass) return null;
       return teachers.find(t => t.id === selectedClass.teacherId);
   }
 
-  const teacher = getTeacherForSelectedClass();
+  const currentLesson = getCurrentLessonInfo();
+  const classTeacher = getClassTeacher();
+  
+  const renderTeacherInfo = () => {
+    if (isLoading) {
+       return <Skeleton className="h-6 w-48"/>;
+    }
+    if (currentLesson) {
+        return (
+            <div className="flex items-center gap-4 text-sm text-muted-foreground whitespace-nowrap border-l pl-4 ml-4">
+                <div className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                    <div>
+                        <p className="font-bold text-foreground">{currentLesson.subject}</p>
+                        <p>{currentLesson.teacherName}</p>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+    if (classTeacher) {
+        return (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground whitespace-nowrap border-l pl-4 ml-4">
+                <User className="h-4 w-4" />
+                <div>
+                     <p className="font-bold text-foreground">Class Teacher</p>
+                     <p>{classTeacher.firstName} {classTeacher.lastName}</p>
+                </div>
+            </div>
+        )
+    }
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -76,7 +171,7 @@ export default function AttendancePage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 items-end mb-6">
-            <div className="flex items-end gap-2 flex-1 w-full">
+            <div className="flex items-end flex-1 w-full">
               <div className="grid gap-2 flex-1 w-full">
                 <label htmlFor="class-select" className="text-sm font-medium">Class</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
@@ -90,12 +185,7 @@ export default function AttendancePage() {
                   </Select>
                 }
               </div>
-              {teacher && (
-                <div className="flex items-center gap-2 pb-2 text-sm text-muted-foreground whitespace-nowrap">
-                    <User className="h-4 w-4" />
-                    <span>{teacher.firstName} {teacher.lastName}</span>
-                </div>
-              )}
+              {selectedClassId && renderTeacherInfo()}
             </div>
             <div className="grid gap-2 w-full md:w-auto">
               <label htmlFor="date-picker" className="text-sm font-medium">Date</label>
@@ -135,3 +225,5 @@ export default function AttendancePage() {
     </div>
   );
 }
+
+    
