@@ -4,14 +4,14 @@
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
-import { ArrowLeft, AtSign, Cake, Phone, User as UserIcon, Building, Book, Calendar as CalendarIcon, DollarSign } from "lucide-react";
+import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign } from "lucide-react";
 import Link from "next/link";
 
 import { db } from "@/lib/firebase";
 import type { Teacher } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -128,7 +128,7 @@ export default function TeacherProfilePage() {
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6">
                    <DetailItem icon={UserIcon} label="Department" value={<Badge variant="secondary">{teacher.department}</Badge>} />
-                   <DetailItem icon={Phone} label="Phone Number" value={teacher.phoneNumbers.join(', ')} />
+                   <DetailItem icon={Phone} label="Phone Number" value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
                    <DetailItem icon={Cake} label="Date of Birth" value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
                    <DetailItem icon={CalendarIcon} label="Hire Date" value={new Date(teacher.hireDate).toLocaleDateString()} />
                    <DetailItem icon={DollarSign} label="Salary Grade" value={getGradeName(teacher.salaryGradeId)} />
