@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
-import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign } from "lucide-react";
+import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit } from "lucide-react";
 import Link from "next/link";
 
 import { db } from "@/lib/firebase";
@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { mockSalaryGrades } from "@/lib/mock-data";
+import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 
 
 const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => {
@@ -36,29 +37,29 @@ export default function TeacherProfilePage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
+    const fetchTeacher = useCallback(async () => {
         if (typeof id !== 'string') return;
+        
+        try {
+            const docRef = doc(db, "teachers", id);
+            const docSnap = await getDoc(docRef);
 
-        const fetchTeacher = async () => {
-            setIsLoading(true);
-            try {
-                const docRef = doc(db, "teachers", id);
-                const docSnap = await getDoc(docRef);
-
-                if (docSnap.exists()) {
-                    setTeacher({ id: docSnap.id, ...docSnap.data() } as Teacher);
-                } else {
-                    notFound();
-                }
-            } catch (error) {
-                console.error("Error fetching teacher: ", error);
-            } finally {
-                setIsLoading(false);
+            if (docSnap.exists()) {
+                setTeacher({ id: docSnap.id, ...docSnap.data() } as Teacher);
+            } else {
+                notFound();
             }
-        };
-
-        fetchTeacher();
+        } catch (error) {
+            console.error("Error fetching teacher: ", error);
+        } finally {
+            setIsLoading(false);
+        }
     }, [id]);
+
+    useEffect(() => {
+        setIsLoading(true);
+        fetchTeacher();
+    }, [fetchTeacher]);
 
     const getGradeName = (gradeId: string) => {
         const grade = mockSalaryGrades.find(g => g.id === gradeId);
@@ -104,12 +105,20 @@ export default function TeacherProfilePage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="Teacher Profile">
-                <Button asChild variant="outline">
-                    <Link href="/teachers">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Teachers
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button asChild variant="outline">
+                        <Link href="/teachers">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Teachers
+                        </Link>
+                    </Button>
+                     <EditTeacherDialog teacher={teacher} onTeacherUpdated={fetchTeacher}>
+                        <Button>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit Profile
+                        </Button>
+                    </EditTeacherDialog>
+                </div>
             </PageHeader>
             <Card>
                 <CardHeader>
