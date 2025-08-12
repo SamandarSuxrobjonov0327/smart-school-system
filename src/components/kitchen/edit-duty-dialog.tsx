@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { writeBatch, doc, collection } from "firebase/firestore";
+import { writeBatch, doc, collection, deleteDoc } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
 import type { KitchenDuty, Teacher } from "@/lib/types";
@@ -79,8 +79,8 @@ export function EditDutyDialog({ currentDuties, teachers, onDutyUpdated, childre
         mealTimes.forEach(meal => {
             const duty = currentDuties.find(d => d.day === day && d.meal === meal);
             defaultValues[day]![meal] = {
-                teacher1Id: duty?.teacherIds[0] || "",
-                teacher2Id: duty?.teacherIds[1] || "",
+                teacher1Id: duty?.teacherIds[0] || undefined,
+                teacher2Id: duty?.teacherIds[1] || undefined,
             };
         });
     });
@@ -112,8 +112,8 @@ export function EditDutyDialog({ currentDuties, teachers, onDutyUpdated, childre
             const teacher1Id = data[day][meal].teacher1Id;
             const teacher2Id = data[day][meal].teacher2Id;
 
-            const teacherIds = [teacher1Id, teacher2Id].filter(Boolean) as string[];
-
+            const teacherIds = [teacher1Id, teacher2Id].filter(id => id && id !== "none") as string[];
+            
             if (teacherIds.length > 0) {
                  batch.set(docRef, {
                     day: day,
@@ -122,7 +122,9 @@ export function EditDutyDialog({ currentDuties, teachers, onDutyUpdated, childre
                 });
             } else {
                 // If no teachers are selected, we can delete the record if it exists
-                batch.delete(docRef);
+                // We have to check if it exists first which is not possible with batch writes alone.
+                // For simplicity, we just delete. If it doesn't exist, it's a no-op.
+                 batch.delete(docRef);
             }
         });
       });
@@ -182,14 +184,14 @@ export function EditDutyDialog({ currentDuties, teachers, onDutyUpdated, childre
                                             name={`${day}.${meal}.teacher1Id`}
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                                                    <Select onValueChange={field.onChange} value={field.value || undefined}>
                                                         <FormControl>
                                                             <SelectTrigger>
                                                                 <SelectValue placeholder="Select Teacher" />
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            <SelectItem value="">- None -</SelectItem>
+                                                            <SelectItem value="none">- None -</SelectItem>
                                                             {teachers.map(t => <SelectItem key={t.id} value={t.id}>{t.firstName} {t.lastName}</SelectItem>)}
                                                         </SelectContent>
                                                     </Select>
@@ -203,14 +205,14 @@ export function EditDutyDialog({ currentDuties, teachers, onDutyUpdated, childre
                                             name={`${day}.${meal}.teacher2Id`}
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                                                    <Select onValueChange={field.onChange} value={field.value || undefined}>
                                                         <FormControl>
                                                             <SelectTrigger>
                                                                 <SelectValue placeholder="Select Teacher" />
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            <SelectItem value="">- None -</SelectItem>
+                                                            <SelectItem value="none">- None -</SelectItem>
                                                             {teachers.map(t => <SelectItem key={t.id} value={t.id}>{t.firstName} {t.lastName}</SelectItem>)}
                                                         </SelectContent>
                                                     </Select>
