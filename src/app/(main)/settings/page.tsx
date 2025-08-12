@@ -1,24 +1,57 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import { PlusCircle, MoreHorizontal } from "lucide-react";
+
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mockSalaryGrades } from "@/lib/mock-data";
-import { PlusCircle, MoreHorizontal } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { db } from "@/lib/firebase";
+import type { SalaryGrade } from "@/lib/types";
+import { AddGradeDialog } from "@/components/settings/add-grade-dialog";
+import { EditGradeDialog } from "@/components/settings/edit-grade-dialog";
+import { DeleteGradeDialog } from "@/components/settings/delete-grade-dialog";
+
 
 export default function SettingsPage() {
+  const [grades, setGrades] = useState<SalaryGrade[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchGrades = async () => {
+    setIsLoading(true);
+    try {
+        const q = query(collection(db, "salaryGrades"), orderBy("level"));
+        const querySnapshot = await getDocs(q);
+        const gradesData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+        setGrades(gradesData);
+    } catch (error) {
+        console.error("Error fetching salary grades: ", error);
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchGrades();
+  }, []);
+
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Settings" />
       <Card>
         <CardHeader>
             <CardTitle>Salary Grades</CardTitle>
-            <CardDescription>Manage the salary grades and hourly rates for teachers.</CardDescription>
+            <CardDescription>Manage the salary grades and rates per student for teachers.</CardDescription>
         </CardHeader>
         <CardContent>
             <Table>
@@ -33,7 +66,16 @@ export default function SettingsPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {mockSalaryGrades.map((grade) => (
+                    {isLoading ? (
+                         Array.from({ length: 4 }).map((_, i) => (
+                            <TableRow key={i}>
+                                <TableCell><Skeleton className="h-5 w-10" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                            </TableRow>
+                        ))
+                    ) : grades.map((grade) => (
                         <TableRow key={grade.id}>
                             <TableCell className="font-medium">{grade.level}</TableCell>
                             <TableCell>{grade.name}</TableCell>
@@ -46,8 +88,12 @@ export default function SettingsPage() {
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
-                                    <DropdownMenuItem>Edit</DropdownMenuItem>
-                                    <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                    <EditGradeDialog grade={grade} onGradeUpdated={fetchGrades}>
+                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                    </EditGradeDialog>
+                                    <DeleteGradeDialog gradeId={grade.id} gradeName={grade.name} onGradeDeleted={fetchGrades}>
+                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                    </DeleteGradeDialog>
                                 </DropdownMenuContent>
                                 </DropdownMenu>
                             </TableCell>
@@ -57,10 +103,7 @@ export default function SettingsPage() {
             </Table>
         </CardContent>
         <CardFooter className="border-t px-6 py-4">
-            <Button>
-                <PlusCircle className="w-4 h-4 mr-2" />
-                Add New Grade
-            </Button>
+            <AddGradeDialog onGradeAdded={fetchGrades} />
         </CardFooter>
       </Card>
     </div>
