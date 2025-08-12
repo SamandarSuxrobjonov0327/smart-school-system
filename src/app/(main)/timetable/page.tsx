@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Edit, Users } from "lucide-react";
 import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
+import { EditTimetableDialog } from "@/components/timetable/edit-timetable-dialog";
 
 export default function TimetablePage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
@@ -22,8 +23,7 @@ export default function TimetablePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
-    useEffect(() => {
-      const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
           const [timetableSnapshot, classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
@@ -43,9 +43,11 @@ export default function TimetablePage() {
         } finally {
           setIsLoading(false);
         }
-      };
+      }, []);
+
+    useEffect(() => {
       fetchData();
-    }, []);
+    }, [fetchData]);
 
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
@@ -61,7 +63,10 @@ export default function TimetablePage() {
     }
     
     const selectedClass = classes.find(c => c.id === selectedClassId);
-
+    const allSubjects = [...new Set([
+      ...teachers.map(t => t.subject),
+      ...timetable.map(e => e.subject)
+    ])].sort();
 
   return (
     <div className="flex flex-col gap-8">
@@ -114,10 +119,18 @@ export default function TimetablePage() {
                                 >
                                     {selectedClassId === c.id ? 'Hide Timetable' : 'View Timetable'}
                                 </Button>
-                                {selectedClassId === c.id && (
-                                    <Button variant="outline" size="icon">
-                                        <Edit className="h-4 w-4"/>
-                                    </Button>
+                                {selectedClassId === c.id && selectedClass && (
+                                     <EditTimetableDialog
+                                        classData={selectedClass}
+                                        timetableEntries={timetable.filter(e => e.classId === selectedClassId)}
+                                        teachers={teachers}
+                                        allSubjects={allSubjects}
+                                        onTimetableUpdated={fetchData}
+                                      >
+                                        <Button variant="outline" size="icon">
+                                            <Edit className="h-4 w-4"/>
+                                        </Button>
+                                    </EditTimetableDialog>
                                 )}
                             </CardFooter>
                         </Card>
