@@ -23,6 +23,7 @@ import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
 import { MoreHorizontal } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 
 
 export default function TeachersPage() {
@@ -128,7 +129,9 @@ export default function TeachersPage() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                        <DropdownMenuItem>Edit</DropdownMenuItem>
+                                        <EditTeacherDialog teacher={teacher} onTeacherUpdated={fetchTeachers}>
+                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                        </EditTeacherDialog>
                                         <DropdownMenuItem>View Profile</DropdownMenuItem>
                                         <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
                                     </DropdownMenuContent>
