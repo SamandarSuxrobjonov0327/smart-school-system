@@ -25,33 +25,12 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { mockUser } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "@/hooks/use-translation"
 
-const menuItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  {
-    label: "Akademik",
-    isCollapsible: true,
-    items: [
-      { href: "/teachers", label: "Teachers", icon: Users },
-      { href: "/classes", label: "Classes", icon: School },
-      { href: "/attendance", label: "Attendance", icon: ClipboardCheck },
-      { href: "/timetable", label: "Timetable", icon: CalendarDays },
-    ],
-  },
-  {
-    label: "Operatsion",
-    isCollapsible: true,
-    items: [
-        { href: "/payroll", label: "Payroll", icon: Banknote },
-        { href: "/kitchen-schedule", label: "Kitchen Schedule", icon: ChefHat },
-    ]
-  },
-  { href: "/settings", label: "Settings", icon: Settings },
-]
-
-function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
+function CollapsibleMenu({ item }: { item: any }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     setIsOpen(true);
@@ -69,21 +48,21 @@ function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
     <Collapsible defaultOpen={false} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
       <CollapsibleTrigger asChild>
         <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
-          {item.label}
+          {t(item.label)}
           <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
         </div>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        {item.items.map((subItem) => (
+        {item.items.map((subItem: any) => (
           <SidebarMenuItem key={subItem.href}>
             <Link href={subItem.href} onClick={handleLinkClick}>
               <SidebarMenuButton
                 isActive={usePathname() === subItem.href}
-                tooltip={subItem.label}
+                tooltip={t(subItem.label)}
                 className="justify-start"
               >
                 <subItem.icon />
-                <span>{subItem.label}</span>
+                <span>{t(subItem.label)}</span>
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>
@@ -97,6 +76,30 @@ function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
 export function AppSidebar() {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
+  const { t } = useTranslation();
+
+  const menuItems = [
+    { href: "/", label: "sidebar_dashboard", icon: LayoutDashboard },
+    {
+      label: "sidebar_academic",
+      isCollapsible: true,
+      items: [
+        { href: "/teachers", label: "sidebar_teachers", icon: Users },
+        { href: "/classes", label: "sidebar_classes", icon: School },
+        { href: "/attendance", label: "sidebar_attendance", icon: ClipboardCheck },
+        { href: "/timetable", label: "sidebar_timetable", icon: CalendarDays },
+      ],
+    },
+    {
+      label: "sidebar_operational",
+      isCollapsible: true,
+      items: [
+          { href: "/payroll", label: "sidebar_payroll", icon: Banknote },
+          { href: "/kitchen-schedule", label: "sidebar_kitchen", icon: ChefHat },
+      ]
+    },
+    { href: "/settings", label: "sidebar_settings", icon: Settings },
+  ]
 
   const isActive = (href: string) => {
     return pathname === href
@@ -126,9 +129,9 @@ export function AppSidebar() {
             ) : (
               <SidebarMenuItem key={item.href}>
                 <Link href={item.href} onClick={handleLinkClick}>
-                  <SidebarMenuButton isActive={isActive(item.href)} tooltip={item.label} className="justify-start">
+                  <SidebarMenuButton isActive={isActive(item.href)} tooltip={t(item.label)} className="justify-start">
                     <item.icon />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>

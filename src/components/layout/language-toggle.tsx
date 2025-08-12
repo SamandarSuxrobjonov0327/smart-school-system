@@ -11,8 +11,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useTranslation } from "@/hooks/use-translation"
 
 export function LanguageToggle() {
+  const { setLocale } = useTranslation()
 
   return (
     <DropdownMenu>
@@ -23,13 +25,13 @@ export function LanguageToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setLocale('uz')}>
           O'zbek
         </DropdownMenuItem>
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setLocale('en')}>
           English
         </DropdownMenuItem>
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setLocale('ru')}>
           Русский
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select"
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 export default function LoginPage() {
@@ -36,6 +37,7 @@ export default function LoginPage() {
 
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,8 +47,8 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, email, password);
 
       toast({
-        title: "Muvaffaqiyatli!",
-        description: "Tizimga muvaffaqiyatli kirdingiz.",
+        title: t('toast_success_title'),
+        description: t('toast_login_success_description'),
       });
 
       if (role === 'parent') {
@@ -59,8 +61,8 @@ export default function LoginPage() {
       console.error(error);
       toast({
         variant: "destructive",
-        title: "Xatolik!",
-        description: "Email yoki parol noto'g'ri.",
+        title: t('toast_error_title'),
+        description: t('toast_login_error_description'),
       });
     } finally {
       setIsLoading(false);
@@ -77,16 +79,16 @@ export default function LoginPage() {
                     <School className="w-8 h-8 text-primary-foreground" />
                 </div>
             </div>
-          <CardTitle className="text-2xl font-headline text-center">Login to Zukko</CardTitle>
+          <CardTitle className="text-2xl font-headline text-center">{t('login_title')}</CardTitle>
           <CardDescription className="text-center">
-            Hisobingizga kirish uchun ma'lumotlarni kiriting
+            {t('login_description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin}>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t('email_label')}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -98,12 +100,12 @@ export default function LoginPage() {
               </div>
               <div className="grid gap-2">
                 <div className="flex items-center">
-                  <Label htmlFor="password">Parol</Label>
+                  <Label htmlFor="password">{t('password_label')}</Label>
                   <Link
                     href="#"
                     className="ml-auto inline-block text-sm underline"
                   >
-                    Parolni unutdingizmi?
+                    {t('forgot_password_link')}
                   </Link>
                 </div>
                 <Input 
@@ -115,27 +117,27 @@ export default function LoginPage() {
                 />
               </div>
               <div className="grid gap-2">
-                  <Label htmlFor="role">Rol</Label>
+                  <Label htmlFor="role">{t('role_label')}</Label>
                   <Select value={role} onValueChange={setRole}>
                       <SelectTrigger id="role">
-                          <SelectValue placeholder="Select a role" />
+                          <SelectValue placeholder={t('select_role_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="teacher">O'qituvchi</SelectItem>
-                          <SelectItem value="parent">Ota-ona</SelectItem>
+                          <SelectItem value="admin">{t('role_admin')}</SelectItem>
+                          <SelectItem value="teacher">{t('role_teacher')}</SelectItem>
+                          <SelectItem value="parent">{t('role_parent')}</SelectItem>
                       </SelectContent>
                   </Select>
               </div>
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Kirilmoqda..." : "Kirish"}
+                {isLoading ? t('logging_in_button') : t('login_button')}
               </Button>
             </div>
           </form>
           <div className="mt-4 text-center text-sm">
-            Hisobingiz yo'qmi?{" "}
+            {t('no_account_prompt')}{" "}
             <Link href="#" className="underline">
-              Ro'yxatdan o'tish
+              {t('sign_up_link')}
             </Link>
           </div>
         </CardContent>
