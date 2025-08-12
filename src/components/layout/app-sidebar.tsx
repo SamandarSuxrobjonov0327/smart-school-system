@@ -50,13 +50,23 @@ const menuItems = [
 ]
 
 function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
-  const { state } = useSidebar();
-  const [isOpen, setIsOpen] = useState(true);
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    setIsOpen(true);
+  }, []);
+  
+  const handleLinkClick = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
 
   if (!item.isCollapsible || !item.items) return null;
 
   return (
-    <Collapsible defaultOpen={true} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
+    <Collapsible defaultOpen={false} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
       <CollapsibleTrigger asChild>
         <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
           {item.label}
@@ -66,7 +76,7 @@ function CollapsibleMenu({ item }: { item: typeof menuItems[number] }) {
       <CollapsibleContent>
         {item.items.map((subItem) => (
           <SidebarMenuItem key={subItem.href}>
-            <Link href={subItem.href}>
+            <Link href={subItem.href} onClick={handleLinkClick}>
               <SidebarMenuButton
                 isActive={usePathname() === subItem.href}
                 tooltip={subItem.label}
@@ -101,7 +111,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="h-16 flex items-center p-4">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2" onClick={handleLinkClick}>
            <div className="bg-primary rounded-lg p-2 flex items-center justify-center">
             <School className="w-6 h-6 text-primary-foreground" />
            </div>
