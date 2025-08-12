@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 
 const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => {
@@ -69,7 +70,7 @@ export default function TeacherProfilePage() {
 
     const getGradeName = (gradeId: string) => {
         const grade = salaryGrades.find(g => g.id === gradeId);
-        return grade ? `${grade.name} (${grade.rate.toLocaleString('uz-UZ')} so'm)` : 'N/A';
+        return grade ? `${capitalizeWords(grade.name)} (${grade.rate.toLocaleString('uz-UZ')} so'm)` : 'N/A';
     }
 
     if (isLoading) {
@@ -132,17 +133,17 @@ export default function TeacherProfilePage() {
                         <Avatar className="w-24 h-24 text-3xl">
                             <AvatarImage src={teacher.avatarUrl} alt={`${teacher.firstName} ${teacher.lastName}`} />
                             <AvatarFallback>
-                                {teacher.firstName?.charAt(0)}{teacher.lastName?.charAt(0)}
+                                {capitalizeWords(teacher.firstName)?.charAt(0)}{capitalizeWords(teacher.lastName)?.charAt(0)}
                             </AvatarFallback>
                         </Avatar>
                         <div>
-                            <CardTitle className="text-3xl font-headline">{teacher.firstName} {teacher.lastName}</CardTitle>
-                            <p className="text-lg text-muted-foreground">{teacher.subject}</p>
+                            <CardTitle className="text-3xl font-headline">{capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}</CardTitle>
+                            <p className="text-lg text-muted-foreground">{capitalizeWords(teacher.subject)}</p>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6">
-                   <DetailItem icon={UserIcon} label="Department" value={<Badge variant="secondary">{teacher.department}</Badge>} />
+                   <DetailItem icon={UserIcon} label="Department" value={<Badge variant="secondary">{capitalizeWords(teacher.department)}</Badge>} />
                    <DetailItem icon={Phone} label="Phone Number" value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
                    <DetailItem icon={Cake} label="Date of Birth" value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
                    <DetailItem icon={CalendarIcon} label="Hire Date" value={new Date(teacher.hireDate).toLocaleDateString()} />

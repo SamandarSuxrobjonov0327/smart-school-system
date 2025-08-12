@@ -13,6 +13,7 @@ import { db } from "@/lib/firebase";
 import type { Class, Teacher, Student } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddClassDialog } from "@/components/classes/add-class-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 export default function ClassesPage() {
     const [classes, setClasses] = useState<Class[]>([]);
@@ -29,7 +30,10 @@ export default function ClassesPage() {
                 getDocs(collection(db, "students"))
             ]);
             
-            const classesData = classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+            const classesData = classesSnapshot.docs.map(doc => {
+                const data = doc.data();
+                return { id: doc.id, ...data, name: capitalizeWords(data.name) } as Class;
+            });
             const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
 
@@ -52,7 +56,7 @@ export default function ClassesPage() {
 
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
-        return teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A';
+        return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A';
     }
 
     const getStudentCount = (classId: string) => {

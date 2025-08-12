@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 import { DeleteTeacherDialog } from "@/components/teachers/delete-teacher-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 
 export default function TeachersPage() {
@@ -59,7 +60,8 @@ export default function TeachersPage() {
     }, []);
 
     const getGradeName = (gradeId: string) => {
-        return salaryGrades.find(g => g.id === gradeId)?.name || 'N/A';
+        const grade = salaryGrades.find(g => g.id === gradeId);
+        return grade ? capitalizeWords(grade.name) : 'N/A';
     }
 
   return (
@@ -74,6 +76,7 @@ export default function TeachersPage() {
             <CardDescription>A list of all teachers in Zukko private school.</CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="overflow-x-auto">
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -117,15 +120,15 @@ export default function TeachersPage() {
                                         <Avatar>
                                             <AvatarImage src={teacher.avatarUrl} alt={teacher.firstName} />
                                             <AvatarFallback>
-                                                {teacher.firstName?.charAt(0)}{teacher.lastName?.charAt(0)}
+                                                {capitalizeWords(teacher.firstName)?.charAt(0)}{capitalizeWords(teacher.lastName)?.charAt(0)}
                                             </AvatarFallback>
                                         </Avatar>
-                                        <div className="font-medium">{teacher.firstName} {teacher.lastName}</div>
+                                        <div className="font-medium">{capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}</div>
                                     </div>
                                 </TableCell>
-                                <TableCell>{teacher.subject}</TableCell>
+                                <TableCell>{capitalizeWords(teacher.subject)}</TableCell>
                                 <TableCell>
-                                    <Badge variant="outline">{teacher.department}</Badge>
+                                    <Badge variant="outline">{capitalizeWords(teacher.department)}</Badge>
                                 </TableCell>
                                 <TableCell>{getGradeName(teacher.salaryGradeId)}</TableCell>
                                 <TableCell>{new Date(teacher.hireDate).toLocaleDateString()}</TableCell>
@@ -157,6 +160,7 @@ export default function TeachersPage() {
                     )}
                 </TableBody>
             </Table>
+            </div>
         </CardContent>
       </Card>
     </div>

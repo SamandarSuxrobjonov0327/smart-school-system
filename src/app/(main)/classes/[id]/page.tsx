@@ -26,6 +26,7 @@ import { AddStudentDialog } from "@/components/students/add-student-dialog";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 import { EditStudentDialog } from "@/components/students/edit-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -47,7 +48,8 @@ export default function ClassDetailsPage() {
                 notFound();
                 return;
             }
-            const currentClass = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
+            const currentClassData = classDocSnap.data();
+            const currentClass = { id: classDocSnap.id, ...currentClassData, name: capitalizeWords(currentClassData.name) } as Class;
             setClassData(currentClass);
 
             // Fetch Teacher
@@ -62,7 +64,10 @@ export default function ClassDetailsPage() {
             // Fetch Students
             const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
             const studentsSnapshot = await getDocs(studentsQuery);
-            const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)).sort((a, b) => a.firstName.localeCompare(b.firstName));
+            const studentsData = studentsSnapshot.docs.map(doc => {
+                const data = doc.data();
+                return { id: doc.id, ...data, firstName: capitalizeWords(data.firstName), lastName: capitalizeWords(data.lastName) } as Student
+            }).sort((a, b) => a.firstName.localeCompare(b.firstName));
             setStudents(studentsData);
 
         } catch (error) {
@@ -142,7 +147,7 @@ export default function ClassDetailsPage() {
                         <div>
                             <CardTitle>Student List</CardTitle>
                             <CardDescription>
-                                Teacher: {teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A'}.
+                                Teacher: {teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A'}.
                                 Total students: {students.length}
                             </CardDescription>
                         </div>

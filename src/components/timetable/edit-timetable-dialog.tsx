@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { capitalizeWords } from "@/lib/utils";
 
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
@@ -204,7 +205,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                             <SelectContent>
                                                                 {filteredTeachers.map(teacher => (
                                                                     <SelectItem key={teacher.id} value={teacher.id}>
-                                                                        {teacher.firstName} {teacher.lastName}
+                                                                        {capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}
                                                                     </SelectItem>
                                                                 ))}
                                                             </SelectContent>

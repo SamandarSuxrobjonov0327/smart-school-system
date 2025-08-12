@@ -14,6 +14,7 @@ import { Edit, Users } from "lucide-react";
 import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditTimetableDialog } from "@/components/timetable/edit-timetable-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 export default function TimetablePage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
@@ -34,7 +35,10 @@ export default function TimetablePage() {
           ]);
 
           setTimetable(timetableSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry)));
-          setClasses(classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)).sort((a, b) => a.name.localeCompare(b.name)));
+          setClasses(classesSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return { id: doc.id, ...data, name: capitalizeWords(data.name)} as Class
+          }).sort((a, b) => a.name.localeCompare(b.name)));
           setTeachers(teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
           setStudents(studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
 
@@ -51,7 +55,7 @@ export default function TimetablePage() {
 
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
-        return teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A';
+        return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A';
     }
 
     const getStudentCount = (classId: string) => {
@@ -64,8 +68,8 @@ export default function TimetablePage() {
     
     const selectedClass = classes.find(c => c.id === selectedClassId);
     const allSubjects = [...new Set([
-      ...teachers.map(t => t.subject),
-      ...timetable.map(e => e.subject)
+      ...teachers.map(t => capitalizeWords(t.subject)),
+      ...timetable.map(e => capitalizeWords(e.subject))
     ])].sort();
 
   return (

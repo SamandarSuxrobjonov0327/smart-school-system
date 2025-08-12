@@ -1,3 +1,4 @@
+
 "use client";
 import { Bell, Search } from "lucide-react";
 
@@ -10,6 +11,8 @@ import {
 } from "@/components/ui/popover"
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
+import { ThemeToggle } from "./theme-toggle";
+import { LanguageToggle } from "./language-toggle";
 
 
 export function Header() {
@@ -25,7 +28,9 @@ export function Header() {
             />
         </div>
 
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-2">
+        <LanguageToggle />
+        <ThemeToggle />
         <Popover>
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="rounded-full">

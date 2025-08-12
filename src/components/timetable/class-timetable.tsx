@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TimetableEntry, Class, Teacher } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { capitalizeWords } from "@/lib/utils";
 
 type ClassTimetableProps = {
     classData: Class;
@@ -24,7 +25,10 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
         return timetableEntries.find(e => e.day === day && e.period === period);
     }
     
-    const getTeacherName = (teacherId: string) => teachers.find(t => t.id === teacherId)?.lastName || 'N/A';
+    const getTeacherName = (teacherId: string) => {
+        const teacher = teachers.find(t => t.id === teacherId);
+        return teacher ? capitalizeWords(teacher.lastName) : 'N/A';
+    }
 
     return (
         <Card>
@@ -53,7 +57,7 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
                                             <TableCell key={day}>
                                                 {entry ? (
                                                     <div className="p-2 rounded-lg bg-secondary text-secondary-foreground">
-                                                        <p className="font-bold">{entry.subject}</p>
+                                                        <p className="font-bold">{capitalizeWords(entry.subject)}</p>
                                                         <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
                                                     </div>
                                                 ) : (

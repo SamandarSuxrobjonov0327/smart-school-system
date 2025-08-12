@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { EditMenuDialog } from "@/components/kitchen/edit-menu-dialog";
 import { EditDutyDialog } from "@/components/kitchen/edit-duty-dialog";
+import { capitalizeWords } from "@/lib/utils";
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const mealTimes = ["breakfast", "lunch", "snack", "dinner"];
@@ -65,7 +66,15 @@ export default function KitchenSchedulePage() {
         
         const menuData = menuSnapshot.map(docSnap => {
             if (docSnap.exists()) {
-                return { id: docSnap.id, ...docSnap.data() } as KitchenMenu;
+                const data = docSnap.data();
+                return { 
+                    id: docSnap.id, 
+                    ...data,
+                    breakfast: capitalizeWords(data.breakfast),
+                    lunch: capitalizeWords(data.lunch),
+                    snack: capitalizeWords(data.snack),
+                    dinner: capitalizeWords(data.dinner),
+                 } as KitchenMenu;
             }
             return { id: docSnap.id, day: docSnap.id, breakfast: '-', lunch: '-', snack: '-', dinner: '-' } as KitchenMenu;
         });
@@ -92,7 +101,7 @@ export default function KitchenSchedulePage() {
   
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A';
+    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A';
   }
 
   const getDutyTeachers = (day: string, meal: string) => {
@@ -143,53 +152,55 @@ export default function KitchenSchedulePage() {
           </EditMenuDialog>
         </CardHeader>
         <CardContent>
-            {isDataLoading ? (
-                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead><Skeleton className="h-5 w-24" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {Array.from({length: 5}).map((_, i) => (
-                            <TableRow key={i}>
-                                <TableCell><Skeleton className="h-6 w-20" /></TableCell>
-                                <TableCell><Skeleton className="h-6 w-full" /></TableCell>
-                                <TableCell><Skeleton className="h-6 w-full" /></TableCell>
-                                <TableCell><Skeleton className="h-6 w-full" /></TableCell>
-                                <TableCell><Skeleton className="h-6 w-full" /></TableCell>
+             <ScrollArea className="w-full whitespace-nowrap">
+                {isDataLoading ? (
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead><Skeleton className="h-5 w-24" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-32" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-32" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-32" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-32" /></TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                 </Table>
-            ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[150px]">Day</TableHead>
-                            <TableHead>Breakfast</TableHead>
-                            <TableHead>Lunch</TableHead>
-                            <TableHead>Snack</TableHead>
-                            <TableHead>Dinner</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {menu.map((item) => (
-                            <TableRow key={item.id}>
-                                <TableCell className="font-semibold">{item.day}</TableCell>
-                                <TableCell>{item.breakfast}</TableCell>
-                                <TableCell>{item.lunch}</TableCell>
-                                <TableCell>{item.snack}</TableCell>
-                                <TableCell>{item.dinner}</TableCell>
+                        </TableHeader>
+                        <TableBody>
+                            {Array.from({length: 5}).map((_, i) => (
+                                <TableRow key={i}>
+                                    <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                                    <TableCell><Skeleton className="h-6 w-full" /></TableCell>
+                                    <TableCell><Skeleton className="h-6 w-full" /></TableCell>
+                                    <TableCell><Skeleton className="h-6 w-full" /></TableCell>
+                                    <TableCell><Skeleton className="h-6 w-full" /></TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                     </Table>
+                ) : (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[150px]">Day</TableHead>
+                                <TableHead>Breakfast</TableHead>
+                                <TableHead>Lunch</TableHead>
+                                <TableHead>Snack</TableHead>
+                                <TableHead>Dinner</TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            )}
+                        </TableHeader>
+                        <TableBody>
+                            {menu.map((item) => (
+                                <TableRow key={item.id}>
+                                    <TableCell className="font-semibold">{item.day}</TableCell>
+                                    <TableCell>{item.breakfast}</TableCell>
+                                    <TableCell>{item.lunch}</TableCell>
+                                    <TableCell>{item.snack}</TableCell>
+                                    <TableCell>{item.dinner}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+             </ScrollArea>
         </CardContent>
       </Card>
       
@@ -209,37 +220,39 @@ export default function KitchenSchedulePage() {
           </EditDutyDialog>
         </CardHeader>
         <CardContent>
-            {isDataLoading ? (
-                <Skeleton className="h-48 w-full" />
-            ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[150px]">Day</TableHead>
-                            <TableHead>Breakfast</TableHead>
-                            <TableHead>Lunch</TableHead>
-                            <TableHead>Snack</TableHead>
-                            <TableHead>Dinner</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {daysOfWeek.map(day => (
-                            <TableRow key={day}>
-                                <TableCell className="font-semibold">{day}</TableCell>
-                                {mealTimes.map(meal => {
-                                    const [teacher1, teacher2] = getDutyTeachers(day, meal);
-                                    return (
-                                        <TableCell key={meal}>
-                                            <div>{teacher1}</div>
-                                            <div>{teacher2}</div>
-                                        </TableCell>
-                                    )
-                                })}
+            <ScrollArea className="w-full whitespace-nowrap">
+                {isDataLoading ? (
+                    <Skeleton className="h-48 w-full" />
+                ) : (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[150px]">Day</TableHead>
+                                <TableHead>Breakfast</TableHead>
+                                <TableHead>Lunch</TableHead>
+                                <TableHead>Snack</TableHead>
+                                <TableHead>Dinner</TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            )}
+                        </TableHeader>
+                        <TableBody>
+                            {daysOfWeek.map(day => (
+                                <TableRow key={day}>
+                                    <TableCell className="font-semibold">{day}</TableCell>
+                                    {mealTimes.map(meal => {
+                                        const [teacher1, teacher2] = getDutyTeachers(day, meal);
+                                        return (
+                                            <TableCell key={meal}>
+                                                <div>{teacher1}</div>
+                                                <div>{teacher2}</div>
+                                            </TableCell>
+                                        )
+                                    })}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+            </ScrollArea>
         </CardContent>
       </Card>
 
