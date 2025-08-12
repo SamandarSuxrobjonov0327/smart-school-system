@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
+import { useEffect, useState, useCallback } from "react";
+import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
+import { format, startOfDay } from 'date-fns';
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -37,11 +37,39 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [now, setNow] = useState<Date | null>(null);
     const { toast } = useToast();
 
+    const fetchAttendanceData = useCallback(async (classId: string, date: Date, studentsData: Student[]) => {
+        const formattedDate = format(date, 'yyyy-MM-dd');
+        const attendanceDocId = `${classId}_${formattedDate}`;
+        const attendanceDocRef = doc(db, "attendance", attendanceDocId);
+
+        try {
+            const docSnap = await getDoc(attendanceDocRef);
+            if (docSnap.exists()) {
+                const existingRecords = docSnap.data().records as HourlyAttendanceState;
+                setAttendance(existingRecords);
+            } else {
+                // If no record exists, initialize with 'present'
+                const initialAttendance: HourlyAttendanceState = {};
+                studentsData.forEach(student => {
+                    initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
+                });
+                setAttendance(initialAttendance);
+            }
+        } catch (error) {
+            console.error("Error fetching attendance data: ", error);
+            toast({
+                variant: "destructive",
+                title: "Error!",
+                description: "Could not load saved attendance records.",
+            });
+        }
+    }, [toast]);
+
+
     useEffect(() => {
-        // Set current time on mount to avoid hydration mismatch
         setNow(new Date());
 
-        const fetchStudents = async () => {
+        const fetchStudentsAndAttendance = async () => {
             setIsLoading(true);
             try {
                 const studentsQuery = query(
@@ -49,17 +77,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                     where("classId", "==", classId)
                 );
                 const studentsSnapshot = await getDocs(studentsQuery);
-                const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-                
-                studentsData.sort((a, b) => a.firstName.localeCompare(b.firstName));
+                const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)).sort((a,b) => a.firstName.localeCompare(b.firstName));
                 
                 setStudents(studentsData);
-
-                const initialAttendance: HourlyAttendanceState = {};
-                studentsData.forEach(student => {
-                    initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
-                });
-                setAttendance(initialAttendance);
+                await fetchAttendanceData(classId, date, studentsData);
 
             } catch (error) {
                 console.error("Error fetching students for attendance: ", error);
@@ -73,10 +94,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             }
         };
 
-        if (classId) {
-            fetchStudents();
+        if (classId && date) {
+            fetchStudentsAndAttendance();
         }
-    }, [classId, toast]);
+    }, [classId, date, toast, fetchAttendanceData]);
 
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {
@@ -96,61 +117,46 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
 
     const handleSaveAttendance = async () => {
         setIsSubmitting(true);
-        
-        console.log("Saving attendance:", {
-            classId,
-            date: date.toISOString().split('T')[0],
-            records: attendance
-        });
+        const formattedDate = format(date, 'yyyy-MM-dd');
+        const attendanceDocId = `${classId}_${formattedDate}`;
+        const attendanceDocRef = doc(db, "attendance", attendanceDocId);
 
-        // Demo of the AI reasoning flow
-        // try {
-        //     const result = await attendanceReasoning({
-        //         teacherId: 'teacher-01',
-        //         studentId: 'student-01',
-        //         lessonTime: '2024-08-12 14:00',
-        //         absenceReason: 'Teacher not present'
-        //     });
-        //     if (result.flagForReview) {
-        //         toast({
-        //             variant: "destructive",
-        //             title: "Review Flagged by AI",
-        //             description: result.reasoning,
-        //         });
-        //     }
-        // } catch (e) {
-        //     console.error(e);
-        //     toast({
-        //         variant: "destructive",
-        //         title: "Error",
-        //         description: "Could not get reasoning from AI.",
-        //     });
-        // }
-
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        toast({
-            title: "Success!",
-            description: "Attendance has been saved successfully.",
-        });
-        setIsSubmitting(false);
+        try {
+            await setDoc(attendanceDocRef, {
+                classId,
+                date: formattedDate,
+                records: attendance
+            });
+            toast({
+                title: "Success!",
+                description: "Attendance has been saved successfully.",
+            });
+        } catch (error) {
+             console.error("Error saving attendance: ", error);
+             toast({
+                variant: "destructive",
+                title: "Error!",
+                description: "Failed to save attendance data.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const isSlotEditable = (periodIndex: number) => {
-        if (!now) return false; // Don't allow edits until client has hydrated
+        if (!now) return false; 
         
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const today = startOfDay(now);
+        const selectedDay = startOfDay(date);
 
         if (selectedDay.getTime() < today.getTime()) {
-            return false; // All slots for past dates are non-editable
+            return false;
         }
 
         if (selectedDay.getTime() > today.getTime()) {
-            return true; // All slots for future dates are editable
+            return true;
         }
 
-        // If it's today, check the time
         const [hours, minutes] = timeSlots[periodIndex].split(':').map(Number);
         const slotTime = new Date();
         slotTime.setHours(hours, minutes, 0, 0);
@@ -256,3 +262,5 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         </div>
     );
 }
+
+    

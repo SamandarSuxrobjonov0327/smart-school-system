@@ -47,12 +47,10 @@ export type Class = {
 };
 
 export type AttendanceRecord = {
-  id: string;
-  studentId: string;
-  date: string;
-  period: number;
-  status: 'present' | 'absent' | 'late';
-  notes?: string;
+  id: string; // Will be classId_date
+  classId: string;
+  date: string; // YYYY-MM-DD
+  records: Record<string, ('present' | 'absent' | 'late')[]>; // studentId -> status[]
 };
 
 export type TimetableEntry = {
@@ -72,3 +70,5 @@ export type Notification = {
   read: boolean;
   type: 'alert' | 'info' | 'request';
 }
+
+    
