@@ -80,4 +80,5 @@ export type KitchenMenu = {
     breakfast: string;
     lunch: string;
     snack: string;
+    dinner: string;
 }

@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { writeBatch, doc, collection } from "firebase/firestore";
+import { writeBatch, doc } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
 import type { KitchenMenu } from "@/lib/types";
@@ -38,6 +38,7 @@ const menuEntrySchema = z.object({
   breakfast: z.string().min(1, "Required"),
   lunch: z.string().min(1, "Required"),
   snack: z.string().min(1, "Required"),
+  dinner: z.string().min(1, "Required"),
 });
 
 const menuFormSchema = z.object({
@@ -68,6 +69,7 @@ export function EditMenuDialog({ currentMenu, onMenuUpdated, children }: EditMen
             breakfast: dayMenu?.breakfast || "",
             lunch: dayMenu?.lunch || "",
             snack: dayMenu?.snack || "",
+            dinner: dayMenu?.dinner || "",
         };
     });
     return defaultValues as MenuFormData;
@@ -96,6 +98,7 @@ export function EditMenuDialog({ currentMenu, onMenuUpdated, children }: EditMen
           breakfast: data[day].breakfast,
           lunch: data[day].lunch,
           snack: data[day].snack,
+          dinner: data[day].dinner,
         };
         batch.set(docRef, dayData);
       });
@@ -137,7 +140,7 @@ export function EditMenuDialog({ currentMenu, onMenuUpdated, children }: EditMen
                     {daysOfWeek.map(day => (
                         <div key={day} className="p-4 border rounded-lg">
                             <h3 className="text-lg font-semibold mb-4">{day}</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <FormField
                                     control={form.control}
                                     name={`${day}.breakfast`}
@@ -172,6 +175,19 @@ export function EditMenuDialog({ currentMenu, onMenuUpdated, children }: EditMen
                                             <FormLabel>Snack</FormLabel>
                                             <FormControl>
                                                 <Input placeholder="e.g., Apple" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`${day}.dinner`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Dinner</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="e.g., Rice with beef" {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

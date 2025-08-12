@@ -63,7 +63,7 @@ export default function KitchenSchedulePage() {
             if (docSnap.exists()) {
                 menuData.push({ id: docSnap.id, ...docSnap.data() } as KitchenMenu);
             } else {
-                menuData.push({ id: day, day, breakfast: '-', lunch: '-', snack: '-' });
+                menuData.push({ id: day, day, breakfast: '-', lunch: '-', snack: '-', dinner: '-' });
             }
         }
         setMenu(menuData);
@@ -130,12 +130,14 @@ export default function KitchenSchedulePage() {
                             <TableHead><Skeleton className="h-5 w-32" /></TableHead>
                             <TableHead><Skeleton className="h-5 w-32" /></TableHead>
                             <TableHead><Skeleton className="h-5 w-32" /></TableHead>
+                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {Array.from({length: 5}).map((_, i) => (
                             <TableRow key={i}>
                                 <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                                <TableCell><Skeleton className="h-6 w-full" /></TableCell>
                                 <TableCell><Skeleton className="h-6 w-full" /></TableCell>
                                 <TableCell><Skeleton className="h-6 w-full" /></TableCell>
                                 <TableCell><Skeleton className="h-6 w-full" /></TableCell>
@@ -151,6 +153,7 @@ export default function KitchenSchedulePage() {
                             <TableHead>Breakfast</TableHead>
                             <TableHead>Lunch</TableHead>
                             <TableHead>Snack</TableHead>
+                            <TableHead>Dinner</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -160,6 +163,7 @@ export default function KitchenSchedulePage() {
                                 <TableCell>{item.breakfast}</TableCell>
                                 <TableCell>{item.lunch}</TableCell>
                                 <TableCell>{item.snack}</TableCell>
+                                <TableCell>{item.dinner}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
