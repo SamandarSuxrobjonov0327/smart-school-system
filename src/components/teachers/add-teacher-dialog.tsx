@@ -6,8 +6,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection } from "firebase/firestore";
-import { CalendarIcon, PlusCircle } from "lucide-react";
-import { format } from "date-fns";
+import { PlusCircle } from "lucide-react";
+import { parse } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -34,26 +34,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import { cn } from "@/lib/utils";
 import { mockSalaryGrades } from "@/lib/mock-data";
 
 
 const teacherSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
-  dateOfBirth: z.date({ required_error: "Tug'ilgan sana kiritilishi shart" }),
+  dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
   subject: z.string().min(1, "Fan kiritilishi shart"),
   department: z.string().min(1, "Bo'lim kiritilishi shart"),
-  hireDate: z.date({ required_error: "Ishga olingan sana kiritilishi shart" }),
+  hireDate: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   salaryGradeId: z.string().min(1, "Maosh darajasi tanlanishi shart"),
 });
 
@@ -72,16 +65,21 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
     resolver: zodResolver(teacherSchema),
     defaultValues: {
       phoneNumbers: "",
+      dateOfBirth: "",
+      hireDate: "",
     }
   });
 
   const onSubmit = async (data: TeacherFormData) => {
     setIsSubmitting(true);
     try {
+      const dateOfBirthDate = parse(data.dateOfBirth, 'dd.MM.yyyy', new Date());
+      const hireDateDate = parse(data.hireDate, 'dd.MM.yyyy', new Date());
+
       await addDoc(collection(db, "teachers"), {
         ...data,
-        dateOfBirth: format(data.dateOfBirth, "yyyy-MM-dd"),
-        hireDate: format(data.hireDate, "yyyy-MM-dd"),
+        dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
+        hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         phoneNumbers: [data.phoneNumbers],
         avatarUrl: `https://placehold.co/100x100.png`,
       });
@@ -152,42 +150,11 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
               control={form.control}
               name="dateOfBirth"
               render={({ field }) => (
-                <FormItem className="flex flex-col">
+                <FormItem>
                   <FormLabel>Tug'ilgan sana</FormLabel>
-                   <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, "PPP")
-                          ) : (
-                            <span>Sanani tanlang</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        captionLayout="dropdown-buttons"
-                        fromYear={1950}
-                        toYear={new Date().getFullYear()}
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date > new Date() || date < new Date("1950-01-01")
-                        }
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <FormControl>
+                    <Input placeholder="kk.oo.yyyy" {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -235,39 +202,11 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
               control={form.control}
               name="hireDate"
               render={({ field }) => (
-                <FormItem className="flex flex-col">
+                <FormItem>
                   <FormLabel>Ishga olingan sana</FormLabel>
-                   <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, "PPP")
-                          ) : (
-                            <span>Sanani tanlang</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date > new Date()
-                        }
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <FormControl>
+                    <Input placeholder="kk.oo.yyyy" {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
