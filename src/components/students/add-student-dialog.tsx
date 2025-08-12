@@ -29,6 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -39,6 +41,7 @@ const studentSchema = z.object({
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
   phone2: z.string().optional(),
   phone3: z.string().optional(),
+  address: z.string().optional(),
 });
 
 type StudentFormData = z.infer<typeof studentSchema>;
@@ -64,6 +67,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       phone1: "",
       phone2: "",
       phone3: "",
+      address: "",
     },
   });
 
@@ -88,6 +92,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
         fatherName: data.fatherName,
         motherName: data.motherName,
         phoneNumbers: phoneNumbers,
+        address: data.address,
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
       });
@@ -119,7 +124,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
             Add Student
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Yangi o'quvchi qo'shish</DialogTitle>
           <DialogDescription>
@@ -127,39 +132,46 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-            <FormField control={form.control} name="firstName" render={({ field }) => (
-                <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="lastName" render={({ field }) => (
-                <FormItem><FormLabel>Familiya</FormLabel><FormControl><Input placeholder="Valiyev" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
-                <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="fatherName" render={({ field }) => (
-                <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="motherName" render={({ field }) => (
-                <FormItem><FormLabel>Onasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyeva Dilnoza" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="phone1" render={({ field }) => (
-                <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="phone2" render={({ field }) => (
-                <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-             <FormField control={form.control} name="phone3" render={({ field }) => (
-                <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
+            <ScrollArea className="max-h-[70vh] pr-6">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                <FormField control={form.control} name="firstName" render={({ field }) => (
+                    <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="lastName" render={({ field }) => (
+                    <FormItem><FormLabel>Familiya</FormLabel><FormControl><Input placeholder="Valiyev" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                    <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="fatherName" render={({ field }) => (
+                    <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="motherName" render={({ field }) => (
+                    <FormItem><FormLabel>Onasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyeva Dilnoza" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="phone1" render={({ field }) => (
+                    <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="phone2" render={({ field }) => (
+                    <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="phone3" render={({ field }) => (
+                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <div className="md:col-span-2">
+                    <FormField control={form.control} name="address" render={({ field }) => (
+                        <FormItem><FormLabel>Manzil</FormLabel><FormControl><Textarea placeholder="Toshkent sh., Yunusobod t., 19-kvartal, 25-uy, 3-xonadon" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                </div>
 
-            <div className="md:col-span-2 flex justify-end gap-2 pt-4">
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Qo'shilmoqda..." : "Qo'shish"}
-                </Button>
-            </div>
-          </form>
+                <div className="md:col-span-2 flex justify-end gap-2 pt-4">
+                    <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                      {isSubmitting ? "Qo'shilmoqda..." : "Qo'shish"}
+                    </Button>
+                </div>
+              </form>
+            </ScrollArea>
         </Form>
       </DialogContent>
     </Dialog>

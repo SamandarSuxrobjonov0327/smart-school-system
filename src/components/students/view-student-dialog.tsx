@@ -60,6 +60,9 @@ export function ViewStudentDialog({ student, children }: ViewStudentDialogProps)
                     } 
                 />
             </div>
+             <div className="col-span-2">
+                <DetailItem label="Address" value={student.address} />
+            </div>
         </div>
       </DialogContent>
     </Dialog>
