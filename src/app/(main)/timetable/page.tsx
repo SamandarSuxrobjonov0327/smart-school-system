@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users } from "lucide-react";
+import { Edit, Users } from "lucide-react";
 import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -65,9 +65,7 @@ export default function TimetablePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Timetable">
-        <Button>Create/Edit Timetable</Button>
-      </PageHeader>
+      <PageHeader title="Timetable" />
 
       <Card>
         <CardHeader>
@@ -108,7 +106,7 @@ export default function TimetablePage() {
                                     <span>{getStudentCount(c.id)} students</span>
                                 </div>
                             </CardContent>
-                            <CardFooter>
+                            <CardFooter className="flex gap-2">
                                 <Button 
                                     onClick={() => handleViewTimetable(c.id)} 
                                     className="w-full"
@@ -116,6 +114,11 @@ export default function TimetablePage() {
                                 >
                                     {selectedClassId === c.id ? 'Hide Timetable' : 'View Timetable'}
                                 </Button>
+                                {selectedClassId === c.id && (
+                                    <Button variant="outline" size="icon">
+                                        <Edit className="h-4 w-4"/>
+                                    </Button>
+                                )}
                             </CardFooter>
                         </Card>
                     ))}
