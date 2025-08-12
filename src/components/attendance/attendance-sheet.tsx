@@ -34,14 +34,16 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [now, setNow] = useState<Date | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
+        // Set current time on mount to avoid hydration mismatch
+        setNow(new Date());
+
         const fetchStudents = async () => {
             setIsLoading(true);
             try {
-                // Firestore doesn't support orderBy on a different field than the where clause without an index.
-                // We'll fetch and then sort in the client.
                 const studentsQuery = query(
                     collection(db, "students"),
                     where("classId", "==", classId)
@@ -49,12 +51,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 const studentsSnapshot = await getDocs(studentsQuery);
                 const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
                 
-                // Sort students manually after fetching
                 studentsData.sort((a, b) => a.firstName.localeCompare(b.firstName));
                 
                 setStudents(studentsData);
 
-                // Initialize attendance state
                 const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
                     initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
@@ -84,7 +84,6 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             const studentStatuses = [...newAttendance[studentId]];
             studentStatuses[periodIndex] = status;
 
-            // If status is set to 'present', propagate it to subsequent periods
             if (status === 'present') {
                 for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
                     studentStatuses[i] = 'present';
@@ -105,7 +104,6 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             records: attendance
         });
 
-        // Simulate API call
         await new Promise(resolve => setTimeout(resolve, 1500));
         
         toast({
@@ -114,6 +112,29 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         });
         setIsSubmitting(false);
     };
+
+    const isSlotEditable = (periodIndex: number) => {
+        if (!now) return false; // Don't allow edits until client has hydrated
+        
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+        if (selectedDay.getTime() < today.getTime()) {
+            return false; // All slots for past dates are non-editable
+        }
+
+        if (selectedDay.getTime() > today.getTime()) {
+            return true; // All slots for future dates are editable
+        }
+
+        // If it's today, check the time
+        const [hours, minutes] = timeSlots[periodIndex].split(':').map(Number);
+        const slotTime = new Date();
+        slotTime.setHours(hours, minutes, 0, 0);
+        
+        return now.getTime() < slotTime.getTime();
+    };
+
 
     if (isLoading) {
         return (
@@ -177,6 +198,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                                             value={attendance[student.id]?.[i]}
                                             onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
                                             className="flex justify-center gap-2"
+                                            disabled={!isSlotEditable(i)}
                                         >
                                             <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
                                             <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
@@ -210,5 +232,4 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             </div>
         </div>
     );
-
-    
+}
