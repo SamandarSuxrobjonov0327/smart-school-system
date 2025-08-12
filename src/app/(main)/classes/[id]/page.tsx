@@ -82,7 +82,7 @@ export default function ClassDetailsPage() {
                         <div className="flex justify-between items-center">
                             <div>
                                 <CardTitle><Skeleton className="h-6 w-32 mb-2" /></CardTitle>
-                                <CardDescription><Skeleton className="h-4 w-40" /></CardDescription>
+                                <div className="text-sm text-muted-foreground"><Skeleton className="h-4 w-40" /></div>
                             </div>
                            <Skeleton className="h-10 w-36" />
                         </div>
