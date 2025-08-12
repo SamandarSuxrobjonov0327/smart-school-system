@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddStudentDialog } from "@/components/students/add-student-dialog";
+import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -183,7 +184,9 @@ export default function ClassDetailsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
-                                                <DropdownMenuItem>View</DropdownMenuItem>
+                                                <ViewStudentDialog student={student}>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View</DropdownMenuItem>
+                                                </ViewStudentDialog>
                                                 <DropdownMenuItem>Edit</DropdownMenuItem>
                                                 <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
                                             </DropdownMenuContent>
