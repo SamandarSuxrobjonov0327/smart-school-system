@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -14,10 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format, startOfDay } from 'date-fns';
-import { mockUser } from "@/lib/mock-data"; // Import mock user to check role
 import { useTranslation } from "@/hooks/use-translation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
+import { onAuthStateChanged, User } from "firebase/auth";
 
 
 type AttendanceStatus = "present" | "absent" | "late";
@@ -41,11 +41,33 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [now, setNow] = useState<Date | null>(null);
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
+    const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
 
-    const userRole = mockUser.role;
     const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
+            setCurrentUser(user);
+            if (user) {
+                // In a real app, you'd get the role from custom claims or a 'users' collection
+                // For this prototype, we'll assume anyone logged in can be a teacher or admin.
+                // A simple check could be if their UID is in the teachers collection.
+                const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
+                if (teacherDoc.exists()) {
+                    setUserRole("teacher");
+                } else {
+                    // This is a simplification. A real app would have a proper admin role system.
+                    setUserRole("admin"); 
+                }
+            } else {
+                setUserRole(null);
+            }
+        });
+        return () => unsubscribe();
+    }, []);
 
     const fetchAttendanceData = useCallback(async (classId: string, date: Date, studentsData: Student[]) => {
         const formattedDate = format(date, 'yyyy-MM-dd');
@@ -126,6 +148,11 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     };
 
     const handleSaveAttendance = async () => {
+        if (!currentUser) {
+            toast({ variant: "destructive", title: "You must be logged in to save." });
+            return;
+        }
+
         setIsSubmitting(true);
         const formattedDate = format(date, 'yyyy-MM-dd');
         const attendanceDocId = `${classId}_${formattedDate}`;
@@ -137,7 +164,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 date: formattedDate,
                 records: attendance,
                 lastUpdated: new Date().toISOString(),
-                updatedBy: mockUser.id,
+                updatedBy: currentUser.uid,
             }, { merge: true });
 
             setSavedAttendance(attendance);
