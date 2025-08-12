@@ -9,9 +9,10 @@ export const mockUser: User = {
 };
 
 export const mockSalaryGrades: SalaryGrade[] = [
-  { id: 'sg-1', level: 1, name: '1-daraja', rate: 1400 },
-  { id: 'sg-2', level: 2, name: '2-daraja', rate: 2300 },
-  { id: 'sg-3', level: 3, name: '3-daraja', rate: 2800 },
+  { id: 'sg-1', level: 1, name: '1-daraja', rate: 25000 },
+  { id: 'sg-2', level: 2, name: '2-daraja', rate: 35000 },
+  { id: 'sg-3', level: 3, name: 'Mutaxassis', rate: 45000 },
+  { id: 'sg-4', level: 4, name: 'Oliy daraja', rate: 55000 },
 ];
 
 export const mockTeachers: Teacher[] = [
@@ -20,12 +21,12 @@ export const mockTeachers: Teacher[] = [
     firstName: 'Olim',
     lastName: 'Tursunov',
     dateOfBirth: '1985-04-12',
-    phoneNumbers: ['+998901234567', '+998917654321'],
+    phoneNumbers: ['+998901234567'],
     subject: 'Mathematics',
     department: 'Aniq fanlar',
     hireDate: '2018-08-20',
-    salaryGradeId: 'sg-3',
-    avatarUrl: 'https://placehold.co/100x100.png',
+    salaryGradeId: 'sg-4',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=OT',
   },
   {
     id: 't-02',
@@ -36,8 +37,8 @@ export const mockTeachers: Teacher[] = [
     subject: 'Russian Language',
     department: 'Chet tillari',
     hireDate: '2020-09-01',
-    salaryGradeId: 'sg-2',
-    avatarUrl: 'https://placehold.co/100x100.png',
+    salaryGradeId: 'sg-3',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=DN',
   },
   {
     id: 't-03',
@@ -48,8 +49,8 @@ export const mockTeachers: Teacher[] = [
     subject: 'English Language',
     department: 'Chet tillari',
     hireDate: '2019-01-15',
-    salaryGradeId: 'sg-3',
-    avatarUrl: 'https://placehold.co/100x100.png',
+    salaryGradeId: 'sg-4',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=BU',
   },
   {
     id: 't-04',
@@ -60,8 +61,8 @@ export const mockTeachers: Teacher[] = [
     subject: 'Physics',
     department: 'Tabiiy fanlar',
     hireDate: '2021-08-23',
-    salaryGradeId: 'sg-2',
-    avatarUrl: 'https://placehold.co/100x100.png',
+    salaryGradeId: 'sg-3',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=SA',
   },
   {
     id: 't-05',
@@ -72,41 +73,76 @@ export const mockTeachers: Teacher[] = [
     subject: 'Informatics',
     department: 'IT',
     hireDate: '2017-02-10',
+    salaryGradeId: 'sg-4',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=AK',
+  },
+   {
+    id: 't-06',
+    firstName: 'Nigora',
+    lastName: 'Ismoilova',
+    dateOfBirth: '1989-05-15',
+    phoneNumbers: ['+998912345678'],
+    subject: 'Biology',
+    department: 'Tabiiy fanlar',
+    hireDate: '2019-08-22',
     salaryGradeId: 'sg-3',
-    avatarUrl: 'https://placehold.co/100x100.png',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=NI',
+  },
+  {
+    id: 't-07',
+    firstName: 'Rustam',
+    lastName: 'Soliyev',
+    dateOfBirth: '1984-12-01',
+    phoneNumbers: ['+998987654321'],
+    subject: 'History',
+    department: 'Ijtimoiy fanlar',
+    hireDate: '2017-09-01',
+    salaryGradeId: 'sg-4',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=RS',
+  },
+  {
+    id: 't-08',
+    firstName: 'Madina',
+    lastName: 'Qosimova',
+    dateOfBirth: '1993-03-10',
+    phoneNumbers: ['+998955556677'],
+    subject: 'Chemistry',
+    department: 'Tabiiy fanlar',
+    hireDate: '2022-01-18',
+    salaryGradeId: 'sg-2',
+    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=MQ',
   },
 ];
 
 export const mockClasses: Class[] = [
-  { id: 'c-1a', name: '1-A', teacherId: 't-01' },
-  { id: 'c-1b', name: '1-B', teacherId: 't-02' },
-  { id: 'c-2a', name: '2-A', teacherId: 't-03' },
-  { id: 'c-5c', name: '5-C', teacherId: 't-01' },
-  { id: 'c-8b', name: '8-B', teacherId: 't-05' },
+  { id: 'c-1a', name: '1-A', teacherId: 't-02' }, // D. Nuriddinova
+  { id: 'c-1b', name: '1-B', teacherId: 't-03' }, // B. Usmonov
+  { id: 'c-5c', name: '5-C', teacherId: 't-01' }, // O. Tursunov
+  { id: 'c-8b', name: '8-B', teacherId: 't-05' }, // A. Karimov
+  { id: 'c-9a', name: '9-A', teacherId: 't-07' }, // R. Soliyev
 ];
 
+const generateStudentsForClass = (classId: string, count: number, namePrefix: string) => {
+    return Array.from({ length: count }, (_, i) => ({
+    id: `s-${classId}-${i + 1}`,
+    firstName: `${namePrefix}Student${i + 1}`,
+    lastName: `Family${i + 1}`,
+    classId: classId,
+    dateOfBirth: '01.01.2010',
+    admissionDate: '2017-09-01',
+    fatherName: `Father ${namePrefix}${i+1}`,
+    motherName: `Mother ${namePrefix}${i+1}`,
+    phoneNumbers: [`+9989012345${i < 10 ? '0' : ''}${i}`],
+    avatarUrl: `https://placehold.co/100x100/f0f8ff/849dff?text=${namePrefix}${i+1}`,
+  }));
+}
+
 export const mockStudents: Student[] = [
-  ...Array.from({ length: 20 }, (_, i) => ({
-    id: `s-1a-${i + 1}`,
-    firstName: `StudentA${i + 1}`,
-    lastName: `FamilyA${i + 1}`,
-    classId: 'c-1a',
-    avatarUrl: 'https://placehold.co/100x100.png',
-  })),
-  ...Array.from({ length: 18 }, (_, i) => ({
-    id: `s-1b-${i + 1}`,
-    firstName: `StudentB${i + 1}`,
-    lastName: `FamilyB${i + 1}`,
-    classId: 'c-1b',
-    avatarUrl: 'https://placehold.co/100x100.png',
-  })),
-  ...Array.from({ length: 22 }, (_, i) => ({
-    id: `s-2a-${i + 1}`,
-    firstName: `StudentC${i + 1}`,
-    lastName: `FamilyC${i + 1}`,
-    classId: 'c-2a',
-    avatarUrl: 'https://placehold.co/100x100.png',
-  })),
+  ...generateStudentsForClass('c-1a', 20, 'A'),
+  ...generateStudentsForClass('c-1b', 18, 'B'),
+  ...generateStudentsForClass('c-5c', 22, 'C'),
+  ...generateStudentsForClass('c-8b', 24, 'D'),
+  ...generateStudentsForClass('c-9a', 19, 'E'),
 ];
 
 export const mockNotifications: Notification[] = [
@@ -136,9 +172,69 @@ export const mockNotifications: Notification[] = [
     }
 ]
 
+const timetable_5C: Omit<TimetableEntry, 'id' | 'classId'>[] = [
+  { day: 'Monday', period: 1, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Monday', period: 2, subject: 'English Language', teacherId: 't-03' },
+  { day: 'Monday', period: 3, subject: 'History', teacherId: 't-07' },
+  { day: 'Monday', period: 4, subject: 'Biology', teacherId: 't-06' },
+  { day: 'Monday', period: 5, subject: 'Russian Language', teacherId: 't-02' },
+  
+  { day: 'Tuesday', period: 1, subject: 'Physics', teacherId: 't-04' },
+  { day: 'Tuesday', period: 2, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Tuesday', period: 3, subject: 'English Language', teacherId: 't-03' },
+  { day: 'Tuesday', period: 4, subject: 'Informatics', teacherId: 't-05' },
+
+  { day: 'Wednesday', period: 1, subject: 'Chemistry', teacherId: 't-08' },
+  { day: 'Wednesday', period: 2, subject: 'History', teacherId: 't-07' },
+  { day: 'Wednesday', period: 3, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Wednesday', period: 4, subject: 'Russian Language', teacherId: 't-02' },
+  { day: 'Wednesday', period: 5, subject: 'Physics', teacherId: 't-04' },
+  
+  { day: 'Thursday', period: 1, subject: 'Biology', teacherId: 't-06' },
+  { day: 'Thursday', period: 2, subject: 'English Language', teacherId: 't-03' },
+  { day: 'Thursday', period: 3, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Thursday', period: 4, subject: 'Informatics', teacherId: 't-05' },
+
+  { day: 'Friday', period: 1, subject: 'History', teacherId: 't-07' },
+  { day: 'Friday', period: 2, subject: 'Russian Language', teacherId: 't-02' },
+  { day: 'Friday', period: 3, subject: 'Chemistry', teacherId: 't-08' },
+  { day: 'Friday', period: 4, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Friday', period: 5, subject: 'English Language', teacherId: 't-03' },
+];
+
+const timetable_8B: Omit<TimetableEntry, 'id' | 'classId'>[] = [
+  { day: 'Monday', period: 1, subject: 'Informatics', teacherId: 't-05' },
+  { day: 'Monday', period: 2, subject: 'Physics', teacherId: 't-04' },
+  { day: 'Monday', period: 3, subject: 'Chemistry', teacherId: 't-08' },
+  { day: 'Monday', period: 4, subject: 'Mathematics', teacherId: 't-01' },
+  
+  { day: 'Tuesday', period: 2, subject: 'English Language', teacherId: 't-03' },
+  { day: 'Tuesday', period: 3, subject: 'History', teacherId: 't-07' },
+  { day: 'Tuesday', period: 4, subject: 'Biology', teacherId: 't-06' },
+
+  { day: 'Wednesday', period: 1, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Wednesday', period: 2, subject: 'Informatics', teacherId: 't-05' },
+  { day: 'Wednesday', period: 3, subject: 'Russian Language', teacherId: 't-02' },
+  
+  { day: 'Thursday', period: 1, subject: 'Physics', teacherId: 't-04' },
+  { day: 'Thursday', period: 2, subject: 'Chemistry', teacherId: 't-08' },
+  { day: 'Thursday', period: 3, subject: 'English Language', teacherId: 't-03' },
+  
+  { day: 'Friday', period: 1, subject: 'Mathematics', teacherId: 't-01' },
+  { day: 'Friday', period: 2, subject: 'Informatics', teacherId: 't-05' },
+  { day: 'Friday', period: 3, subject: 'History', teacherId: 't-07' },
+];
+
+const createTimetableForClass = (classId: string, template: Omit<TimetableEntry, 'id' | 'classId'>[]): TimetableEntry[] => {
+    return template.map((entry, index) => ({
+        ...entry,
+        id: `tt-${classId}-${index}`,
+        classId,
+    }));
+}
+
 export const mockTimetable: TimetableEntry[] = [
-  { id: 'tt-1', day: 'Monday', period: 1, classId: 'c-5c', subject: 'English', teacherId: 't-03' },
-  { id: 'tt-2', day: 'Monday', period: 2, classId: 'c-5c', subject: 'Mathematics', teacherId: 't-01' },
-  { id: 'tt-3', day: 'Monday', period: 3, classId: 'c-8b', subject: 'Physics', teacherId: 't-04' },
-  { id: 'tt-4', day: 'Tuesday', period: 1, classId: 'c-8b', subject: 'Informatics', teacherId: 't-05' },
+  ...createTimetableForClass('c-5c', timetable_5C),
+  ...createTimetableForClass('c-8b', timetable_8B),
+  // Add timetables for other classes if needed
 ];

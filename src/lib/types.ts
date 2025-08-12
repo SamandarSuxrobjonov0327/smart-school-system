@@ -12,11 +12,11 @@ export type Teacher = {
   id: string;
   firstName: string;
   lastName: string;
-  dateOfBirth: string;
+  dateOfBirth: string; // "yyyy-MM-dd"
   phoneNumbers: string[];
   subject: string;
   department: string;
-  hireDate: string;
+  hireDate: string; // "yyyy-MM-dd"
   salaryGradeId: string;
   avatarUrl: string;
 };
@@ -34,8 +34,8 @@ export type Student = {
   lastName: string;
   classId: string;
   avatarUrl: string;
-  dateOfBirth: string;
-  admissionDate: string;
+  dateOfBirth: string; // "dd.MM.yyyy"
+  admissionDate: string; // "yyyy-MM-dd"
   fatherName: string;
   motherName: string;
   phoneNumbers: string[];
