@@ -18,8 +18,8 @@ import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:00", "12:55", "13:50", "14:45", "15:40"
+    "08:30", "09:25", "10:20", "11:15",
+    "12:50", "13:45", "14:40", "15:35"
 ];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -85,14 +85,12 @@ export default function AttendancePage() {
 
     for (let i = 0; i < timeSlots.length; i++) {
         const [hour, minute] = timeSlots[i].split(':').map(Number);
-        const nextHour = i + 1 < timeSlots.length ? parseInt(timeSlots[i+1].split(':')[0], 10) : 24;
-        const nextMinute = i + 1 < timeSlots.length ? parseInt(timeSlots[i+1].split(':')[1], 10) : 0;
         
         const slotTime = new Date(now);
         slotTime.setHours(hour, minute, 0, 0);
-        
-        const nextSlotTime = new Date(now);
-        nextSlotTime.setHours(nextHour, nextMinute, 0, 0);
+
+        const nextSlotTime = new Date(slotTime);
+        nextSlotTime.setMinutes(slotTime.getMinutes() + 45); // Assuming 45 min lesson
 
         if (now >= slotTime && now < nextSlotTime) {
             currentPeriod = i + 1;

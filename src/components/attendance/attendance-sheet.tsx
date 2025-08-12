@@ -25,8 +25,8 @@ type AttendanceSheetProps = {
 };
 
 const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:00", "12:55", "13:50", "14:45"
+    "08:30", "09:25", "10:20", "11:15",
+    "12:50", "13:45", "14:40", "15:35"
 ];
 const NUM_PERIODS = timeSlots.length;
 
