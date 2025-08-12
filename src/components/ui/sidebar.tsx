@@ -76,7 +76,7 @@ const SidebarProvider = React.forwardRef<
     const [_open, _setOpen] = React.useState(defaultOpen)
     
     React.useEffect(() => {
-       if (typeof window === 'undefined') return
+      if (typeof window === 'undefined') return
       const cookie = document.cookie
         .split("; ")
         .find((row) => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
