@@ -14,12 +14,14 @@ import type { Class, Teacher, Student } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddClassDialog } from "@/components/classes/add-class-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function ClassesPage() {
     const [classes, setClasses] = useState<Class[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { t } = useTranslation();
 
     const fetchData = async () => {
         // We don't set loading to true here to avoid flickering when refetching
@@ -65,7 +67,7 @@ export default function ClassesPage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title="Classes">
+            <PageHeader title={t('classes_title')}>
                 <AddClassDialog teachers={teachers} onClassAdded={fetchData} />
             </PageHeader>
             
@@ -89,8 +91,8 @@ export default function ClassesPage() {
             ) : classes.length === 0 ? (
                  <Card>
                     <CardHeader>
-                        <CardTitle>No Classes Found</CardTitle>
-                        <CardDescription>There are no classes in the system yet. Click "Create New Class" to add the first one.</CardDescription>
+                        <CardTitle>{t('no_classes_found_title')}</CardTitle>
+                        <CardDescription>{t('no_classes_found_description')}</CardDescription>
                     </CardHeader>
                 </Card>
             ) : (
@@ -99,17 +101,17 @@ export default function ClassesPage() {
                             <Card key={c.id}>
                                 <CardHeader>
                                     <CardTitle className="font-headline">{c.name}</CardTitle>
-                                    <CardDescription>Class Teacher: {getTeacherName(c.teacherId)}</CardDescription>
+                                    <CardDescription>{t('class_teacher')}: {getTeacherName(c.teacherId)}</CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     <div className="flex items-center text-muted-foreground">
                                         <Users className="w-4 h-4 mr-2" />
-                                        <span>{getStudentCount(c.id)} students</span>
+                                        <span>{getStudentCount(c.id)} {t('students_count')}</span>
                                     </div>
                                 </CardContent>
                                 <CardFooter>
                                     <Button asChild className="w-full">
-                                        <Link href={`/classes/${c.id}`}>View Class</Link>
+                                        <Link href={`/classes/${c.id}`}>{t('view_class_button')}</Link>
                                     </Button>
                                 </CardFooter>
                             </Card>

@@ -27,6 +27,7 @@ import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 import { EditStudentDialog } from "@/components/students/edit-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -34,6 +35,7 @@ export default function ClassDetailsPage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { t } = useTranslation();
 
     const fetchData = useCallback(async () => {
         if (typeof classId !== 'string') return;
@@ -103,8 +105,8 @@ export default function ClassDetailsPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead><span className="sr-only">Actions</span></TableHead>
+                                    <TableHead>{t('table_header_name')}</TableHead>
+                                    <TableHead><span className="sr-only">{t('table_header_actions')}</span></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -129,14 +131,19 @@ export default function ClassDetailsPage() {
 
     if (!classData) return null;
 
+    const pageTitle = t('class_details_title').replace('{className}', classData.name);
+    const listDescription = t('student_list_description')
+                                .replace('{teacherName}', teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A')
+                                .replace('{studentCount}', students.length.toString());
+
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title={`Class: ${classData.name}`}>
+            <PageHeader title={pageTitle}>
                  <Button asChild variant="outline">
                     <Link href="/classes">
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Classes
+                        {t('back_to_classes_button')}
                     </Link>
                 </Button>
             </PageHeader>
@@ -145,10 +152,9 @@ export default function ClassDetailsPage() {
                 <CardHeader>
                      <div className="flex justify-between items-center">
                         <div>
-                            <CardTitle>Student List</CardTitle>
+                            <CardTitle>{t('student_list_title')}</CardTitle>
                             <CardDescription>
-                                Teacher: {teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A'}.
-                                Total students: {students.length}
+                                {listDescription}
                             </CardDescription>
                         </div>
                         <AddStudentDialog classId={classData.id} onStudentAdded={fetchData} />
@@ -158,9 +164,9 @@ export default function ClassDetailsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Name</TableHead>
+                                <TableHead>{t('table_header_name')}</TableHead>
                                 <TableHead>
-                                    <span className="sr-only">Actions</span>
+                                    <span className="sr-only">{t('table_header_actions')}</span>
                                 </TableHead>
                             </TableRow>
                         </TableHeader>
@@ -168,7 +174,7 @@ export default function ClassDetailsPage() {
                             {students.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={2} className="h-24 text-center">
-                                        No students found in this class yet.
+                                        {t('no_students_found')}
                                     </TableCell>
                                 </TableRow>
                             ) : students.map((student) => (
@@ -193,14 +199,14 @@ export default function ClassDetailsPage() {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
                                                 <ViewStudentDialog student={student}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_view')}</DropdownMenuItem>
                                                 </ViewStudentDialog>
                                                 <EditStudentDialog student={student} onStudentUpdated={fetchData}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                                 </EditStudentDialog>
                                                 <DropdownMenuSeparator />
                                                 <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={fetchData}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
                                                 </DeleteStudentDialog>
                                             </DropdownMenuContent>
                                         </DropdownMenu>

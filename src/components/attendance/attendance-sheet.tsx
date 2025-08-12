@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format, startOfDay } from 'date-fns';
 import { mockUser } from "@/lib/mock-data"; // Import mock user to check role
+import { useTranslation } from "@/hooks/use-translation";
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -37,6 +38,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [now, setNow] = useState<Date | null>(null);
     const { toast } = useToast();
+    const { t } = useTranslation();
 
     // Assume we get user role like this. For now, we use mock data.
     const userRole = mockUser.role;
@@ -205,10 +207,11 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         )
     }
 
+    const sheetTitle = t('attendance_sheet_title').replace('{date}', date.toLocaleDateString());
 
     return (
         <div className="border rounded-lg p-4">
-            <h3 className="font-bold mb-4">Student List for {date.toLocaleDateString()}</h3>
+            <h3 className="font-bold mb-4">{sheetTitle}</h3>
             <ScrollArea className="w-full whitespace-nowrap">
                 <Table>
                     <TableHeader>
@@ -216,7 +219,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                             <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
                             {timeSlots.map((slot, i) => (
                                 <TableHead key={i} className="text-center">
-                                    <div>{i + 1}-soat</div>
+                                    <div>{t('period_label').replace('{period}', (i + 1).toString())}</div>
                                     <div className="text-xs font-normal text-muted-foreground">{slot}</div>
                                 </TableHead>
                             ))}
@@ -259,19 +262,19 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                  <div className="flex items-center gap-6 mr-auto pl-4">
                     <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500 ring-1 ring-green-500/30"></div>
-                        <span className="text-sm text-muted-foreground">Present</span>
+                        <span className="text-sm text-muted-foreground">{t('status_present')}</span>
                     </div>
                      <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500 ring-1 ring-red-500/30"></div>
-                        <span className="text-sm text-muted-foreground">Absent</span>
+                        <span className="text-sm text-muted-foreground">{t('status_absent')}</span>
                     </div>
                      <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500 ring-1 ring-yellow-500/30"></div>
-                        <span className="text-sm text-muted-foreground">Late</span>
+                        <span className="text-sm text-muted-foreground">{t('status_late')}</span>
                     </div>
                 </div>
                 <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
-                    {isSubmitting ? "Saving..." : "Save Attendance"}
+                    {isSubmitting ? t('saving_button') : t('save_attendance_button')}
                 </Button>
             </div>
         </div>

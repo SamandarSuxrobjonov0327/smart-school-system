@@ -27,12 +27,14 @@ import { Button } from "@/components/ui/button";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 import { DeleteTeacherDialog } from "@/components/teachers/delete-teacher-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 export default function TeachersPage() {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { t } = useTranslation();
 
     const fetchData = async () => {
         setIsLoading(true);
@@ -66,27 +68,27 @@ export default function TeachersPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Teachers">
+      <PageHeader title={t('teachers_title')}>
         <AddTeacherDialog salaryGrades={salaryGrades} onTeacherAdded={fetchData} />
       </PageHeader>
       
       <Card>
         <CardHeader>
-            <CardTitle>All Teachers</CardTitle>
-            <CardDescription>A list of all teachers in Zukko private school.</CardDescription>
+            <CardTitle>{t('all_teachers_title')}</CardTitle>
+            <CardDescription>{t('all_teachers_description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Subject</TableHead>
-                        <TableHead>Department</TableHead>
-                        <TableHead>Salary Grade</TableHead>
-                        <TableHead>Hire Date</TableHead>
+                        <TableHead>{t('table_header_name')}</TableHead>
+                        <TableHead>{t('table_header_subject')}</TableHead>
+                        <TableHead>{t('table_header_department')}</TableHead>
+                        <TableHead>{t('table_header_salary_grade')}</TableHead>
+                        <TableHead>{t('table_header_hire_date')}</TableHead>
                         <TableHead>
-                            <span className="sr-only">Actions</span>
+                            <span className="sr-only">{t('table_header_actions')}</span>
                         </TableHead>
                     </TableRow>
                 </TableHeader>
@@ -141,16 +143,16 @@ export default function TeachersPage() {
                                         </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
-                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                        <DropdownMenuLabel>{t('dropdown_actions_label')}</DropdownMenuLabel>
                                         <DropdownMenuItem asChild>
-                                          <Link href={`/teachers/${teacher.id}`}>View Profile</Link>
+                                          <Link href={`/teachers/${teacher.id}`}>{t('dropdown_view_profile')}</Link>
                                         </DropdownMenuItem>
                                         <EditTeacherDialog teacher={teacher} salaryGrades={salaryGrades} onTeacherUpdated={fetchData}>
-                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                         </EditTeacherDialog>
                                         <DropdownMenuSeparator />
                                         <DeleteTeacherDialog teacherId={teacher.id} teacherName={`${teacher.firstName} ${teacher.lastName}`} onTeacherDeleted={fetchData}>
-                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
                                         </DeleteTeacherDialog>
                                     </DropdownMenuContent>
                                     </DropdownMenu>

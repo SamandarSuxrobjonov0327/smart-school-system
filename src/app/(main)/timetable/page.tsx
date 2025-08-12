@@ -15,6 +15,7 @@ import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditTimetableDialog } from "@/components/timetable/edit-timetable-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function TimetablePage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
@@ -23,6 +24,7 @@ export default function TimetablePage() {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+    const { t } = useTranslation();
 
     const fetchData = useCallback(async () => {
         setIsLoading(true);
@@ -74,12 +76,12 @@ export default function TimetablePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Timetable" />
+      <PageHeader title={t('timetable_title')} />
 
       <Card>
         <CardHeader>
-            <CardTitle>Select a Class</CardTitle>
-            <CardDescription>Click "View Timetable" to see the weekly schedule for a specific class.</CardDescription>
+            <CardTitle>{t('select_class_title')}</CardTitle>
+            <CardDescription>{t('select_class_description')}</CardDescription>
         </CardHeader>
         <CardContent>
             {isLoading ? (
@@ -100,19 +102,19 @@ export default function TimetablePage() {
                     ))}
                 </div>
             ) : classes.length === 0 ? (
-                 <div className="text-center text-muted-foreground py-12">No classes found.</div>
+                 <div className="text-center text-muted-foreground py-12">{t('no_classes_found_title')}</div>
             ) : (
                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {classes.map((c) => (
                         <Card key={c.id}>
                             <CardHeader>
                                 <CardTitle className="font-headline">{c.name}</CardTitle>
-                                <CardDescription>Class Teacher: {getTeacherName(c.teacherId)}</CardDescription>
+                                <CardDescription>{t('class_teacher')}: {getTeacherName(c.teacherId)}</CardDescription>
                             </CardHeader>
                             <CardContent>
                                 <div className="flex items-center text-muted-foreground">
                                     <Users className="w-4 h-4 mr-2" />
-                                    <span>{getStudentCount(c.id)} students</span>
+                                    <span>{getStudentCount(c.id)} {t('students_count')}</span>
                                 </div>
                             </CardContent>
                             <CardFooter className="flex gap-2">
@@ -121,7 +123,7 @@ export default function TimetablePage() {
                                     className="w-full"
                                     variant={selectedClassId === c.id ? 'secondary' : 'default'}
                                 >
-                                    {selectedClassId === c.id ? 'Hide Timetable' : 'View Timetable'}
+                                    {selectedClassId === c.id ? t('hide_timetable_button') : t('view_timetable_button')}
                                 </Button>
                                 {selectedClassId === c.id && selectedClass && (
                                      <EditTimetableDialog

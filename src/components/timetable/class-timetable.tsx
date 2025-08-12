@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { TimetableEntry, Class, Teacher } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 type ClassTimetableProps = {
     classData: Class;
@@ -20,6 +21,7 @@ const timeSlots = [
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export function ClassTimetable({ classData, timetableEntries, teachers }: ClassTimetableProps) {
+    const { t } = useTranslation();
 
     const getEntry = (day: string, period: number) => {
         return timetableEntries.find(e => e.day === day && e.period === period);
@@ -33,9 +35,9 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
     return (
         <Card>
             <CardHeader>
-            <CardTitle>Timetable for Class: {classData.name}</CardTitle>
+            <CardTitle>{t('timetable_for_class').replace('{className}', classData.name)}</CardTitle>
             <CardDescription>
-                Weekly schedule of lessons for the selected class.
+                {t('timetable_description')}
             </CardDescription>
             </CardHeader>
             <CardContent>
@@ -43,8 +45,8 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
                     <Table className="border">
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="min-w-[120px]">Time</TableHead>
-                                {days.map(day => <TableHead key={day} className="min-w-[150px]">{day}</TableHead>)}
+                                <TableHead className="min-w-[120px]">{t('time_header')}</TableHead>
+                                {days.map(day => <TableHead key={day} className="min-w-[150px]">{t(day.toLowerCase() as any)}</TableHead>)}
                             </TableRow>
                         </TableHeader>
                         <TableBody>

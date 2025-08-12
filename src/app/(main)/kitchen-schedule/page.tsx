@@ -16,6 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EditMenuDialog } from "@/components/kitchen/edit-menu-dialog";
 import { EditDutyDialog } from "@/components/kitchen/edit-duty-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const mealTimes = ["breakfast", "lunch", "snack", "dinner"];
@@ -27,6 +29,7 @@ export default function KitchenSchedulePage() {
   const [presentStudents, setPresentStudents] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isDataLoading, setIsDataLoading] = useState(true);
+  const { t } = useTranslation();
 
   const fetchPresentStudents = useCallback(async () => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -116,18 +119,18 @@ export default function KitchenSchedulePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Kitchen Schedule" />
+      <PageHeader title={t('kitchen_schedule_title')} />
 
       <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-                <CardTitle>Today's Overview</CardTitle>
-                <CardDescription>Number of students present today.</CardDescription>
+                <CardTitle>{t('todays_overview_title')}</CardTitle>
+                <CardDescription>{t('todays_overview_description')}</CardDescription>
             </div>
             <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary">
                 <UtensilsCrossed className="w-8 h-8 text-primary" />
                 <div className="text-right">
-                    <p className="text-sm text-muted-foreground">Present Students</p>
+                    <p className="text-sm text-muted-foreground">{t('present_students')}</p>
                     {isLoading ? <Skeleton className="h-8 w-16" /> : 
                         <p className="text-3xl font-bold">{presentStudents}</p>
                     }
@@ -139,15 +142,15 @@ export default function KitchenSchedulePage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Weekly Kitchen Menu</CardTitle>
+            <CardTitle>{t('weekly_menu_title')}</CardTitle>
             <CardDescription>
-              The planned menu for the school kitchen for the week.
+              {t('weekly_menu_description')}
             </CardDescription>
           </div>
           <EditMenuDialog currentMenu={menu} onMenuUpdated={fetchData}>
             <Button variant="outline">
               <Edit className="mr-2 h-4 w-4" />
-              Edit Menu
+              {t('edit_menu_button')}
             </Button>
           </EditMenuDialog>
         </CardHeader>
@@ -180,17 +183,17 @@ export default function KitchenSchedulePage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[150px]">Day</TableHead>
-                                <TableHead>Breakfast</TableHead>
-                                <TableHead>Lunch</TableHead>
-                                <TableHead>Snack</TableHead>
-                                <TableHead>Dinner</TableHead>
+                                <TableHead className="w-[150px]">{t('day_header')}</TableHead>
+                                <TableHead>{t('breakfast_header')}</TableHead>
+                                <TableHead>{t('lunch_header')}</TableHead>
+                                <TableHead>{t('snack_header')}</TableHead>
+                                <TableHead>{t('dinner_header')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {menu.map((item) => (
                                 <TableRow key={item.id}>
-                                    <TableCell className="font-semibold">{item.day}</TableCell>
+                                    <TableCell className="font-semibold">{t(item.day.toLowerCase() as any)}</TableCell>
                                     <TableCell>{item.breakfast}</TableCell>
                                     <TableCell>{item.lunch}</TableCell>
                                     <TableCell>{item.snack}</TableCell>
@@ -207,15 +210,15 @@ export default function KitchenSchedulePage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Weekly Teacher Duty Roster</CardTitle>
+            <CardTitle>{t('weekly_duty_roster_title')}</CardTitle>
             <CardDescription>
-              Teachers assigned to supervise meal times.
+              {t('weekly_duty_roster_description')}
             </CardDescription>
           </div>
            <EditDutyDialog currentDuties={duties} teachers={teachers} onDutyUpdated={fetchData}>
             <Button variant="outline">
                 <Users className="mr-2 h-4 w-4" />
-                Edit Duty Roster
+                {t('edit_duty_roster_button')}
             </Button>
           </EditDutyDialog>
         </CardHeader>
@@ -227,17 +230,17 @@ export default function KitchenSchedulePage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[150px]">Day</TableHead>
-                                <TableHead>Breakfast</TableHead>
-                                <TableHead>Lunch</TableHead>
-                                <TableHead>Snack</TableHead>
-                                <TableHead>Dinner</TableHead>
+                                <TableHead className="w-[150px]">{t('day_header')}</TableHead>
+                                <TableHead>{t('breakfast_header')}</TableHead>
+                                <TableHead>{t('lunch_header')}</TableHead>
+                                <TableHead>{t('snack_header')}</TableHead>
+                                <TableHead>{t('dinner_header')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {daysOfWeek.map(day => (
                                 <TableRow key={day}>
-                                    <TableCell className="font-semibold">{day}</TableCell>
+                                    <TableCell className="font-semibold">{t(day.toLowerCase() as any)}</TableCell>
                                     {mealTimes.map(meal => {
                                         const [teacher1, teacher2] = getDutyTeachers(day, meal);
                                         return (

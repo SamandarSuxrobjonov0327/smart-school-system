@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function DashboardPage() {
   const [totalStudents, setTotalStudents] = useState(0);
@@ -24,6 +25,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [presentStudents, setPresentStudents] = useState(0);
   const [attendancePercentage, setAttendancePercentage] = useState(0);
+  const { t } = useTranslation();
 
   const pendingActions = mockNotifications.filter(n => !n.read && n.type === 'alert').length;
   
@@ -91,19 +93,19 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Dashboard" />
+      <PageHeader title={t('dashboard_title')} />
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Students" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalStudents.toString()} icon={Users} />
-        <StatCard title="Total Teachers" value={isLoading ? <Skeleton className="h-6 w-12"/> : totalTeachers.toString()} icon={Users} />
+        <StatCard title={t('total_students')} value={isLoading ? <Skeleton className="h-6 w-12"/> : totalStudents.toString()} icon={Users} />
+        <StatCard title={t('total_teachers')} value={isLoading ? <Skeleton className="h-6 w-12"/> : totalTeachers.toString()} icon={Users} />
         <StatCard 
-          title="Attendance Today" 
+          title={t('attendance_today')}
           value={isLoading ? <Skeleton className="h-6 w-12"/> : presentStudents.toString()} 
           percentage={isLoading ? undefined : attendancePercentage}
           icon={ClipboardCheck} 
-          description="Across all classes"
+          description={t('attendance_description')}
         />
-        <StatCard title="Pending Actions" value={pendingActions.toString()} icon={AlertTriangle} description="Require admin review"/>
+        <StatCard title={t('pending_actions')} value={pendingActions.toString()} icon={AlertTriangle} description={t('pending_actions_description')}/>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
@@ -112,15 +114,15 @@ export default function DashboardPage() {
         </div>
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle className="font-headline">Recent Teachers</CardTitle>
+            <CardTitle className="font-headline">{t('recent_teachers_title')}</CardTitle>
           </CardHeader>
           <CardContent>
              <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Subject</TableHead>
-                        <TableHead>Department</TableHead>
+                        <TableHead>{t('table_header_name')}</TableHead>
+                        <TableHead>{t('table_header_subject')}</TableHead>
+                        <TableHead>{t('table_header_department')}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>

@@ -16,6 +16,7 @@ import { db } from '@/lib/firebase';
 import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useTranslation } from '@/hooks/use-translation';
 
 
 type PayrollReport = {
@@ -27,7 +28,6 @@ type PayrollReport = {
 };
 
 const years = Array.from({ length: 5 }, (_, i) => (new Date().getFullYear() - i).toString());
-const months = Array.from({ length: 12 }, (_, i) => ({ value: (i).toString(), label: new Date(0, i).toLocaleString('default', { month: 'long' }) }));
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 
@@ -37,6 +37,14 @@ export default function PayrollPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [report, setReport] = useState<PayrollReport[] | null>(null);
     const { toast } = useToast();
+    const { t } = useTranslation();
+
+    const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
+        const date = new Date(0, i);
+        // A bit of a hack to get month names based on locale, but `Intl` is the standard way.
+        const monthName = date.toLocaleString(t('locale_code') as any, { month: 'long' });
+        return { value: (i).toString(), label: monthName.charAt(0).toUpperCase() + monthName.slice(1) };
+    }), [t]);
 
     const generateReport = async () => {
         setIsLoading(true);
@@ -157,23 +165,27 @@ export default function PayrollPage() {
         return report.reduce((sum, item) => sum + item.totalSalary, 0);
     }, [report]);
 
+    const reportTitle = t('payroll_for_month_year')
+        .replace('{month}', months.find(m => m.value === selectedMonth)?.label || '')
+        .replace('{year}', selectedYear);
+
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title="Payroll" />
+            <PageHeader title={t('payroll_title')} />
             <Card>
                 <CardHeader>
-                    <CardTitle>Generate Payroll Report</CardTitle>
+                    <CardTitle>{t('generate_report_title')}</CardTitle>
                     <CardDescription>
-                       Select a month and year to generate a payroll report based on taught lessons and student attendance.
+                       {t('generate_report_description')}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col md:flex-row gap-4 md:items-end">
                         <div className="grid gap-2 w-full md:w-auto">
-                            <label className="text-sm font-medium">Year</label>
+                            <label className="text-sm font-medium">{t('label_year')}</label>
                             <Select value={selectedYear} onValueChange={setSelectedYear}>
                                 <SelectTrigger className="w-full md:w-[180px]">
-                                    <SelectValue placeholder="Select Year" />
+                                    <SelectValue placeholder={t('select_year_placeholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
@@ -181,10 +193,10 @@ export default function PayrollPage() {
                             </Select>
                         </div>
                         <div className="grid gap-2 w-full md:w-auto">
-                            <label className="text-sm font-medium">Month</label>
+                            <label className="text-sm font-medium">{t('label_month')}</label>
                             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
                                 <SelectTrigger className="w-full md:w-[180px]">
-                                    <SelectValue placeholder="Select Month" />
+                                    <SelectValue placeholder={t('select_month_placeholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {months.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
@@ -192,7 +204,7 @@ export default function PayrollPage() {
                             </Select>
                         </div>
                         <Button onClick={generateReport} disabled={isLoading} className="w-full md:w-auto">
-                            {isLoading ? "Generating..." : "Generate Report"}
+                            {isLoading ? t('generating_button') : t('generate_report_button')}
                         </Button>
                     </div>
                 </CardContent>
@@ -213,9 +225,9 @@ export default function PayrollPage() {
             {report && (
                  <Card>
                     <CardHeader>
-                        <CardTitle>Payroll for {months.find(m => m.value === selectedMonth)?.label} {selectedYear}</CardTitle>
+                        <CardTitle>{reportTitle}</CardTitle>
                         <CardDescription>
-                            This report shows the calculated salary for each teacher based on lessons taught and actual student attendance.
+                            {t('payroll_report_description')}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -223,17 +235,17 @@ export default function PayrollPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Teacher</TableHead>
-                                        <TableHead>Salary Grade</TableHead>
-                                        <TableHead className="text-right">Rate (per student)</TableHead>
-                                        <TableHead className="text-right">Total Salary</TableHead>
+                                        <TableHead>{t('table_header_teacher')}</TableHead>
+                                        <TableHead>{t('table_header_salary_grade')}</TableHead>
+                                        <TableHead className="text-right">{t('table_header_rate')}</TableHead>
+                                        <TableHead className="text-right">{t('table_header_total_salary')}</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {report.length === 0 ? (
                                         <TableRow>
                                             <TableCell colSpan={4} className="text-center h-24">
-                                                No data found for the selected period. Make sure attendance has been recorded.
+                                                {t('no_data_found')}
                                             </TableCell>
                                         </TableRow>
                                     ) : (
@@ -254,7 +266,7 @@ export default function PayrollPage() {
                     </CardContent>
                     <CardFooter className="flex justify-end font-bold text-lg border-t pt-4">
                         <div className="flex items-center gap-4">
-                            <span>Total Payroll:</span>
+                            <span>{t('total_payroll')}</span>
                             <span>{totalPayroll.toLocaleString('uz-UZ')} so'm</span>
                         </div>
                     </CardFooter>

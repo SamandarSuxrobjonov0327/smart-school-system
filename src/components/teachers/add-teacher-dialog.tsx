@@ -37,6 +37,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { SalaryGrade } from "@/lib/types";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 const teacherSchema = z.object({
@@ -61,6 +62,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const form = useForm<TeacherFormData>({
     resolver: zodResolver(teacherSchema),
@@ -127,7 +129,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
       <DialogTrigger asChild>
         <Button>
           <PlusCircle className="mr-2 h-4 w-4" />
-          Add New Teacher
+          {t('add_teacher_button')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
+import { useTranslation } from "@/hooks/use-translation"
 
 const weeklyData = [
   { name: "Mon", present: 95, absent: 5 },
@@ -45,6 +46,7 @@ const chartConfig = {
 
 export function AttendanceChart() {
   const [view, setView] = useState("weekly");
+  const { t } = useTranslation();
 
   const data = {
       weekly: weeklyData,
@@ -53,15 +55,15 @@ export function AttendanceChart() {
   }[view] || weeklyData;
 
   const description = {
-    weekly: "Attendance percentage for the current week.",
-    monthly: "Attendance percentage for the last 6 months.",
-    yearly: "Attendance percentage for the last 3 years.",
+    weekly: t('attendance_overview_weekly'),
+    monthly: t('attendance_overview_monthly'),
+    yearly: t('attendance_overview_yearly'),
   }[view]
 
   return (
     <Card>
         <CardHeader>
-            <CardTitle className="font-headline">Attendance Overview</CardTitle>
+            <CardTitle className="font-headline">{t('attendance_overview_title')}</CardTitle>
             <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -90,15 +92,15 @@ export function AttendanceChart() {
             <RadioGroup defaultValue="weekly" onValueChange={setView} className="flex items-center justify-center gap-4">
                 <div className="flex items-center space-x-2">
                     <RadioGroupItem value="weekly" id="r-weekly" />
-                    <Label htmlFor="r-weekly">Haftalik</Label>
+                    <Label htmlFor="r-weekly">{t('chart_weekly')}</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                     <RadioGroupItem value="monthly" id="r-monthly" />
-                    <Label htmlFor="r-monthly">Oylik</Label>
+                    <Label htmlFor="r-monthly">{t('chart_monthly')}</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                     <RadioGroupItem value="yearly" id="r-yearly" />
-                    <Label htmlFor="r-yearly">Yillik</Label>
+                    <Label htmlFor="r-yearly">{t('chart_yearly')}</Label>
                 </div>
             </RadioGroup>
         </CardContent>

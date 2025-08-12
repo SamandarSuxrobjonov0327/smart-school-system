@@ -1,7 +1,8 @@
+
 import type { ReactNode } from 'react';
 
 type PageHeaderProps = {
-  title: string;
+  title: string | ReactNode;
   children?: ReactNode;
 };
 

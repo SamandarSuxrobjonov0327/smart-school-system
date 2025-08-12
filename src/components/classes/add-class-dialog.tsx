@@ -36,6 +36,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { Teacher } from "@/lib/types";
+import { useTranslation } from "@/hooks/use-translation";
 
 const classSchema = z.object({
   name: z.string().min(1, "Sinf nomi kiritilishi shart"),
@@ -53,6 +54,7 @@ export function AddClassDialog({ teachers, onClassAdded }: AddClassDialogProps) 
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const form = useForm<ClassFormData>({
     resolver: zodResolver(classSchema),
@@ -91,7 +93,7 @@ export function AddClassDialog({ teachers, onClassAdded }: AddClassDialogProps) 
       <DialogTrigger asChild>
         <Button>
           <PlusCircle className="mr-2 h-4 w-4" />
-          Create New Class
+          {t('create_class_button')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">

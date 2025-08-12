@@ -31,6 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/hooks/use-translation";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -55,6 +56,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const form = useForm<StudentFormData>({
     resolver: zodResolver(studentSchema),
@@ -121,7 +123,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       <DialogTrigger asChild>
         <Button>
             <PlusCircle className="mr-2 h-4 w-4" />
-            Add Student
+            {t('add_student_button')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">

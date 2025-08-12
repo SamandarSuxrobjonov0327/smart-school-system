@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
+import { useTranslation } from "@/hooks/use-translation";
 
 const gradeSchema = z.object({
   level: z.coerce.number().min(1, "Level is required"),
@@ -45,6 +46,7 @@ export function AddGradeDialog({ onGradeAdded }: AddGradeDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const form = useForm<GradeFormData>({
     resolver: zodResolver(gradeSchema),
@@ -84,7 +86,7 @@ export function AddGradeDialog({ onGradeAdded }: AddGradeDialogProps) {
       <DialogTrigger asChild>
         <Button>
           <PlusCircle className="mr-2 h-4 w-4" />
-          Add New Grade
+          {t('add_new_grade_button')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">

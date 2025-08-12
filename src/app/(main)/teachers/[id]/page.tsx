@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => {
@@ -37,6 +38,7 @@ export default function TeacherProfilePage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { t } = useTranslation();
 
     const fetchData = useCallback(async () => {
         if (typeof id !== 'string') return;
@@ -76,7 +78,7 @@ export default function TeacherProfilePage() {
     if (isLoading) {
         return (
              <div className="flex flex-col gap-8">
-                <PageHeader title="Teacher Profile">
+                <PageHeader title={t('teacher_profile_title')}>
                      <Skeleton className="h-10 w-24" />
                 </PageHeader>
                 <Card>
@@ -111,18 +113,18 @@ export default function TeacherProfilePage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title="Teacher Profile">
+            <PageHeader title={t('teacher_profile_title')}>
                 <div className="flex items-center gap-2">
                     <Button asChild variant="outline">
                         <Link href="/teachers">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Teachers
+                            {t('back_to_teachers_button')}
                         </Link>
                     </Button>
                      <EditTeacherDialog teacher={teacher} salaryGrades={salaryGrades} onTeacherUpdated={fetchData}>
                         <Button>
                             <Edit className="mr-2 h-4 w-4" />
-                            Edit Profile
+                            {t('edit_profile_button')}
                         </Button>
                     </EditTeacherDialog>
                 </div>
@@ -143,11 +145,11 @@ export default function TeacherProfilePage() {
                     </div>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6">
-                   <DetailItem icon={UserIcon} label="Department" value={<Badge variant="secondary">{capitalizeWords(teacher.department)}</Badge>} />
-                   <DetailItem icon={Phone} label="Phone Number" value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
-                   <DetailItem icon={Cake} label="Date of Birth" value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
-                   <DetailItem icon={CalendarIcon} label="Hire Date" value={new Date(teacher.hireDate).toLocaleDateString()} />
-                   <DetailItem icon={DollarSign} label="Salary Grade" value={getGradeName(teacher.salaryGradeId)} />
+                   <DetailItem icon={UserIcon} label={t('detail_department')} value={<Badge variant="secondary">{capitalizeWords(teacher.department)}</Badge>} />
+                   <DetailItem icon={Phone} label={t('detail_phone_number')} value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
+                   <DetailItem icon={Cake} label={t('detail_dob')} value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
+                   <DetailItem icon={CalendarIcon} label={t('detail_hire_date')} value={new Date(teacher.hireDate).toLocaleDateString()} />
+                   <DetailItem icon={DollarSign} label={t('detail_salary_grade')} value={getGradeName(teacher.salaryGradeId)} />
                 </CardContent>
             </Card>
         </div>

@@ -16,6 +16,7 @@ import { Calendar as CalendarIcon, BookOpen, User } from "lucide-react";
 import { format } from "date-fns";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "@/hooks/use-translation";
 
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
@@ -38,6 +39,7 @@ export default function AttendancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
   const [now, setNow] = useState(new Date());
+  const { t } = useTranslation();
 
   useEffect(() => {
     // Set date on client mount to avoid hydration mismatch
@@ -148,7 +150,7 @@ export default function AttendancePage() {
             <div className="flex items-center gap-2 text-sm text-muted-foreground whitespace-nowrap md:border-l md:pl-4 md:ml-4">
                 <User className="h-4 w-4" />
                 <div>
-                     <p className="font-bold text-foreground">Class Teacher</p>
+                     <p className="font-bold text-foreground">{t('class_teacher')}</p>
                      <p>{classTeacher.firstName} {classTeacher.lastName}</p>
                 </div>
             </div>
@@ -159,23 +161,23 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Attendance" />
+      <PageHeader title={t('attendance_title')} />
       <Card>
         <CardHeader>
-          <CardTitle>Take Attendance</CardTitle>
+          <CardTitle>{t('take_attendance_title')}</CardTitle>
           <CardDescription>
-            Select a class and date to take or view attendance records. Teachers can only modify the current day's attendance before saving.
+            {t('take_attendance_description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 md:items-end mb-6">
             <div className="flex flex-col md:flex-row md:items-end flex-1 w-full gap-4">
               <div className="grid gap-2 flex-1 w-full">
-                <label htmlFor="class-select" className="text-sm font-medium">Class</label>
+                <label htmlFor="class-select" className="text-sm font-medium">{t('label_class')}</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
                   <Select onValueChange={setSelectedClassId} value={selectedClassId || undefined}>
                     <SelectTrigger id="class-select">
-                      <SelectValue placeholder="Select a class" />
+                      <SelectValue placeholder={t('select_class_placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
                       {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -186,7 +188,7 @@ export default function AttendancePage() {
               {selectedClassId && renderTeacherInfo()}
             </div>
             <div className="grid gap-2 w-full md:w-auto">
-              <label htmlFor="date-picker" className="text-sm font-medium">Date</label>
+              <label htmlFor="date-picker" className="text-sm font-medium">{t('label_date')}</label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -196,7 +198,7 @@ export default function AttendancePage() {
                     disabled={!selectedDate}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                    {selectedDate ? format(selectedDate, "PPP") : <span>{t('pick_a_date')}</span>}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0">
@@ -210,7 +212,7 @@ export default function AttendancePage() {
               </Popover>
             </div>
             <Button onClick={handleShowStudents} disabled={!selectedClassId || !selectedDate} className="w-full md:w-auto">
-              Show Students
+              {t('show_students_button')}
             </Button>
           </div>
 

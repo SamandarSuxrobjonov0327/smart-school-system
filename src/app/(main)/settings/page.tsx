@@ -21,11 +21,13 @@ import type { SalaryGrade } from "@/lib/types";
 import { AddGradeDialog } from "@/components/settings/add-grade-dialog";
 import { EditGradeDialog } from "@/components/settings/edit-grade-dialog";
 import { DeleteGradeDialog } from "@/components/settings/delete-grade-dialog";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 export default function SettingsPage() {
   const [grades, setGrades] = useState<SalaryGrade[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { t } = useTranslation();
 
   const fetchGrades = async () => {
     setIsLoading(true);
@@ -47,21 +49,21 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Settings" />
+      <PageHeader title={t('settings_title')} />
       <Card>
         <CardHeader>
-            <CardTitle>Salary Grades</CardTitle>
-            <CardDescription>Manage the salary grades and rates per student for teachers.</CardDescription>
+            <CardTitle>{t('salary_grades_title')}</CardTitle>
+            <CardDescription>{t('salary_grades_description')}</CardDescription>
         </CardHeader>
         <CardContent>
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Level</TableHead>
-                        <TableHead>Grade Name</TableHead>
-                        <TableHead>Rate (per student/lesson)</TableHead>
+                        <TableHead>{t('table_header_level')}</TableHead>
+                        <TableHead>{t('table_header_grade_name')}</TableHead>
+                        <TableHead>{t('table_header_rate_per_lesson')}</TableHead>
                         <TableHead>
-                            <span className="sr-only">Actions</span>
+                            <span className="sr-only">{t('table_header_actions')}</span>
                         </TableHead>
                     </TableRow>
                 </TableHeader>
@@ -89,10 +91,10 @@ export default function SettingsPage() {
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
                                     <EditGradeDialog grade={grade} onGradeUpdated={fetchGrades}>
-                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                     </EditGradeDialog>
                                     <DeleteGradeDialog gradeId={grade.id} gradeName={grade.name} onGradeDeleted={fetchGrades}>
-                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
                                     </DeleteGradeDialog>
                                 </DropdownMenuContent>
                                 </DropdownMenu>

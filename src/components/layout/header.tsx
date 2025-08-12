@@ -13,9 +13,11 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 import { ThemeToggle } from "./theme-toggle";
 import { LanguageToggle } from "./language-toggle";
+import { useTranslation } from "@/hooks/use-translation";
 
 
 export function Header() {
+  const { t } = useTranslation();
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
         <SidebarTrigger className="md:hidden"/>
@@ -23,7 +25,7 @@ export function Header() {
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="search"
-              placeholder="Search..."
+              placeholder={t('search_placeholder')}
               className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
             />
         </div>
