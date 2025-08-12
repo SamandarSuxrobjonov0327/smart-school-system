@@ -70,6 +70,19 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
     }
   });
 
+  const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
+    let value = e.target.value.replace(/[^\d]/g, '');
+    if (value.length > 8) {
+      value = value.slice(0, 8);
+    }
+    if (value.length > 4) {
+      value = `${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
+    } else if (value.length > 2) {
+      value = `${value.slice(0, 2)}.${value.slice(2)}`;
+    }
+    fieldChange(value);
+  };
+  
   const onSubmit = async (data: TeacherFormData) => {
     setIsSubmitting(true);
     try {
@@ -153,7 +166,11 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
                 <FormItem>
                   <FormLabel>Tug'ilgan sana</FormLabel>
                   <FormControl>
-                    <Input placeholder="kk.oo.yyyy" {...field} />
+                    <Input 
+                      placeholder="kk.oo.yyyy"
+                      {...field}
+                      onChange={(e) => handleDateInputChange(e, field.onChange)}
+                     />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -205,7 +222,11 @@ export function AddTeacherDialog({ onTeacherAdded }: AddTeacherDialogProps) {
                 <FormItem>
                   <FormLabel>Ishga olingan sana</FormLabel>
                   <FormControl>
-                    <Input placeholder="kk.oo.yyyy" {...field} />
+                    <Input 
+                      placeholder="kk.oo.yyyy"
+                      {...field}
+                      onChange={(e) => handleDateInputChange(e, field.onChange)}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
