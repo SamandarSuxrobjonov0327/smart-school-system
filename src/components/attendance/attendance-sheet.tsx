@@ -35,11 +35,15 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             try {
                 const studentsQuery = query(
                     collection(db, "students"),
-                    where("classId", "==", classId),
-                    orderBy("firstName")
+                    where("classId", "==", classId)
+                    // orderBy("firstName") // Temporarily removed to avoid composite index requirement
                 );
                 const studentsSnapshot = await getDocs(studentsQuery);
                 const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+                
+                // Sort students manually after fetching
+                studentsData.sort((a, b) => a.firstName.localeCompare(b.firstName));
+                
                 setStudents(studentsData);
 
                 // Initialize attendance state
@@ -61,7 +65,9 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             }
         };
 
-        fetchStudents();
+        if (classId) {
+            fetchStudents();
+        }
     }, [classId, toast]);
 
     const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
@@ -188,4 +194,3 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         </div>
     );
 }
-
