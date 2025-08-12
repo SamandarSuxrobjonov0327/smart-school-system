@@ -11,8 +11,7 @@ import { db } from "@/lib/firebase";
 import type { Class, Teacher, TimetableEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,8 +23,8 @@ const timeSlots = [
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
 
 const timetableEntrySchema = z.object({
-  subject: z.string(),
-  teacherId: z.string(),
+  subject: z.string().optional(),
+  teacherId: z.string().optional(),
 });
 
 const timetableFormSchema = z.object({
@@ -65,26 +64,25 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
     defaultValues: {
       schedule: getInitialSchedule(),
     },
+    // Rerender when schedule is changed
   });
+  
+  React.useEffect(() => {
+    form.reset({ schedule: getInitialSchedule() });
+  }, [timetableEntries, classData, form]);
 
-  const { fields } = useFieldArray({
-    control: form.control,
-    name: "schedule",
-  });
 
   const onSubmit = async (data: TimetableFormData) => {
     setIsSubmitting(true);
     const batch = writeBatch(db);
 
     try {
-        // First, delete existing entries for this class
         const q = query(collection(db, "timetables"), where("classId", "==", classData.id));
         const existingDocsSnapshot = await getDocs(q);
         existingDocsSnapshot.forEach(doc => {
             batch.delete(doc.ref);
         });
 
-        // Then, add the new entries
         data.schedule.forEach((daySchedule, dayIndex) => {
             daySchedule.forEach((entry, periodIndex) => {
                 if (entry.subject && entry.teacherId) {
@@ -149,21 +147,20 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                     <div className="text-xs text-muted-foreground">{slot}</div>
                                 </TableCell>
                                 {daysOfWeek.map((day, dayIndex) => (
-                                    <TableCell key={day}>
+                                    <TableCell key={`${day}-${periodIndex}`}>
                                         <div className="flex flex-col gap-2">
                                             <FormField
                                                 control={form.control}
                                                 name={`schedule.${dayIndex}.${periodIndex}.subject`}
                                                 render={({ field }) => (
                                                     <FormItem>
-                                                        <Select onValueChange={field.onChange} value={field.value}>
+                                                        <Select onValueChange={field.onChange} value={field.value || ""}>
                                                             <FormControl>
                                                                 <SelectTrigger>
                                                                     <SelectValue placeholder="Select Subject" />
                                                                 </SelectTrigger>
                                                             </FormControl>
                                                             <SelectContent>
-                                                                <SelectItem value="">- None -</SelectItem>
                                                                 {allSubjects.map(subject => (
                                                                     <SelectItem key={subject} value={subject}>{subject}</SelectItem>
                                                                 ))}
@@ -177,14 +174,13 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                 name={`schedule.${dayIndex}.${periodIndex}.teacherId`}
                                                 render={({ field }) => (
                                                     <FormItem>
-                                                        <Select onValueChange={field.onChange} value={field.value}>
+                                                        <Select onValueChange={field.onChange} value={field.value || ""}>
                                                             <FormControl>
                                                                 <SelectTrigger>
                                                                     <SelectValue placeholder="Select Teacher" />
                                                                 </SelectTrigger>
                                                             </FormControl>
                                                             <SelectContent>
-                                                                <SelectItem value="">- None -</SelectItem>
                                                                 {teachers.map(teacher => (
                                                                     <SelectItem key={teacher.id} value={teacher.id}>
                                                                         {teacher.firstName} {teacher.lastName}
