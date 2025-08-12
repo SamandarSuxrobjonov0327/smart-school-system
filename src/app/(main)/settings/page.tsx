@@ -30,8 +30,8 @@ export default function SettingsPage() {
   const { t } = useTranslation();
 
   const fetchGrades = useCallback(async () => {
-    // Don't set isLoading to true here if we want to avoid flicker on refetch
-    // setIsLoading(true); 
+    // We are setting isLoading to true inside to reflect loading state on refetch.
+    setIsLoading(true); 
     try {
         const q = query(collection(db, "salaryGrades"), orderBy("level"));
         const querySnapshot = await getDocs(q);
@@ -45,7 +45,6 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    setIsLoading(true);
     fetchGrades();
   }, [fetchGrades]);
 
