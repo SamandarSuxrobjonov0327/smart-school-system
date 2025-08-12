@@ -1,5 +1,6 @@
 
 {
+    "locale_code": "en-US",
     "login_title": "Login to Zukko",
     "login_description": "Enter your information to access your account",
     "email_label": "Email",

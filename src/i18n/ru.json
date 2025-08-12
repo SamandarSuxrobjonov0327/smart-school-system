@@ -1,5 +1,6 @@
 
 {
+    "locale_code": "ru-RU",
     "login_title": "Войти в Zukko",
     "login_description": "Введите свои данные для входа в аккаунт",
     "email_label": "Электронная почта",
