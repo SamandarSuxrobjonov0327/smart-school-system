@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { startOfMonth, endOfMonth, format, getDay } from 'date-fns';
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval } from 'date-fns';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,6 @@ import { Badge } from '@/components/ui/badge';
 type PayrollReport = {
     teacherId: string;
     teacherName: string;
-    lessonsTaught: number;
     salaryGradeName: string;
     rate: number;
     totalSalary: number;
@@ -61,47 +60,50 @@ export default function PayrollPage() {
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
-            const attendanceRecords = attendanceSnap.docs.map(doc => doc.data() as AttendanceRecord);
             
-            const timetableByClassId: Record<string, TimetableEntry[]> = {};
-            for (const entry of timetable) {
-                if (!timetableByClassId[entry.classId]) {
-                    timetableByClassId[entry.classId] = [];
-                }
-                timetableByClassId[entry.classId].push(entry);
-            }
+            const attendanceByDate: Record<string, AttendanceRecord> = {};
+            attendanceSnap.docs.forEach(doc => {
+                const data = doc.data() as AttendanceRecord;
+                attendanceByDate[data.date] = data;
+            });
 
-            const lessonsTaughtByTeacher: Record<string, number> = {};
+            const salaryByTeacher: Record<string, number> = {};
+            const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
 
-            // Iterate through each attendance record for the month
-            for (const record of attendanceRecords) {
-                const day = new Date(record.date + 'T12:00:00'); // Use midday to avoid timezone issues
+            for (const day of monthDays) {
                 const dayName = dayMap[getDay(day)];
-                const classTimetable = timetableByClassId[record.classId] || [];
+                const dateString = format(day, 'yyyy-MM-dd');
+                const attendanceRecord = attendanceByDate[dateString];
+                
+                if (!attendanceRecord) continue;
+
+                const classTimetable = timetable.filter(t => t.classId === attendanceRecord.classId && t.day === dayName);
                 if (classTimetable.length === 0) continue;
 
-                const lessonsForDay = classTimetable.filter(entry => entry.day === dayName);
-                if (lessonsForDay.length === 0) continue;
-
-                const studentIds = Object.keys(record.records);
+                const studentIds = Object.keys(attendanceRecord.records);
                 if (studentIds.length === 0) continue;
                 
-                const maxPeriods = Math.max(...Object.values(record.records).map(r => r.length));
+                const maxPeriods = Math.max(...Object.values(attendanceRecord.records).map(r => r.length));
 
-                for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) { // 8 periods max
-                    let lessonWasTaught = false;
+                for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) {
+                    const lesson = classTimetable.find(l => l.period === periodIndex + 1);
+                    if (!lesson) continue;
+
+                    let presentStudentCount = 0;
                     for (const studentId of studentIds) {
-                        const status = record.records[studentId]?.[periodIndex];
+                        const status = attendanceRecord.records[studentId]?.[periodIndex];
                         if (status === 'present' || status === 'late') {
-                            lessonWasTaught = true;
-                            break;
+                            presentStudentCount++;
                         }
                     }
 
-                    if (lessonWasTaught) {
-                        const lesson = lessonsForDay.find(l => l.period === periodIndex + 1);
-                        if (lesson) {
-                            lessonsTaughtByTeacher[lesson.teacherId] = (lessonsTaughtByTeacher[lesson.teacherId] || 0) + 1;
+                    if (presentStudentCount > 0) {
+                        const teacher = teachers.find(t => t.id === lesson.teacherId);
+                        if (teacher) {
+                            const salaryGrade = mockSalaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                            const rate = salaryGrade?.rate || 0;
+                            const lessonSalary = presentStudentCount * rate;
+                            salaryByTeacher[teacher.id] = (salaryByTeacher[teacher.id] || 0) + lessonSalary;
                         }
                     }
                 }
@@ -109,16 +111,13 @@ export default function PayrollPage() {
             
             const payrollData = teachers.map(teacher => {
                 const salaryGrade = mockSalaryGrades.find(sg => sg.id === teacher.salaryGradeId);
-                const lessonsTaught = lessonsTaughtByTeacher[teacher.id] || 0;
-                const rate = salaryGrade?.rate || 0;
-
+                const totalSalary = salaryByTeacher[teacher.id] || 0;
                 return {
                     teacherId: teacher.id,
                     teacherName: `${teacher.firstName} ${teacher.lastName}`,
-                    lessonsTaught,
                     salaryGradeName: salaryGrade?.name || 'N/A',
-                    rate,
-                    totalSalary: lessonsTaught * rate,
+                    rate: salaryGrade?.rate || 0,
+                    totalSalary: totalSalary,
                 };
             }).sort((a, b) => b.totalSalary - a.totalSalary);
 
@@ -156,7 +155,7 @@ export default function PayrollPage() {
                 <CardHeader>
                     <CardTitle>Generate Payroll Report</CardTitle>
                     <CardDescription>
-                       Select a month and year to generate a payroll report based on taught lessons (attendance records).
+                       Select a month and year to generate a payroll report based on taught lessons and student attendance.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -200,13 +199,13 @@ export default function PayrollPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    {Array.from({length: 5}).map((_, i) => <TableHead key={i}><Skeleton className="h-5 w-24"/></TableHead>)}
+                                    {Array.from({length: 4}).map((_, i) => <TableHead key={i}><Skeleton className="h-5 w-24"/></TableHead>)}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                  {Array.from({length: 5}).map((_, i) => (
                                      <TableRow key={i}>
-                                         {Array.from({length: 5}).map((_, j) => <TableCell key={j}><Skeleton className="h-6 w-full"/></TableCell>)}
+                                         {Array.from({length: 4}).map((_, j) => <TableCell key={j}><Skeleton className="h-6 w-full"/></TableCell>)}
                                      </TableRow>
                                  ))}
                             </TableBody>
@@ -220,7 +219,7 @@ export default function PayrollPage() {
                     <CardHeader>
                         <CardTitle>Payroll for {months.find(m => m.value === selectedMonth)?.label} {selectedYear}</CardTitle>
                         <CardDescription>
-                            This report shows the calculated salary for each teacher based on actual lessons taught in the selected period.
+                            This report shows the calculated salary for each teacher based on lessons taught and actual student attendance.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -228,16 +227,15 @@ export default function PayrollPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Teacher</TableHead>
-                                    <TableHead className="text-center">Taught Lessons</TableHead>
                                     <TableHead>Salary Grade</TableHead>
-                                    <TableHead className="text-right">Rate (per lesson)</TableHead>
+                                    <TableHead className="text-right">Rate (per student)</TableHead>
                                     <TableHead className="text-right">Total Salary</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {report.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="text-center h-24">
+                                        <TableCell colSpan={4} className="text-center h-24">
                                             No data found for the selected period. Make sure attendance has been recorded.
                                         </TableCell>
                                     </TableRow>
@@ -245,7 +243,6 @@ export default function PayrollPage() {
                                     report.map(item => (
                                         <TableRow key={item.teacherId}>
                                             <TableCell className="font-medium">{item.teacherName}</TableCell>
-                                            <TableCell className="text-center">{item.lessonsTaught}</TableCell>
                                             <TableCell>
                                                 <Badge variant="secondary">{item.salaryGradeName}</Badge>
                                             </TableCell>
