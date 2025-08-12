@@ -47,20 +47,16 @@ export default function PayrollPage() {
             const startDate = startOfMonth(new Date(parseInt(selectedYear), parseInt(selectedMonth)));
             const endDate = endOfMonth(startDate);
 
-            const [teachersSnap, timetableSnap, attendanceSnap, classesSnap] = await Promise.all([
+            const [teachersSnap, timetableSnap, attendanceSnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "timetables")),
                 getDocs(query(collection(db, "attendance"), where("date", ">=", format(startDate, 'yyyy-MM-dd')), where("date", "<=", format(endDate, 'yyyy-MM-dd')))),
-                getDocs(collection(db, "classes")),
             ]);
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
             const attendanceRecords = attendanceSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AttendanceRecord));
-            const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
             
-            const classIdToName = classes.reduce((acc, c) => ({...acc, [c.id]: c.name}), {} as Record<string, string>);
-
             const lessonsTaughtByTeacher: Record<string, number> = {};
 
             const interval = eachDayOfInterval({ start: startDate, end: endDate });
@@ -74,11 +70,16 @@ export default function PayrollPage() {
 
                 for (const lesson of lessonsForDay) {
                     const attendanceDoc = attendanceRecords.find(att => att.id === `${lesson.classId}_${dateStr}`);
-                    if (attendanceDoc) {
+                    if (attendanceDoc && attendanceDoc.records) {
                         const studentIds = Object.keys(attendanceDoc.records);
                         const lessonHappened = studentIds.some(studentId => {
-                           const status = attendanceDoc.records[studentId]?.[lesson.period - 1];
-                           return status === 'present' || status === 'late';
+                           // check if attendance for this lesson exists and is present or late
+                           const studentAttendanceForDay = attendanceDoc.records[studentId];
+                           if(studentAttendanceForDay && studentAttendanceForDay.length >= lesson.period) {
+                               const status = studentAttendanceForDay[lesson.period - 1];
+                               return status === 'present' || status === 'late';
+                           }
+                           return false;
                         });
 
                         if (lessonHappened) {
@@ -240,4 +241,5 @@ export default function PayrollPage() {
             )}
         </div>
     );
-}
+
+    
