@@ -18,11 +18,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddStudentDialog } from "@/components/students/add-student-dialog";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
+import { EditStudentDialog } from "@/components/students/edit-student-dialog";
+import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -187,8 +190,13 @@ export default function ClassDetailsPage() {
                                                 <ViewStudentDialog student={student}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View</DropdownMenuItem>
                                                 </ViewStudentDialog>
-                                                <DropdownMenuItem>Edit</DropdownMenuItem>
-                                                <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                                <EditStudentDialog student={student} onStudentUpdated={fetchData}>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                                                </EditStudentDialog>
+                                                <DropdownMenuSeparator />
+                                                <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={fetchData}>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                                </DeleteStudentDialog>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
