@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { PlusCircle, MoreHorizontal } from "lucide-react";
 
@@ -29,8 +29,9 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useTranslation();
 
-  const fetchGrades = async () => {
-    setIsLoading(true);
+  const fetchGrades = useCallback(async () => {
+    // Don't set isLoading to true here if we want to avoid flicker on refetch
+    // setIsLoading(true); 
     try {
         const q = query(collection(db, "salaryGrades"), orderBy("level"));
         const querySnapshot = await getDocs(q);
@@ -41,11 +42,12 @@ export default function SettingsPage() {
     } finally {
         setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
+    setIsLoading(true);
     fetchGrades();
-  }, []);
+  }, [fetchGrades]);
 
   return (
     <div className="flex flex-col gap-8">
