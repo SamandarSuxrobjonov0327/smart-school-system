@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format, startOfDay } from 'date-fns';
+import { mockUser } from "@/lib/mock-data"; // Import mock user to check role
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -36,6 +37,9 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [now, setNow] = useState<Date | null>(null);
     const { toast } = useToast();
+
+    // Assume we get user role like this. For now, we use mock data.
+    const userRole = mockUser.role;
 
     const fetchAttendanceData = useCallback(async (classId: string, date: Date, studentsData: Student[]) => {
         const formattedDate = format(date, 'yyyy-MM-dd');
@@ -102,7 +106,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {
             const newAttendance = { ...prev };
-            const studentStatuses = [...newAttendance[studentId]];
+            const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
             // When a status is set, propagate it to subsequent periods for that day
@@ -125,8 +129,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             await setDoc(attendanceDocRef, {
                 classId,
                 date: formattedDate,
-                records: attendance
-            });
+                records: attendance,
+                lastUpdated: new Date().toISOString(),
+                updatedBy: mockUser.id, // Save who updated it
+            }, { merge: true });
             toast({
                 title: "Success!",
                 description: "Attendance has been saved successfully.",
@@ -144,13 +150,23 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     };
 
     const isSlotEditable = (periodIndex: number) => {
+        // Admin can edit anything anytime
+        if (userRole === 'admin') {
+            return true;
+        }
+
         if (!now) return false; 
         
         const today = startOfDay(now);
         const selectedDay = startOfDay(date);
+        
+        // Disable editing for future dates
+        if (selectedDay.getTime() > today.getTime()) {
+            return false;
+        }
 
-        // If selected day is in the past or future, it's not editable.
-        if (selectedDay.getTime() !== today.getTime()) {
+        // If selected day is in the past, it's not editable for non-admins.
+        if (selectedDay.getTime() < today.getTime()) {
             return false;
         }
 
@@ -159,6 +175,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         const slotTime = new Date();
         slotTime.setHours(hours, minutes, 0, 0);
         
+        // Allow editing only for slots that haven't started yet
         return now.getTime() < slotTime.getTime();
     };
 
@@ -222,7 +239,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                                 {Array.from({ length: NUM_PERIODS }).map((_, i) => (
                                     <TableCell key={i}>
                                          <RadioGroup
-                                            value={attendance[student.id]?.[i]}
+                                            value={attendance[student.id]?.[i] || 'present'}
                                             onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
                                             className="flex justify-center gap-2"
                                             disabled={!isSlotEditable(i)}
@@ -260,5 +277,3 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         </div>
     );
 }
-
-    

@@ -1,4 +1,5 @@
 
+
 export type User = {
   id: string;
   name: string;
@@ -51,6 +52,8 @@ export type AttendanceRecord = {
   classId: string;
   date: string; // YYYY-MM-DD
   records: Record<string, ('present' | 'absent' | 'late')[]>; // studentId -> status[]
+  lastUpdated: string;
+  updatedBy: string; // userId
 };
 
 export type TimetableEntry = {
