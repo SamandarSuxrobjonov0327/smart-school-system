@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, MoreHorizontal, PlusCircle, User } from "lucide-react";
+import { ArrowLeft, MoreHorizontal, User } from "lucide-react";
 
 import { db } from "@/lib/firebase";
 import type { Class, Student, Teacher } from "@/lib/types";
@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddStudentDialog } from "@/components/students/add-student-dialog";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -31,7 +32,8 @@ export default function ClassDetailsPage() {
 
     const fetchData = useCallback(async () => {
         if (typeof classId !== 'string') return;
-        setIsLoading(true);
+        // Don't set loading to true here to avoid flickering on refetch
+        // setIsLoading(true);
 
         try {
             // Fetch Class
@@ -56,7 +58,7 @@ export default function ClassDetailsPage() {
             // Fetch Students
             const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
             const studentsSnapshot = await getDocs(studentsQuery);
-            const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)).sort((a, b) => a.firstName.localeCompare(b.firstName));
             setStudents(studentsData);
 
         } catch (error) {
@@ -67,6 +69,7 @@ export default function ClassDetailsPage() {
     }, [classId]);
 
     useEffect(() => {
+        setIsLoading(true);
         fetchData();
     }, [fetchData]);
 
@@ -141,10 +144,7 @@ export default function ClassDetailsPage() {
                                 Total students: {students.length}
                             </CardDescription>
                         </div>
-                        <Button>
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Add Student
-                        </Button>
+                        <AddStudentDialog classId={classData.id} onStudentAdded={fetchData} />
                      </div>
                 </CardHeader>
                 <CardContent>
@@ -201,4 +201,3 @@ export default function ClassDetailsPage() {
         </div>
     );
 }
-
