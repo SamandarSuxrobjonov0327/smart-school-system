@@ -25,7 +25,7 @@ const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: st
             <Icon className="w-5 h-5 text-muted-foreground mt-1" />
             <div>
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="font-medium">{value}</p>
+                <div className="font-medium">{value}</div>
             </div>
         </div>
     )
