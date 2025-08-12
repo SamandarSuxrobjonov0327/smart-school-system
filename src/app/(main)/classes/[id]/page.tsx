@@ -1,0 +1,204 @@
+
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { notFound, useParams } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, MoreHorizontal, PlusCircle, User } from "lucide-react";
+
+import { db } from "@/lib/firebase";
+import type { Class, Student, Teacher } from "@/lib/types";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export default function ClassDetailsPage() {
+    const { id: classId } = useParams();
+    const [classData, setClassData] = useState<Class | null>(null);
+    const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [students, setStudents] = useState<Student[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const fetchData = useCallback(async () => {
+        if (typeof classId !== 'string') return;
+        setIsLoading(true);
+
+        try {
+            // Fetch Class
+            const classDocRef = doc(db, "classes", classId);
+            const classDocSnap = await getDoc(classDocRef);
+            if (!classDocSnap.exists()) {
+                notFound();
+                return;
+            }
+            const currentClass = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
+            setClassData(currentClass);
+
+            // Fetch Teacher
+            if (currentClass.teacherId) {
+                const teacherDocRef = doc(db, "teachers", currentClass.teacherId);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists()) {
+                    setTeacher({ id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher);
+                }
+            }
+
+            // Fetch Students
+            const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
+            const studentsSnapshot = await getDocs(studentsQuery);
+            const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            setStudents(studentsData);
+
+        } catch (error) {
+            console.error("Error fetching class details:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [classId]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col gap-8">
+                <PageHeader title={<Skeleton className="h-8 w-48" />}>
+                     <Skeleton className="h-10 w-24" />
+                </PageHeader>
+                 <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle><Skeleton className="h-6 w-32 mb-2" /></CardTitle>
+                                <CardDescription><Skeleton className="h-4 w-40" /></CardDescription>
+                            </div>
+                           <Skeleton className="h-10 w-36" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead className="hidden md:table-cell">ID</TableHead>
+                                    <TableHead><span className="sr-only">Actions</span></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {Array.from({ length: 5 }).map((_, i) => (
+                                    <TableRow key={i}>
+                                        <TableCell>
+                                            <div className="flex items-center gap-3">
+                                                <Skeleton className="h-10 w-10 rounded-full" />
+                                                <Skeleton className="h-5 w-40" />
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-48" /></TableCell>
+                                        <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+
+    if (!classData) return null;
+
+
+    return (
+        <div className="flex flex-col gap-8">
+            <PageHeader title={`Class: ${classData.name}`}>
+                 <Button asChild variant="outline">
+                    <Link href="/classes">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Classes
+                    </Link>
+                </Button>
+            </PageHeader>
+
+            <Card>
+                <CardHeader>
+                     <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Student List</CardTitle>
+                            <CardDescription>
+                                Teacher: {teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A'}.
+                                Total students: {students.length}
+                            </CardDescription>
+                        </div>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Student
+                        </Button>
+                     </div>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead className="hidden md:table-cell">ID</TableHead>
+                                <TableHead>
+                                    <span className="sr-only">Actions</span>
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {students.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={3} className="h-24 text-center">
+                                        No students found in this class yet.
+                                    </TableCell>
+                                </TableRow>
+                            ) : students.map((student) => (
+                                <TableRow key={student.id}>
+                                    <TableCell>
+                                        <div className="flex items-center gap-3">
+                                            <Avatar>
+                                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
+                                                <AvatarFallback>
+                                                    {student.firstName?.charAt(0)}{student.lastName?.charAt(0)}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <span className="font-medium">{student.firstName} {student.lastName}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="hidden md:table-cell text-muted-foreground font-mono text-xs">{student.id}</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button size="icon" variant="ghost">
+                                                <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent>
+                                                <DropdownMenuItem>Edit</DropdownMenuItem>
+                                                <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
