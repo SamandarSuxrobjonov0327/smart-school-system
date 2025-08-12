@@ -12,6 +12,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { Student } from "@/lib/types";
+import { format } from "date-fns";
 
 type ViewStudentDialogProps = {
   student: Student;
@@ -27,6 +28,14 @@ const DetailItem = ({ label, value }: { label: string, value: React.ReactNode })
 
 
 export function ViewStudentDialog({ student, children }: ViewStudentDialogProps) {
+  
+  const formatDate = (dateString: string | undefined) => {
+    if (!dateString) return 'N/A';
+    // Handles both yyyy-MM-dd and dd.MM.yyyy
+    const date = new Date(dateString.split('.').reverse().join('-'));
+    return format(date, 'PPP');
+  }
+
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
@@ -47,7 +56,7 @@ export function ViewStudentDialog({ student, children }: ViewStudentDialogProps)
         </DialogHeader>
         <div className="grid grid-cols-2 gap-4 py-4">
             <DetailItem label="Date of Birth" value={student.dateOfBirth} />
-            <DetailItem label="Admission Date" value={student.admissionDate} />
+            <DetailItem label="Admission Date" value={formatDate(student.admissionDate)} />
             <DetailItem label="Father's Name" value={student.fatherName} />
             <DetailItem label="Mother's Name" value={student.motherName} />
             <div className="col-span-2">

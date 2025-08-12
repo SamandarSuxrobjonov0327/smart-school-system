@@ -36,7 +36,7 @@ const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
-  admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Sana yyyy-MM-dd formatida bo'lishi kerak"),
+  admissionDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: "Sana yaroqli bo'lishi kerak" }),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
   motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
@@ -63,7 +63,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
     defaultValues: {
       firstName: student.firstName || "",
       lastName: student.lastName || "",
-      dateOfBirth: student.dateOfBirth ? format(new Date(student.dateOfBirth.split('.').reverse().join('-')), 'dd.MM.yyyy') : "",
+      dateOfBirth: student.dateOfBirth,
       admissionDate: student.admissionDate || "",
       fatherName: student.fatherName || "",
       motherName: student.motherName || "",
