@@ -20,11 +20,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function AttendancePage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
 
   useEffect(() => {
+    // Set date on client mount to avoid hydration mismatch
+    setSelectedDate(new Date());
+
     const fetchClasses = async () => {
       setIsLoading(true);
       try {
@@ -78,6 +81,7 @@ export default function AttendancePage() {
                     id="date-picker"
                     variant={"outline"}
                     className="w-full md:w-[280px] justify-start text-left font-normal"
+                    disabled={!selectedDate}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
