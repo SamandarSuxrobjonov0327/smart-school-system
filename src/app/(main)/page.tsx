@@ -4,9 +4,10 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Users, ClipboardCheck, AlertTriangle } from "lucide-react";
-import { format, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
+import { onAuthStateChanged, User } from "firebase/auth";
 
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Student, Teacher, AttendanceRecord } from "@/lib/types";
 import { mockNotifications } from "@/lib/mock-data";
 import { PageHeader } from "@/components/page-header";
@@ -19,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
 
 export default function DashboardPage() {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [totalStudents, setTotalStudents] = useState(0);
   const [totalTeachers, setTotalTeachers] = useState(0);
   const [recentTeachers, setRecentTeachers] = useState<Teacher[]>([]);
@@ -30,64 +32,69 @@ export default function DashboardPage() {
   const pendingActions = mockNotifications.filter(n => !n.read && n.type === 'alert').length;
   
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      if (user) {
+        const fetchData = async () => {
+          setIsLoading(true);
+          try {
+            const todayStr = format(new Date(), 'yyyy-MM-dd');
 
-        const [studentsSnapshot, teachersSnapshot, attendanceSnapshot] = await Promise.all([
-          getDocs(collection(db, "students")),
-          getDocs(query(collection(db, "teachers"))),
-          getDocs(query(collection(db, "attendance"), where("date", "==", todayStr)))
-        ]);
-        
-        const studentsCount = studentsSnapshot.size;
-        setTotalStudents(studentsCount);
-        setTotalTeachers(teachersSnapshot.size);
+            const [studentsSnapshot, teachersSnapshot, attendanceSnapshot] = await Promise.all([
+              getDocs(collection(db, "students")),
+              getDocs(query(collection(db, "teachers"))),
+              getDocs(query(collection(db, "attendance"), where("date", "==", todayStr)))
+            ]);
+            
+            const studentsCount = studentsSnapshot.size;
+            setTotalStudents(studentsCount);
+            setTotalTeachers(teachersSnapshot.size);
 
-        // Calculate real attendance
-        if (studentsCount > 0) {
-          let presentCount = 0;
-          if (!attendanceSnapshot.empty) {
-            const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data().records);
-            const allTodayRecords: Record<string, any> = Object.assign({}, ...attendanceRecords);
-            
-            // Get a unique list of all student IDs who have a record today
-            const studentsWithRecords = Object.keys(allTodayRecords);
-            
-            // Count students who were present or late for the first period
-            studentsWithRecords.forEach(studentId => {
-              const status = allTodayRecords[studentId]?.[0]; // Check first period
-              if (status === 'present' || status === 'late') {
-                presentCount++;
+            // Calculate real attendance
+            if (studentsCount > 0) {
+              let presentCount = 0;
+              if (!attendanceSnapshot.empty) {
+                const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data().records);
+                const allTodayRecords: Record<string, any> = Object.assign({}, ...attendanceRecords);
+                
+                const studentsWithRecords = Object.keys(allTodayRecords);
+                
+                studentsWithRecords.forEach(studentId => {
+                  const status = allTodayRecords[studentId]?.[0]; // Check first period
+                  if (status === 'present' || status === 'late') {
+                    presentCount++;
+                  }
+                });
               }
-            });
-            // Students without any record for today are considered absent
+              
+              setPresentStudents(presentCount);
+              const percentage = studentsCount > 0 ? Math.round((presentCount / studentsCount) * 100) : 0;
+              setAttendancePercentage(percentage);
+            } else {
+                setPresentStudents(0);
+                setAttendancePercentage(0);
+            }
+
+            const teachersData = teachersSnapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() } as Teacher))
+                .sort((a, b) => new Date(b.hireDate).getTime() - new Date(a.hireDate).getTime())
+                .slice(0, 5);
+            setRecentTeachers(teachersData);
+
+          } catch (error) {
+            console.error("Error fetching dashboard data:", error);
+          } finally {
+            setIsLoading(false);
           }
-           
-          setPresentStudents(presentCount);
-          const percentage = studentsCount > 0 ? Math.round((presentCount / studentsCount) * 100) : 0;
-          setAttendancePercentage(percentage);
-        } else {
-            setPresentStudents(0);
-            setAttendancePercentage(0);
-        }
+        };
 
-        const teachersData = teachersSnapshot.docs
-            .map(doc => ({ id: doc.id, ...doc.data() } as Teacher))
-            .sort((a, b) => new Date(b.hireDate).getTime() - new Date(a.hireDate).getTime())
-            .slice(0, 5);
-        setRecentTeachers(teachersData);
-
-      } catch (error) {
-        console.error("Error fetching dashboard data:", error);
-        // Optionally show a toast message here
-      } finally {
+        fetchData();
+      } else {
         setIsLoading(false);
       }
-    };
+    });
 
-    fetchData();
+    return () => unsubscribe();
   }, []);
 
 
