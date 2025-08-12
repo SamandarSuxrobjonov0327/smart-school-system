@@ -1,3 +1,4 @@
+
 export type User = {
   id: string;
   name: string;
@@ -32,6 +33,11 @@ export type Student = {
   lastName: string;
   classId: string;
   avatarUrl: string;
+  dateOfBirth: string;
+  admissionDate: string;
+  fatherName: string;
+  motherName: string;
+  phoneNumbers: string[];
 };
 
 export type Class = {

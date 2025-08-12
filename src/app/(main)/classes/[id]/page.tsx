@@ -95,7 +95,6 @@ export default function ClassDetailsPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Name</TableHead>
-                                    <TableHead className="hidden md:table-cell">ID</TableHead>
                                     <TableHead><span className="sr-only">Actions</span></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -108,7 +107,6 @@ export default function ClassDetailsPage() {
                                                 <Skeleton className="h-5 w-40" />
                                             </div>
                                         </TableCell>
-                                        <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-48" /></TableCell>
                                         <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                                     </TableRow>
                                 ))}
@@ -152,7 +150,6 @@ export default function ClassDetailsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Name</TableHead>
-                                <TableHead className="hidden md:table-cell">ID</TableHead>
                                 <TableHead>
                                     <span className="sr-only">Actions</span>
                                 </TableHead>
@@ -161,7 +158,7 @@ export default function ClassDetailsPage() {
                         <TableBody>
                             {students.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="h-24 text-center">
+                                    <TableCell colSpan={2} className="h-24 text-center">
                                         No students found in this class yet.
                                     </TableCell>
                                 </TableRow>
@@ -178,7 +175,6 @@ export default function ClassDetailsPage() {
                                             <span className="font-medium">{student.firstName} {student.lastName}</span>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell text-muted-foreground font-mono text-xs">{student.id}</TableCell>
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
@@ -187,6 +183,7 @@ export default function ClassDetailsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
+                                                <DropdownMenuItem>View</DropdownMenuItem>
                                                 <DropdownMenuItem>Edit</DropdownMenuItem>
                                                 <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
                                             </DropdownMenuContent>

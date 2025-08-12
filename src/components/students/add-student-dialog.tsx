@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection } from "firebase/firestore";
 import { PlusCircle } from "lucide-react";
+import { format } from 'date-fns';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,12 @@ import { db } from "@/lib/firebase";
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
+  dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
+  fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
+  motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
+  phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
+  phone2: z.string().optional(),
+  phone3: z.string().optional(),
 });
 
 type StudentFormData = z.infer<typeof studentSchema>;
@@ -51,15 +58,37 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     defaultValues: {
       firstName: "",
       lastName: "",
+      dateOfBirth: "",
+      fatherName: "",
+      motherName: "",
+      phone1: "",
+      phone2: "",
+      phone3: "",
     },
   });
+
+  const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
+    let value = e.target.value.replace(/[^\d]/g, '');
+    if (value.length > 8) value = value.slice(0, 8);
+    if (value.length > 4) value = `${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
+    else if (value.length > 2) value = `${value.slice(0, 2)}.${value.slice(2)}`;
+    fieldChange(value);
+  };
 
   const onSubmit = async (data: StudentFormData) => {
     setIsSubmitting(true);
     try {
+      const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
+
       await addDoc(collection(db, "students"), {
-        ...data,
         classId: classId,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        dateOfBirth: data.dateOfBirth,
+        fatherName: data.fatherName,
+        motherName: data.motherName,
+        phoneNumbers: phoneNumbers,
+        admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
       });
       
@@ -90,43 +119,41 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
             Add Student
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Yangi o'quvchi qo'shish</DialogTitle>
           <DialogDescription>
-            Yangi o'quvchining ism va familiyasini kiriting.
+            Yangi o'quvchining ma'lumotlarini to'liq kiriting.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
-            <FormField
-              control={form.control}
-              name="firstName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Ism</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Ali" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="lastName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Familiya</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Valiyev" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+            <FormField control={form.control} name="firstName" render={({ field }) => (
+                <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="lastName" render={({ field }) => (
+                <FormItem><FormLabel>Familiya</FormLabel><FormControl><Input placeholder="Valiyev" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="fatherName" render={({ field }) => (
+                <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="motherName" render={({ field }) => (
+                <FormItem><FormLabel>Onasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyeva Dilnoza" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="phone1" render={({ field }) => (
+                <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="phone2" render={({ field }) => (
+                <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+             <FormField control={form.control} name="phone3" render={({ field }) => (
+                <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
 
-            <div className="flex justify-end gap-2 pt-4">
+            <div className="md:col-span-2 flex justify-end gap-2 pt-4">
                 <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? "Qo'shilmoqda..." : "Qo'shish"}
