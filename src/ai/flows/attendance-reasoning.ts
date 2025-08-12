@@ -19,7 +19,7 @@ const AttendanceReasoningInputSchema = z.object({
   absenceReason: z
     .string()
     .describe(
-      'The reason provided by the teacher for marking the student as absent, e.g., \'Teacher not present\'.' // Ensure proper escaping
+      'The reason provided by the teacher for marking the student as absent, e.g., \'Teacher not present\'.'
     ),
 });
 export type AttendanceReasoningInput = z.infer<typeof AttendanceReasoningInputSchema>;
@@ -33,7 +33,7 @@ const AttendanceReasoningOutputSchema = z.object({
   reasoning: z
     .string()
     .describe(
-      'The LLM\'s reasoning for flagging or not flagging the attendance record for review.' // Ensure proper escaping
+      'The LLM\'s reasoning for flagging or not flagging the attendance record for review.'
     ),
 });
 export type AttendanceReasoningOutput = z.infer<typeof AttendanceReasoningOutputSchema>;
@@ -61,12 +61,7 @@ const attendanceReasoningPrompt = ai.definePrompt({
   - Is the absence reason plausible given the context of a normal school day?
   - Could the absence reason indicate a system error, misunderstanding, or potential abuse of the attendance system?
 
-  Respond with a JSON object indicating whether the record should be flagged for review and the reasoning behind your decision.
-
-  Here is the schema for the JSON you MUST respond with, following the Zod descriptions closely. You MUST respond with valid JSON and MUST NOT include any text outside of the JSON:
-  ```
-  ${JSON.stringify(AttendanceReasoningOutputSchema.describe())}
-  ````,
+  Respond with a JSON object indicating whether the record should be flagged for review and the reasoning behind your decision. You MUST respond with valid JSON and MUST NOT include any text outside of the JSON.`,
 });
 
 const attendanceReasoningFlow = ai.defineFlow(
