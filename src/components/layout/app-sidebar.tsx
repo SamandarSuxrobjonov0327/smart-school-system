@@ -1,3 +1,4 @@
+
 "use client"
 
 import Link from "next/link"
@@ -22,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { mockUser } from "@/lib/mock-data"
+import { cn } from "@/lib/utils"
 
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -67,7 +69,7 @@ export function AppSidebar() {
            <div className="bg-primary rounded-lg p-2 flex items-center justify-center">
             <School className="w-6 h-6 text-primary-foreground" />
            </div>
-          <span className={`font-headline text-xl font-bold ${state === 'collapsed' ? 'hidden' : ''}`}>Zukko</span>
+          <span className={cn('font-headline text-xl font-bold', state === 'collapsed' && 'hidden')}>Zukko</span>
         </Link>
       </SidebarHeader>
       <SidebarContent>
@@ -76,9 +78,10 @@ export function AppSidebar() {
             item.isCollapsible ? (
               <Collapsible key={item.label} className="w-full">
                 <CollapsibleTrigger asChild>
-                  <div className={`text-xs font-headline uppercase text-muted-foreground px-4 py-2 ${state === 'collapsed' ? 'hidden' : ''}`}>
-                    {item.label}
-                  </div>
+                    <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
+                        {item.label}
+                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                    </div>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   {item.items.map((subItem) => (
@@ -111,16 +114,16 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <div className={`p-4 flex items-center justify-between gap-2 transition-all ${state === 'collapsed' ? 'flex-col' : ''}`}>
-           <Avatar className={`${state === 'collapsed' ? 'w-8 h-8' : 'w-10 h-10'}`}>
+        <div className={cn('p-4 flex items-center justify-between gap-2 transition-all', state === 'collapsed' ? 'flex-col' : '')}>
+           <Avatar className={cn(state === 'collapsed' ? 'w-8 h-8' : 'w-10 h-10')}>
               <AvatarImage src={mockUser.avatarUrl} alt={mockUser.name} />
               <AvatarFallback>{mockUser.name.charAt(0)}</AvatarFallback>
             </Avatar>
-            <div className={`flex-grow ${state === 'collapsed' ? 'hidden' : ''}`}>
+            <div className={cn('flex-grow', state === 'collapsed' && 'hidden')}>
                 <p className="font-semibold text-sm">{mockUser.name}</p>
                 <p className="text-xs text-muted-foreground">{mockUser.email}</p>
             </div>
-            <Button variant="ghost" size="icon" className={`rounded-full ${state === 'collapsed' ? 'hidden' : ''}`}>
+            <Button variant="ghost" size="icon" className={cn('rounded-full', state === 'collapsed' && 'hidden')}>
                 <ChevronDown className="w-4 h-4" />
             </Button>
         </div>
