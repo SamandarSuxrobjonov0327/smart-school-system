@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 type PayrollReport = {
@@ -167,7 +168,7 @@ export default function PayrollPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-col md:flex-row gap-4 items-end">
+                    <div className="flex flex-col md:flex-row gap-4 md:items-end">
                         <div className="grid gap-2 w-full md:w-auto">
                             <label className="text-sm font-medium">Year</label>
                             <Select value={selectedYear} onValueChange={setSelectedYear}>
@@ -190,7 +191,7 @@ export default function PayrollPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button onClick={generateReport} disabled={isLoading}>
+                        <Button onClick={generateReport} disabled={isLoading} className="w-full md:w-auto">
                             {isLoading ? "Generating..." : "Generate Report"}
                         </Button>
                     </div>
@@ -204,20 +205,7 @@ export default function PayrollPage() {
                         <Skeleton className="h-4 w-64 mt-2"/>
                     </CardHeader>
                     <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    {Array.from({length: 4}).map((_, i) => <TableHead key={i}><Skeleton className="h-5 w-24"/></TableHead>)}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                 {Array.from({length: 5}).map((_, i) => (
-                                     <TableRow key={i}>
-                                         {Array.from({length: 4}).map((_, j) => <TableCell key={j}><Skeleton className="h-6 w-full"/></TableCell>)}
-                                     </TableRow>
-                                 ))}
-                            </TableBody>
-                        </Table>
+                       <Skeleton className="h-48 w-full" />
                     </CardContent>
                 </Card>
             )}
@@ -231,36 +219,38 @@ export default function PayrollPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Teacher</TableHead>
-                                    <TableHead>Salary Grade</TableHead>
-                                    <TableHead className="text-right">Rate (per student)</TableHead>
-                                    <TableHead className="text-right">Total Salary</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {report.length === 0 ? (
+                        <ScrollArea className="w-full whitespace-nowrap">
+                            <Table>
+                                <TableHeader>
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center h-24">
-                                            No data found for the selected period. Make sure attendance has been recorded.
-                                        </TableCell>
+                                        <TableHead>Teacher</TableHead>
+                                        <TableHead>Salary Grade</TableHead>
+                                        <TableHead className="text-right">Rate (per student)</TableHead>
+                                        <TableHead className="text-right">Total Salary</TableHead>
                                     </TableRow>
-                                ) : (
-                                    report.map(item => (
-                                        <TableRow key={item.teacherId}>
-                                            <TableCell className="font-medium">{item.teacherName}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="secondary">{item.salaryGradeName}</Badge>
+                                </TableHeader>
+                                <TableBody>
+                                    {report.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="text-center h-24">
+                                                No data found for the selected period. Make sure attendance has been recorded.
                                             </TableCell>
-                                            <TableCell className="text-right">{item.rate.toLocaleString('uz-UZ')} so'm</TableCell>
-                                            <TableCell className="text-right font-bold">{item.totalSalary.toLocaleString('uz-UZ')} so'm</TableCell>
                                         </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
+                                    ) : (
+                                        report.map(item => (
+                                            <TableRow key={item.teacherId}>
+                                                <TableCell className="font-medium">{item.teacherName}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant="secondary">{item.salaryGradeName}</Badge>
+                                                </TableCell>
+                                                <TableCell className="text-right">{item.rate.toLocaleString('uz-UZ')} so'm</TableCell>
+                                                <TableCell className="text-right font-bold">{item.totalSalary.toLocaleString('uz-UZ')} so'm</TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </ScrollArea>
                     </CardContent>
                     <CardFooter className="flex justify-end font-bold text-lg border-t pt-4">
                         <div className="flex items-center gap-4">

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar as CalendarIcon, Clock, BookOpen, User } from "lucide-react";
+import { Calendar as CalendarIcon, BookOpen, User } from "lucide-react";
 import { format } from "date-fns";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -132,7 +132,7 @@ export default function AttendancePage() {
     }
     if (currentLesson) {
         return (
-            <div className="flex items-center gap-4 text-sm text-muted-foreground whitespace-nowrap border-l pl-4 ml-4">
+            <div className="flex items-center gap-4 text-sm text-muted-foreground whitespace-nowrap md:border-l md:pl-4 md:ml-4">
                 <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4 text-primary" />
                     <div>
@@ -145,7 +145,7 @@ export default function AttendancePage() {
     }
     if (classTeacher) {
         return (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground whitespace-nowrap border-l pl-4 ml-4">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground whitespace-nowrap md:border-l md:pl-4 md:ml-4">
                 <User className="h-4 w-4" />
                 <div>
                      <p className="font-bold text-foreground">Class Teacher</p>
@@ -168,8 +168,8 @@ export default function AttendancePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col md:flex-row gap-4 items-end mb-6">
-            <div className="flex items-end flex-1 w-full">
+          <div className="flex flex-col md:flex-row gap-4 md:items-end mb-6">
+            <div className="flex flex-col md:flex-row md:items-end flex-1 w-full gap-4">
               <div className="grid gap-2 flex-1 w-full">
                 <label htmlFor="class-select" className="text-sm font-medium">Class</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
@@ -209,7 +209,7 @@ export default function AttendancePage() {
                 </PopoverContent>
               </Popover>
             </div>
-            <Button onClick={handleShowStudents} disabled={!selectedClassId || !selectedDate}>
+            <Button onClick={handleShowStudents} disabled={!selectedClassId || !selectedDate} className="w-full md:w-auto">
               Show Students
             </Button>
           </div>
@@ -223,5 +223,3 @@ export default function AttendancePage() {
     </div>
   );
 }
-
-    

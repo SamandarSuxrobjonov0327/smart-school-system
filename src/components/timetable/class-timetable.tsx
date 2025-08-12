@@ -4,6 +4,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TimetableEntry, Class, Teacher } from "@/lib/types";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type ClassTimetableProps = {
     classData: Class;
@@ -34,38 +35,38 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
             </CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="overflow-x-auto">
-                <Table className="border">
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="min-w-[120px]">Time</TableHead>
-                            {days.map(day => <TableHead key={day} className="min-w-[150px]">{day}</TableHead>)}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {timeSlots.map((slot, index) => (
-                            <TableRow key={slot}>
-                                <TableCell className="font-medium">{slot}</TableCell>
-                                {days.map(day => {
-                                    const entry = getEntry(day, index + 1);
-                                    return (
-                                        <TableCell key={day}>
-                                            {entry ? (
-                                                <div className="p-2 rounded-lg bg-secondary text-secondary-foreground">
-                                                    <p className="font-bold">{entry.subject}</p>
-                                                    <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
-                                                </div>
-                                            ) : (
-                                                <div className="p-2 text-center text-muted-foreground">-</div>
-                                            )}
-                                        </TableCell>
-                                    )
-                                })}
+                <ScrollArea className="w-full whitespace-nowrap">
+                    <Table className="border">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="min-w-[120px]">Time</TableHead>
+                                {days.map(day => <TableHead key={day} className="min-w-[150px]">{day}</TableHead>)}
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-                </div>
+                        </TableHeader>
+                        <TableBody>
+                            {timeSlots.map((slot, index) => (
+                                <TableRow key={slot}>
+                                    <TableCell className="font-medium">{slot}</TableCell>
+                                    {days.map(day => {
+                                        const entry = getEntry(day, index + 1);
+                                        return (
+                                            <TableCell key={day}>
+                                                {entry ? (
+                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground">
+                                                        <p className="font-bold">{entry.subject}</p>
+                                                        <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
+                                                    </div>
+                                                ) : (
+                                                    <div className="p-2 text-center text-muted-foreground">-</div>
+                                                )}
+                                            </TableCell>
+                                        )
+                                    })}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </ScrollArea>
             </CardContent>
         </Card>
     )
