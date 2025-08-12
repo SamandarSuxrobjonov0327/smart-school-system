@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
-import { PlusCircle, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { db } from "@/lib/firebase";
 import type { Class, Teacher, Student } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddClassDialog } from "@/components/classes/add-class-dialog";
 
 export default function ClassesPage() {
     const [classes, setClasses] = useState<Class[]>([]);
@@ -19,31 +20,33 @@ export default function ClassesPage() {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
+    const fetchData = async () => {
+        // We don't set loading to true here to avoid flickering when refetching
+        try {
+            const [classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
+                getDocs(collection(db, "classes")),
+                getDocs(collection(db, "teachers")),
+                getDocs(collection(db, "students"))
+            ]);
+            
+            const classesData = classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+            const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+            const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+
+            setClasses(classesData);
+            setTeachers(teachersData);
+            setStudents(studentsData);
+
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+
     useEffect(() => {
-        const fetchData = async () => {
-            setIsLoading(true);
-            try {
-                const [classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
-                    getDocs(collection(db, "classes")),
-                    getDocs(collection(db, "teachers")),
-                    getDocs(collection(db, "students"))
-                ]);
-                
-                const classesData = classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
-                const teachersData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
-                const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-
-                setClasses(classesData);
-                setTeachers(teachersData);
-                setStudents(studentsData);
-
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
+        setIsLoading(true);
         fetchData();
     }, []);
 
@@ -59,15 +62,12 @@ export default function ClassesPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="Classes">
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Create New Class
-                </Button>
+                <AddClassDialog teachers={teachers} onClassAdded={fetchData} />
             </PageHeader>
             
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {isLoading ? (
-                    Array.from({ length: 4 }).map((_, i) => (
+            {isLoading ? (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
                         <Card key={i}>
                             <CardHeader>
                                 <Skeleton className="h-6 w-2/4" />
@@ -80,29 +80,39 @@ export default function ClassesPage() {
                                 <Skeleton className="h-10 w-full" />
                             </CardFooter>
                         </Card>
-                    ))
-                ) : (
-                    classes.map((c) => (
-                        <Card key={c.id}>
-                            <CardHeader>
-                                <CardTitle className="font-headline">{c.name}</CardTitle>
-                                <CardDescription>Class Teacher: {getTeacherName(c.teacherId)}</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="flex items-center text-muted-foreground">
-                                    <Users className="w-4 h-4 mr-2" />
-                                    <span>{getStudentCount(c.id)} students</span>
-                                </div>
-                            </CardContent>
-                            <CardFooter>
-                                <Button asChild className="w-full">
-                                    <Link href={`/classes/${c.id}`}>View Class</Link>
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    ))
-                )}
-            </div>
+                    ))}
+                </div>
+            ) : classes.length === 0 ? (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>No Classes Found</CardTitle>
+                        <CardDescription>There are no classes in the system yet. Click "Create New Class" to add the first one.</CardDescription>
+                    </CardHeader>
+                </Card>
+            ) : (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {classes.map((c) => (
+                            <Card key={c.id}>
+                                <CardHeader>
+                                    <CardTitle className="font-headline">{c.name}</CardTitle>
+                                    <CardDescription>Class Teacher: {getTeacherName(c.teacherId)}</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="flex items-center text-muted-foreground">
+                                        <Users className="w-4 h-4 mr-2" />
+                                        <span>{getStudentCount(c.id)} students</span>
+                                    </div>
+                                </CardContent>
+                                <CardFooter>
+                                    <Button asChild className="w-full">
+                                        <Link href={`/classes/${c.id}`}>View Class</Link>
+                                    </Button>
+                                </CardFooter>
+                            </Card>
+                        ))
+                    }
+                </div>
+            )}
         </div>
     );
 }
