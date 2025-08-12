@@ -74,4 +74,10 @@ export type Notification = {
   type: 'alert' | 'info' | 'request';
 }
 
-    
+export type KitchenMenu = {
+    id: string; // Will be the day name, e.g., "Monday"
+    day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+    breakfast: string;
+    lunch: string;
+    snack: string;
+}
