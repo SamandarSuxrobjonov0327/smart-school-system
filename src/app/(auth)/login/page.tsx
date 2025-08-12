@@ -134,11 +134,8 @@ export default function LoginPage() {
               </Button>
             </div>
           </form>
-          <div className="mt-4 text-center text-sm">
-            {t('no_account_prompt')}{" "}
-            <Link href="#" className="underline">
-              {t('sign_up_link')}
-            </Link>
+          <div className="mt-4 text-center text-sm text-muted-foreground">
+            Login va parol maktab ma'muriyati tomonidan taqdim etiladi.
           </div>
         </CardContent>
       </Card>

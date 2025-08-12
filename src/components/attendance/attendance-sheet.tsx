@@ -16,6 +16,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { format, startOfDay } from 'date-fns';
 import { mockUser } from "@/lib/mock-data"; // Import mock user to check role
 import { useTranslation } from "@/hooks/use-translation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Terminal } from "lucide-react";
+
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -34,14 +37,15 @@ const NUM_PERIODS = timeSlots.length;
 export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
+    const [savedAttendance, setSavedAttendance] = useState<HourlyAttendanceState>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [now, setNow] = useState<Date | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
 
-    // Assume we get user role like this. For now, we use mock data.
     const userRole = mockUser.role;
+    const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
 
     const fetchAttendanceData = useCallback(async (classId: string, date: Date, studentsData: Student[]) => {
         const formattedDate = format(date, 'yyyy-MM-dd');
@@ -53,13 +57,14 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             if (docSnap.exists()) {
                 const existingRecords = docSnap.data().records as HourlyAttendanceState;
                 setAttendance(existingRecords);
+                setSavedAttendance(existingRecords);
             } else {
-                // If no record exists, initialize with 'present'
                 const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
                     initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
                 });
                 setAttendance(initialAttendance);
+                setSavedAttendance({});
             }
         } catch (error) {
             console.error("Error fetching attendance data: ", error);
@@ -111,7 +116,6 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
-            // When a status is set, propagate it to subsequent periods for that day
             for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
                 studentStatuses[i] = status;
             }
@@ -133,12 +137,16 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 date: formattedDate,
                 records: attendance,
                 lastUpdated: new Date().toISOString(),
-                updatedBy: mockUser.id, // Save who updated it
+                updatedBy: mockUser.id,
             }, { merge: true });
+
+            setSavedAttendance(attendance);
+
             toast({
                 title: "Success!",
                 description: "Attendance has been saved successfully.",
             });
+
         } catch (error) {
              console.error("Error saving attendance: ", error);
              toast({
@@ -151,35 +159,13 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         }
     };
 
-    const isSlotEditable = (periodIndex: number) => {
-        // Admin can edit anything anytime
-        if (userRole === 'admin') {
+    const isEditable = () => {
+        if (userRole === 'admin') return true;
+        if (userRole === 'teacher' && Object.keys(savedAttendance).length === 0 && isToday) {
             return true;
         }
-
-        if (!now) return false; 
-        
-        const today = startOfDay(now);
-        const selectedDay = startOfDay(date);
-        
-        // Disable editing for future dates
-        if (selectedDay.getTime() > today.getTime()) {
-            return false;
-        }
-
-        // If selected day is in the past, it's not editable for non-admins.
-        if (selectedDay.getTime() < today.getTime()) {
-            return false;
-        }
-
-        // If it's today, check the time slot
-        const [hours, minutes] = timeSlots[periodIndex].split(':').map(Number);
-        const slotTime = new Date();
-        slotTime.setHours(hours, minutes, 0, 0);
-        
-        // Allow editing only for slots that haven't started yet
-        return now.getTime() < slotTime.getTime();
-    };
+        return false;
+    }
 
 
     if (isLoading) {
@@ -212,7 +198,18 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
     return (
         <div className="border rounded-lg p-4">
             <h3 className="font-bold mb-4">{sheetTitle}</h3>
-            <ScrollArea className="w-full whitespace-nowrap">
+
+            {!isEditable() && (
+                 <Alert>
+                    <Terminal className="h-4 w-4" />
+                    <AlertTitle>Tahrirlash cheklangan</AlertTitle>
+                    <AlertDescription>
+                       Davomat saqlangan. O'zgartirish uchun adminga so'rov yuboring.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            <ScrollArea className="w-full whitespace-nowrap mt-4">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -245,7 +242,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                                             value={attendance[student.id]?.[i] || 'present'}
                                             onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
                                             className="flex justify-center gap-2"
-                                            disabled={!isSlotEditable(i)}
+                                            disabled={!isEditable()}
                                         >
                                             <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
                                             <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
@@ -273,9 +270,11 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                         <span className="text-sm text-muted-foreground">{t('status_late')}</span>
                     </div>
                 </div>
-                <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
-                    {isSubmitting ? t('saving_button') : t('save_attendance_button')}
-                </Button>
+                {isEditable() && (
+                    <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
+                        {isSubmitting ? t('saving_button') : t('save_attendance_button')}
+                    </Button>
+                )}
             </div>
         </div>
     );
