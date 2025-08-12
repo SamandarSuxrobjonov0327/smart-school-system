@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { startOfMonth, endOfMonth, format, eachDayOfInterval, getDay } from 'date-fns';
+import { startOfMonth, endOfMonth, format, getDay } from 'date-fns';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { mockSalaryGrades } from '@/lib/mock-data';
-import type { Teacher, TimetableEntry, AttendanceRecord, Class } from '@/lib/types';
+import type { Teacher, TimetableEntry, AttendanceRecord } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 
 
@@ -46,50 +46,55 @@ export default function PayrollPage() {
         try {
             const startDate = startOfMonth(new Date(parseInt(selectedYear), parseInt(selectedMonth)));
             const endDate = endOfMonth(startDate);
-            const dateRange = eachDayOfInterval({ start: startDate, end: endDate });
-            const dateStrings = dateRange.map(d => format(d, 'yyyy-MM-dd'));
+            const startDateString = format(startDate, 'yyyy-MM-dd');
+            const endDateString = format(endDate, 'yyyy-MM-dd');
 
-            const [teachersSnap, timetableSnap, attendanceSnap, classesSnap] = await Promise.all([
+            const [teachersSnap, timetableSnap, attendanceSnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "timetables")),
-                getDocs(query(collection(db, "attendance"), where("date", "in", dateStrings))),
-                getDocs(collection(db, "classes")),
+                getDocs(query(
+                    collection(db, "attendance"), 
+                    where("date", ">=", startDateString),
+                    where("date", "<=", endDateString)
+                )),
             ]);
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
-            const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
             const attendanceRecords = attendanceSnap.docs.map(doc => doc.data() as AttendanceRecord);
             
-            // Map classId to its timetable entries for faster lookup
-            const timetableByClassId = timetable.reduce((acc, entry) => {
-                if (!acc[entry.classId]) {
-                    acc[entry.classId] = [];
+            const timetableByClassId: Record<string, TimetableEntry[]> = {};
+            for (const entry of timetable) {
+                if (!timetableByClassId[entry.classId]) {
+                    timetableByClassId[entry.classId] = [];
                 }
-                acc[entry.classId].push(entry);
-                return acc;
-            }, {} as Record<string, TimetableEntry[]>);
+                timetableByClassId[entry.classId].push(entry);
+            }
 
             const lessonsTaughtByTeacher: Record<string, number> = {};
 
             // Iterate through each attendance record for the month
             for (const record of attendanceRecords) {
-                const day = new Date(record.date + 'T00:00:00'); // Ensure correct date parsing
+                const day = new Date(record.date + 'T12:00:00'); // Use midday to avoid timezone issues
                 const dayName = dayMap[getDay(day)];
                 const classTimetable = timetableByClassId[record.classId] || [];
-                const lessonsForDay = classTimetable.filter(entry => entry.day === dayName);
+                if (classTimetable.length === 0) continue;
 
-                // Check each period in the attendance record
+                const lessonsForDay = classTimetable.filter(entry => entry.day === dayName);
+                if (lessonsForDay.length === 0) continue;
+
                 const studentIds = Object.keys(record.records);
                 if (studentIds.length === 0) continue;
+                
+                const maxPeriods = Math.max(...Object.values(record.records).map(r => r.length));
 
-                for (let periodIndex = 0; periodIndex < 8; periodIndex++) { // 8 periods max
+                for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) { // 8 periods max
                     let lessonWasTaught = false;
                     for (const studentId of studentIds) {
                         const status = record.records[studentId]?.[periodIndex];
                         if (status === 'present' || status === 'late') {
                             lessonWasTaught = true;
-                            break; // A single present/late student confirms the lesson was taught
+                            break;
                         }
                     }
 
@@ -233,7 +238,7 @@ export default function PayrollPage() {
                                 {report.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={5} className="text-center h-24">
-                                            No data found for the selected period.
+                                            No data found for the selected period. Make sure attendance has been recorded.
                                         </TableCell>
                                     </TableRow>
                                 ) : (
@@ -263,5 +268,3 @@ export default function PayrollPage() {
         </div>
     );
 }
-
-    
