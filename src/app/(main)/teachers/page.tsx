@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
+import Link from "next/link";
 
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,6 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { db } from "@/lib/firebase";
@@ -24,6 +26,7 @@ import { MoreHorizontal } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
+import { DeleteTeacherDialog } from "@/components/teachers/delete-teacher-dialog";
 
 
 export default function TeachersPage() {
@@ -129,11 +132,16 @@ export default function TeachersPage() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                        <DropdownMenuItem asChild>
+                                          <Link href={`/teachers/${teacher.id}`}>View Profile</Link>
+                                        </DropdownMenuItem>
                                         <EditTeacherDialog teacher={teacher} onTeacherUpdated={fetchTeachers}>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
                                         </EditTeacherDialog>
-                                        <DropdownMenuItem>View Profile</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DeleteTeacherDialog teacherId={teacher.id} teacherName={`${teacher.firstName} ${teacher.lastName}`} onTeacherDeleted={fetchTeachers}>
+                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
+                                        </DeleteTeacherDialog>
                                     </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

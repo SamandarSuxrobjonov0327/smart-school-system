@@ -1,0 +1,139 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { notFound, useParams } from "next/navigation";
+import { ArrowLeft, AtSign, Cake, Phone, User as UserIcon, Building, Book, Calendar as CalendarIcon, DollarSign } from "lucide-react";
+import Link from "next/link";
+
+import { db } from "@/lib/firebase";
+import type { Teacher } from "@/lib/types";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { mockSalaryGrades } from "@/lib/mock-data";
+
+
+const DetailItem = ({ icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => {
+    const Icon = icon;
+    return (
+        <div className="flex items-start gap-4">
+            <Icon className="w-5 h-5 text-muted-foreground mt-1" />
+            <div>
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="font-medium">{value}</p>
+            </div>
+        </div>
+    )
+}
+
+export default function TeacherProfilePage() {
+    const { id } = useParams();
+    const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        if (typeof id !== 'string') return;
+
+        const fetchTeacher = async () => {
+            setIsLoading(true);
+            try {
+                const docRef = doc(db, "teachers", id);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    setTeacher({ id: docSnap.id, ...docSnap.data() } as Teacher);
+                } else {
+                    notFound();
+                }
+            } catch (error) {
+                console.error("Error fetching teacher: ", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchTeacher();
+    }, [id]);
+
+    const getGradeName = (gradeId: string) => {
+        const grade = mockSalaryGrades.find(g => g.id === gradeId);
+        return grade ? `${grade.name} (${grade.rate.toLocaleString('uz-UZ')} so'm)` : 'N/A';
+    }
+
+    if (isLoading) {
+        return (
+             <div className="flex flex-col gap-8">
+                <PageHeader title="Teacher Profile">
+                     <Skeleton className="h-10 w-24" />
+                </PageHeader>
+                <Card>
+                    <CardHeader>
+                        <div className="flex items-center gap-6">
+                            <Skeleton className="w-24 h-24 rounded-full" />
+                            <div className="space-y-2">
+                                <Skeleton className="h-8 w-48" />
+                                <Skeleton className="h-5 w-32" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                         {Array.from({ length: 6 }).map((_, i) => (
+                             <div key={i} className="flex items-start gap-4">
+                                <Skeleton className="w-6 h-6 rounded" />
+                                <div className="space-y-2">
+                                    <Skeleton className="h-4 w-20" />
+                                    <Skeleton className="h-5 w-40" />
+                                </div>
+                            </div>
+                         ))}
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+
+    if (!teacher) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col gap-8">
+            <PageHeader title="Teacher Profile">
+                <Button asChild variant="outline">
+                    <Link href="/teachers">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Teachers
+                    </Link>
+                </Button>
+            </PageHeader>
+            <Card>
+                <CardHeader>
+                    <div className="flex flex-col md:flex-row items-center gap-6">
+                        <Avatar className="w-24 h-24 text-3xl">
+                            <AvatarImage src={teacher.avatarUrl} alt={`${teacher.firstName} ${teacher.lastName}`} />
+                            <AvatarFallback>
+                                {teacher.firstName?.charAt(0)}{teacher.lastName?.charAt(0)}
+                            </AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <CardTitle className="text-3xl font-headline">{teacher.firstName} {teacher.lastName}</CardTitle>
+                            <p className="text-lg text-muted-foreground">{teacher.subject}</p>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6">
+                   <DetailItem icon={UserIcon} label="Department" value={<Badge variant="secondary">{teacher.department}</Badge>} />
+                   <DetailItem icon={Phone} label="Phone Number" value={teacher.phoneNumbers.join(', ')} />
+                   <DetailItem icon={Cake} label="Date of Birth" value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
+                   <DetailItem icon={CalendarIcon} label="Hire Date" value={new Date(teacher.hireDate).toLocaleDateString()} />
+                   <DetailItem icon={DollarSign} label="Salary Grade" value={getGradeName(teacher.salaryGradeId)} />
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
