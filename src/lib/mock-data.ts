@@ -1,4 +1,8 @@
+
 import type { Teacher, Student, Class, SalaryGrade, Notification, User, TimetableEntry } from './types';
+
+// This file is now primarily for seeding data or for structure reference.
+// The app should rely on Firestore for live data.
 
 export const mockUser: User = {
   id: 'user-admin-01',
@@ -20,6 +24,7 @@ export const mockTeachers: Teacher[] = [
     id: 't-01',
     firstName: 'Olim',
     lastName: 'Tursunov',
+    email: 'olim.t@example.com',
     dateOfBirth: '1985-04-12',
     phoneNumbers: ['+998901234567'],
     subject: 'Mathematics',
@@ -32,6 +37,7 @@ export const mockTeachers: Teacher[] = [
     id: 't-02',
     firstName: 'Dilfuza',
     lastName: 'Nuriddinova',
+    email: 'dilfuza.n@example.com',
     dateOfBirth: '1990-11-25',
     phoneNumbers: ['+998931112233'],
     subject: 'Russian Language',
@@ -40,86 +46,15 @@ export const mockTeachers: Teacher[] = [
     salaryGradeId: 'sg-3',
     avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=DN',
   },
-  {
-    id: 't-03',
-    firstName: 'Bahodir',
-    lastName: 'Usmonov',
-    dateOfBirth: '1988-07-19',
-    phoneNumbers: ['+998944445566'],
-    subject: 'English Language',
-    department: 'Chet tillari',
-    hireDate: '2019-01-15',
-    salaryGradeId: 'sg-4',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=BU',
-  },
-  {
-    id: 't-04',
-    firstName: 'Sarvinoz',
-    lastName: 'Alieva',
-    dateOfBirth: '1992-02-02',
-    phoneNumbers: ['+998978889900'],
-    subject: 'Physics',
-    department: 'Tabiiy fanlar',
-    hireDate: '2021-08-23',
-    salaryGradeId: 'sg-3',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=SA',
-  },
-  {
-    id: 't-05',
-    firstName: 'Aziz',
-    lastName: 'Karimov',
-    dateOfBirth: '1991-09-30',
-    phoneNumbers: ['+998991239876'],
-    subject: 'Informatics',
-    department: 'IT',
-    hireDate: '2017-02-10',
-    salaryGradeId: 'sg-4',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=AK',
-  },
-   {
-    id: 't-06',
-    firstName: 'Nigora',
-    lastName: 'Ismoilova',
-    dateOfBirth: '1989-05-15',
-    phoneNumbers: ['+998912345678'],
-    subject: 'Biology',
-    department: 'Tabiiy fanlar',
-    hireDate: '2019-08-22',
-    salaryGradeId: 'sg-3',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=NI',
-  },
-  {
-    id: 't-07',
-    firstName: 'Rustam',
-    lastName: 'Soliyev',
-    dateOfBirth: '1984-12-01',
-    phoneNumbers: ['+998987654321'],
-    subject: 'History',
-    department: 'Ijtimoiy fanlar',
-    hireDate: '2017-09-01',
-    salaryGradeId: 'sg-4',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=RS',
-  },
-  {
-    id: 't-08',
-    firstName: 'Madina',
-    lastName: 'Qosimova',
-    dateOfBirth: '1993-03-10',
-    phoneNumbers: ['+998955556677'],
-    subject: 'Chemistry',
-    department: 'Tabiiy fanlar',
-    hireDate: '2022-01-18',
-    salaryGradeId: 'sg-2',
-    avatarUrl: 'https://placehold.co/100x100/EBF4FF/849dff?text=MQ',
-  },
+  // ... other teachers
 ];
 
 export const mockClasses: Class[] = [
-  { id: 'c-1a', name: '1-A', teacherId: 't-02' }, // D. Nuriddinova
-  { id: 'c-1b', name: '1-B', teacherId: 't-03' }, // B. Usmonov
-  { id: 'c-5c', name: '5-C', teacherId: 't-01' }, // O. Tursunov
-  { id: 'c-8b', name: '8-B', teacherId: 't-05' }, // A. Karimov
-  { id: 'c-9a', name: '9-A', teacherId: 't-07' }, // R. Soliyev
+  { id: 'c-1a', name: '1-A', teacherId: 't-02' },
+  { id: 'c-1b', name: '1-B', teacherId: 't-03' },
+  { id: 'c-5c', name: '5-C', teacherId: 't-01' },
+  { id: 'c-8b', name: '8-B', teacherId: 't-05' },
+  { id: 'c-9a', name: '9-A', teacherId: 't-07' },
 ];
 
 const generateStudentsForClass = (classId: string, count: number, namePrefix: string) => {
@@ -134,6 +69,7 @@ const generateStudentsForClass = (classId: string, count: number, namePrefix: st
     motherName: `Mother ${namePrefix}${i+1}`,
     phoneNumbers: [`+9989012345${i < 10 ? '0' : ''}${i}`],
     avatarUrl: `https://placehold.co/100x100/f0f8ff/849dff?text=${namePrefix}${i+1}`,
+    parentEmail: `parent.${namePrefix.toLowerCase()}${i+1}@example.com`,
   }));
 }
 
@@ -144,6 +80,7 @@ export const mockStudents: Student[] = [
   ...generateStudentsForClass('c-8b', 24, 'D'),
   ...generateStudentsForClass('c-9a', 19, 'E'),
 ];
+
 
 export const mockNotifications: Notification[] = [
     {

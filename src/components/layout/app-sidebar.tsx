@@ -3,14 +3,22 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserSwitch } from "lucide-react"
 import { useState, useEffect } from "react"
+import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator
+} from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -23,9 +31,18 @@ import {
 } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { mockUser } from "@/lib/mock-data"
+import { auth, db } from "@/lib/firebase"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/hooks/use-translation"
+import type { Teacher } from "@/lib/types"
+import { collection, getDocs } from "firebase/firestore"
+import { SwitchAccountDialog } from "./switch-account-dialog"
+
+async function getTeachers(): Promise<Teacher[]> {
+    const teachersSnapshot = await getDocs(collection(db, "teachers"));
+    return teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+}
+
 
 function CollapsibleMenu({ item }: { item: any }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
@@ -77,6 +94,35 @@ export function AppSidebar() {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
   const { t } = useTranslation();
+  const [user, setUser] = useState<User | null>(null);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [isSwitchAccountOpen, setIsSwitchAccountOpen] = useState(false);
+
+
+  useEffect(() => {
+      const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+          setUser(currentUser);
+      });
+
+      const fetchTeachers = async () => {
+        const teacherData = await getTeachers();
+        setTeachers(teacherData);
+      }
+      fetchTeachers();
+
+      return () => unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+      try {
+          await signOut(auth);
+          // Redirect to login or home page after logout
+          window.location.href = '/login';
+      } catch (error) {
+          console.error("Error signing out: ", error);
+      }
+  };
+
 
   const menuItems = [
     { href: "/", label: "sidebar_dashboard", icon: LayoutDashboard },
@@ -110,6 +156,18 @@ export function AppSidebar() {
       setOpenMobile(false)
     }
   }
+  
+  const getAvatarFallback = () => {
+    if (!user) return 'U';
+    if (user.displayName) {
+      const names = user.displayName.split(' ');
+      return names.map(n => n[0]).join('');
+    }
+    if (user.email) {
+      return user.email.charAt(0).toUpperCase();
+    }
+    return 'U';
+  }
 
   return (
     <Sidebar>
@@ -140,19 +198,39 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <div className={cn('p-4 flex items-center justify-between gap-2 transition-all', state === 'collapsed' ? 'flex-col' : '')}>
-           <Avatar className={cn(state === 'collapsed' ? 'w-8 h-8' : 'w-10 h-10')}>
-              <AvatarImage src={mockUser.avatarUrl} alt={mockUser.name} />
-              <AvatarFallback>{mockUser.name.charAt(0)}</AvatarFallback>
-            </Avatar>
-            <div className={cn('flex-grow', state === 'collapsed' && 'hidden')}>
-                <p className="font-semibold text-sm">{mockUser.name}</p>
-                <p className="text-xs text-muted-foreground">{mockUser.email}</p>
-            </div>
-            <Button variant="ghost" size="icon" className={cn('rounded-full', state === 'collapsed' && 'hidden')}>
-                <ChevronDown className="w-4 h-4" />
-            </Button>
-        </div>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className={cn('w-full justify-start items-center gap-2 p-4 h-auto', state === 'collapsed' ? 'px-0 justify-center' : '')}>
+                     <Avatar className={cn(state === 'collapsed' ? 'w-8 h-8' : 'w-10 h-10')}>
+                        <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                        <AvatarFallback>{getAvatarFallback()}</AvatarFallback>
+                    </Avatar>
+                    <div className={cn('flex-grow text-left', state === 'collapsed' && 'hidden')}>
+                        <p className="font-semibold text-sm">{user?.displayName || 'Admin User'}</p>
+                        <p className="text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
+                    <ChevronDown className={cn("w-4 h-4", state === 'collapsed' && 'hidden')} />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64 mb-2 ml-2" side="top" align="start">
+                <DropdownMenuItem onSelect={() => setIsSwitchAccountOpen(true)}>
+                    <UserSwitch className="mr-2 h-4 w-4" />
+                    <span>Akkauntni almashtirish</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Chiqish</span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+
+        <SwitchAccountDialog 
+            isOpen={isSwitchAccountOpen} 
+            onOpenChange={setIsSwitchAccountOpen}
+            teachers={teachers}
+        />
+
       </SidebarFooter>
     </Sidebar>
   )
