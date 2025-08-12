@@ -255,19 +255,19 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                     </TableBody>
                 </Table>
             </ScrollArea>
-             <div className="flex justify-end mt-6">
+             <div className="flex justify-end items-center mt-6">
                  <div className="flex items-center gap-6 mr-auto pl-4">
                     <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div>
-                        <span className="text-sm">Present</span>
+                        <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500 ring-1 ring-green-500/30"></div>
+                        <span className="text-sm text-muted-foreground">Present</span>
                     </div>
                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div>
-                        <span className="text-sm">Absent</span>
+                        <div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500 ring-1 ring-red-500/30"></div>
+                        <span className="text-sm text-muted-foreground">Absent</span>
                     </div>
                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div>
-                        <span className="text-sm">Late</span>
+                        <div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500 ring-1 ring-yellow-500/30"></div>
+                        <span className="text-sm text-muted-foreground">Late</span>
                     </div>
                 </div>
                 <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
