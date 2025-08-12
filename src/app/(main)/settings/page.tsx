@@ -79,6 +79,12 @@ export default function SettingsPage() {
                                 <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                             </TableRow>
                         ))
+                    ) : grades.length === 0 ? (
+                        <TableRow>
+                            <TableCell colSpan={4} className="h-24 text-center">
+                                Ma'lumotlar topilmadi. Birinchisini qo'shing.
+                            </TableCell>
+                        </TableRow>
                     ) : grades.map((grade) => (
                         <TableRow key={grade.id}>
                             <TableCell className="font-medium">{grade.level}</TableCell>
