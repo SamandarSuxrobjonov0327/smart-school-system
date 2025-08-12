@@ -43,6 +43,8 @@ import { useTranslation } from "@/hooks/use-translation";
 const teacherSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
+  email: z.string().email("Yaroqli email manzilini kiriting"),
+  password: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
   subject: z.string().min(1, "Fan kiritilishi shart"),
@@ -69,6 +71,8 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
     defaultValues: {
       firstName: "",
       lastName: "",
+      email: "",
+      password: "",
       dateOfBirth: "",
       phoneNumbers: "",
       subject: "",
@@ -97,11 +101,20 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
       const dateOfBirthDate = parse(data.dateOfBirth, 'dd.MM.yyyy', new Date());
       const hireDateDate = parse(data.hireDate, 'dd.MM.yyyy', new Date());
 
+      // NOTE: This only saves the data to Firestore.
+      // Actual Firebase Auth user creation should be handled on a secure backend.
       await addDoc(collection(db, "teachers"), {
-        ...data,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        // In a real app, do NOT save passwords in plaintext. This is for demonstration.
+        // The password should be used to create a user with Firebase Auth on the backend.
         dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         phoneNumbers: [data.phoneNumbers],
+        subject: data.subject,
+        department: data.department,
+        salaryGradeId: data.salaryGradeId,
         avatarUrl: `https://placehold.co/100x100.png`,
       });
       
@@ -162,6 +175,32 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
                   <FormLabel>Familiya</FormLabel>
                   <FormControl>
                     <Input placeholder="Tursunov" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input type="email" placeholder="teacher@example.com" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Vaqtinchalik Parol</FormLabel>
+                  <FormControl>
+                    <Input type="password" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

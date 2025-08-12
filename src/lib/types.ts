@@ -10,6 +10,7 @@ export type User = {
 
 export type Teacher = {
   id: string;
+  email: string;
   firstName: string;
   lastName: string;
   dateOfBirth: string; // "yyyy-MM-dd"
@@ -40,6 +41,7 @@ export type Student = {
   motherName: string;
   phoneNumbers: string[];
   address?: string;
+  parentEmail?: string;
 };
 
 export type Class = {

@@ -37,6 +37,7 @@ const studentSchema = z.object({
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   admissionDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: "Sana yaroqli bo'lishi kerak" }),
+  parentEmail: z.string().email("Yaroqli email manzilini kiriting").optional(),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
   motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
@@ -65,6 +66,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       lastName: student.lastName || "",
       dateOfBirth: student.dateOfBirth,
       admissionDate: student.admissionDate || "",
+      parentEmail: student.parentEmail || "",
       fatherName: student.fatherName || "",
       motherName: student.motherName || "",
       phone1: student.phoneNumbers?.[0] || "",
@@ -94,6 +96,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
         lastName: data.lastName,
         dateOfBirth: data.dateOfBirth,
         admissionDate: data.admissionDate,
+        parentEmail: data.parentEmail,
         fatherName: data.fatherName,
         motherName: data.motherName,
         phoneNumbers: phoneNumbers,
@@ -123,7 +126,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>O'quvchi ma'lumotlarini tahrirlash</DialogTitle>
           <DialogDescription>
@@ -145,6 +148,17 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                  <FormField control={form.control} name="admissionDate" render={({ field }) => (
                     <FormItem><FormLabel>Qabul qilingan sana</FormLabel><FormControl><Input type="date" placeholder="yyyy-MM-dd" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
+
+                <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <h4 className="text-sm font-medium mb-2">Ota-ona uchun kirish ma'lumotlari</h4>
+                </div>
+                 <FormField control={form.control} name="parentEmail" render={({ field }) => (
+                    <FormItem className="md:col-span-2"><FormLabel>Ota-onaning Emaili</FormLabel><FormControl><Input type="email" placeholder="parent@example.com" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+
+                 <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <h4 className="text-sm font-medium mb-2">Bog'lanish ma'lumotlari</h4>
+                </div>
                 <FormField control={form.control} name="fatherName" render={({ field }) => (
                     <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />

@@ -41,6 +41,7 @@ import type { Teacher, SalaryGrade } from "@/lib/types";
 const teacherSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
+  email: z.string().email("Yaroqli email manzilini kiriting"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
   subject: z.string().min(1, "Fan kiritilishi shart"),
@@ -68,6 +69,7 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
     defaultValues: {
       firstName: teacher.firstName || "",
       lastName: teacher.lastName || "",
+      email: teacher.email || "",
       dateOfBirth: format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') || "",
       phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers[0] : "",
       subject: teacher.subject || "",
@@ -99,10 +101,15 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
       const teacherRef = doc(db, "teachers", teacher.id);
 
       await updateDoc(teacherRef, {
-        ...data,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
         dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         phoneNumbers: [data.phoneNumbers],
+        subject: data.subject,
+        department: data.department,
+        salaryGradeId: data.salaryGradeId,
       });
       
       toast({
@@ -158,6 +165,19 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
                   <FormLabel>Familiya</FormLabel>
                   <FormControl>
                     <Input placeholder="Tursunov" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input type="email" placeholder="teacher@example.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

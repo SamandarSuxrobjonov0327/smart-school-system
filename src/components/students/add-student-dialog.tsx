@@ -37,6 +37,8 @@ const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
+  parentEmail: z.string().email("Yaroqli email manzilini kiriting"),
+  parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak"),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
   motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
@@ -64,6 +66,8 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       firstName: "",
       lastName: "",
       dateOfBirth: "",
+      parentEmail: "",
+      parentPassword: "",
       fatherName: "",
       motherName: "",
       phone1: "",
@@ -95,6 +99,9 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
         motherName: data.motherName,
         phoneNumbers: phoneNumbers,
         address: data.address,
+        parentEmail: data.parentEmail,
+        // In a real app, do NOT save passwords in plaintext.
+        // The password should be used to create a user with Firebase Auth on the backend.
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
       });
@@ -126,11 +133,11 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
             {t('add_student_button')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Yangi o'quvchi qo'shish</DialogTitle>
           <DialogDescription>
-            Yangi o'quvchining ma'lumotlarini to'liq kiriting.
+            Yangi o'quvchining va ota-onasining ma'lumotlarini to'liq kiriting.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -145,6 +152,19 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                 <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                     <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
                 )} />
+                <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <h4 className="text-sm font-medium mb-2">Ota-ona uchun kirish ma'lumotlari</h4>
+                </div>
+                 <FormField control={form.control} name="parentEmail" render={({ field }) => (
+                    <FormItem><FormLabel>Ota-onaning Emaili</FormLabel><FormControl><Input type="email" placeholder="parent@example.com" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                 <FormField control={form.control} name="parentPassword" render={({ field }) => (
+                    <FormItem><FormLabel>Ota-ona uchun vaqtinchalik parol</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+
+                 <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <h4 className="text-sm font-medium mb-2">Bog'lanish ma'lumotlari</h4>
+                </div>
                 <FormField control={form.control} name="fatherName" render={({ field }) => (
                     <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
