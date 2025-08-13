@@ -3,8 +3,9 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
+import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export default function TimetablePage() {
     const { t } = useTranslation();
 
     const fetchData = useCallback(async () => {
-        setIsLoading(true);
+        // Not setting isLoading to true here to avoid flicker
         try {
           const [timetableSnapshot, classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
             getDocs(collection(db, "timetables")),
@@ -52,7 +53,14 @@ export default function TimetablePage() {
       }, []);
 
     useEffect(() => {
-      fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                setIsLoading(false);
+            }
+        });
+        return () => unsubscribe();
     }, [fetchData]);
 
     const getTeacherName = (teacherId: string) => {

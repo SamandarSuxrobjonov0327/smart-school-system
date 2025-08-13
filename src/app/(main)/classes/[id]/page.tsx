@@ -6,8 +6,9 @@ import { doc, getDoc, collection, query, where, getDocs } from "firebase/firesto
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, MoreHorizontal, User } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
 
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Class, Student, Teacher } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -80,8 +81,14 @@ export default function ClassDetailsPage() {
     }, [classId]);
 
     useEffect(() => {
-        setIsLoading(true);
-        fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                setIsLoading(false);
+            }
+        });
+        return () => unsubscribe();
     }, [fetchData]);
 
 

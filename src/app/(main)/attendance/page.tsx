@@ -3,8 +3,9 @@
 
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Class, Teacher, TimetableEntry } from "@/lib/types";
+import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,7 +48,7 @@ export default function AttendancePage() {
     const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
 
     const fetchData = async () => {
-      setIsLoading(true);
+      // Not setting loading to true here to avoid flicker, as auth check handles initial loading state
       try {
         const [classesSnapshot, teachersSnapshot, timetableSnapshot] = await Promise.all([
           getDocs(query(collection(db, "classes"), orderBy("name"))),
@@ -65,9 +66,20 @@ export default function AttendancePage() {
         setIsLoading(false);
       }
     };
-    fetchData();
+    
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            fetchData();
+        } else {
+            setIsLoading(false);
+        }
+    });
 
-    return () => clearInterval(timer);
+
+    return () => {
+        clearInterval(timer);
+        unsubscribe();
+    }
   }, []);
 
   const handleShowStudents = () => {

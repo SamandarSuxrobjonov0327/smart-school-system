@@ -6,8 +6,9 @@ import { doc, getDoc, collection, getDocs } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit } from "lucide-react";
 import Link from "next/link";
+import { onAuthStateChanged } from "firebase/auth";
 
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Teacher, SalaryGrade } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -66,8 +67,15 @@ export default function TeacherProfilePage() {
     }, [id]);
 
     useEffect(() => {
-        setIsLoading(true);
-        fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                setIsLoading(false);
+            }
+        });
+
+        return () => unsubscribe();
     }, [fetchData]);
 
     const getGradeName = (gradeId: string) => {

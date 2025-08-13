@@ -1,9 +1,10 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval } from 'date-fns';
+import { onAuthStateChanged } from 'firebase/auth';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -35,9 +36,21 @@ export default function PayrollPage() {
     const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
     const [selectedMonth, setSelectedMonth] = useState<string>(new Date().getMonth().toString());
     const [isLoading, setIsLoading] = useState(false);
+    const [isAllowed, setIsAllowed] = useState(false);
     const [report, setReport] = useState<PayrollReport[] | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                setIsAllowed(true);
+            } else {
+                setIsAllowed(false);
+            }
+        });
+        return () => unsubscribe();
+    }, []);
 
     const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
         const date = new Date(0, i);
@@ -203,7 +216,7 @@ export default function PayrollPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button onClick={generateReport} disabled={isLoading} className="w-full md:w-auto">
+                        <Button onClick={generateReport} disabled={isLoading || !isAllowed} className="w-full md:w-auto">
                             {isLoading ? t('generating_button') : t('generate_report_button')}
                         </Button>
                     </div>

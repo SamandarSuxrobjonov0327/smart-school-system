@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { Users } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Class, Teacher, Student } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddClassDialog } from "@/components/classes/add-class-dialog";
@@ -52,8 +53,14 @@ export default function ClassesPage() {
 
 
     useEffect(() => {
-        setIsLoading(true);
-        fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                setIsLoading(false);
+            }
+        });
+        return () => unsubscribe();
     }, []);
 
     const getTeacherName = (teacherId: string) => {

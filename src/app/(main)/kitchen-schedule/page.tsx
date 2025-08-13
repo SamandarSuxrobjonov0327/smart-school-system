@@ -5,8 +5,9 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { format } from "date-fns";
 import { UtensilsCrossed, Edit, Users } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
 
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { AttendanceRecord, KitchenMenu, KitchenDuty, Teacher } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,17 @@ export default function KitchenSchedulePage() {
         await Promise.all([fetchPresentStudents(), fetchData()]);
         setIsLoading(false);
     }
-    fetchAll();
+    
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            fetchAll();
+        } else {
+            setIsLoading(false);
+            setIsDataLoading(false);
+        }
+    });
+    
+    return () => unsubscribe();
   }, [fetchPresentStudents, fetchData]);
   
   const getTeacherName = (teacherId: string) => {

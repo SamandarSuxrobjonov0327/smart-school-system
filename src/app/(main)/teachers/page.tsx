@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
+import { onAuthStateChanged, User } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Teacher, SalaryGrade } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
@@ -37,7 +38,7 @@ export default function TeachersPage() {
     const { t } = useTranslation();
 
     const fetchData = async () => {
-        setIsLoading(true);
+        // We keep isLoading true until we are sure we can fetch data
         try {
             const [teachersSnapshot, gradesSnapshot] = await Promise.all([
                 getDocs(collection(db, "teachers")),
@@ -58,7 +59,17 @@ export default function TeachersPage() {
     };
 
     useEffect(() => {
-        fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                // If no user, stop loading and maybe show a message.
+                // For now, it will just show the loading state.
+                setIsLoading(false);
+            }
+        });
+
+        return () => unsubscribe();
     }, []);
 
     const getGradeName = (gradeId: string) => {
