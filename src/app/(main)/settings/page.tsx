@@ -4,6 +4,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { PlusCircle, MoreHorizontal } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { SalaryGrade } from "@/lib/types";
 import { AddGradeDialog } from "@/components/settings/add-grade-dialog";
 import { EditGradeDialog } from "@/components/settings/edit-grade-dialog";
@@ -30,8 +31,7 @@ export default function SettingsPage() {
   const { t } = useTranslation();
 
   const fetchGrades = useCallback(async () => {
-    // We are setting isLoading to true inside to reflect loading state on refetch.
-    setIsLoading(true); 
+    // Not setting loading to true here to avoid flicker on refetch.
     try {
         const q = query(collection(db, "salaryGrades"), orderBy("level"));
         const querySnapshot = await getDocs(q);
@@ -45,7 +45,14 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    fetchGrades();
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            fetchGrades();
+        } else {
+            setIsLoading(false);
+        }
+    });
+    return () => unsubscribe();
   }, [fetchGrades]);
 
   return (
