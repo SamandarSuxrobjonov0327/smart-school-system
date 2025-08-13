@@ -100,17 +100,19 @@ export function AppSidebar() {
 
 
   useEffect(() => {
-      const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-          setUser(currentUser);
-      });
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        setUser(currentUser);
+        if (currentUser) {
+            // Fetch teachers only after user is authenticated
+            const teacherData = await getTeachers();
+            setTeachers(teacherData);
+        } else {
+            // Clear teachers if user is logged out
+            setTeachers([]);
+        }
+    });
 
-      const fetchTeachers = async () => {
-        const teacherData = await getTeachers();
-        setTeachers(teacherData);
-      }
-      fetchTeachers();
-
-      return () => unsubscribe();
+    return () => unsubscribe();
   }, []);
 
   const handleLogout = async () => {
