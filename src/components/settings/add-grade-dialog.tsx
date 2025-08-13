@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { useTranslation } from "@/hooks/use-translation";
 
 const gradeSchema = z.object({
@@ -58,6 +58,15 @@ export function AddGradeDialog({ onGradeAdded }: AddGradeDialogProps) {
   });
 
   const onSubmit = async (data: GradeFormData) => {
+    if (!auth.currentUser) {
+        toast({
+            variant: "destructive",
+            title: "Authentication Error",
+            description: "You must be logged in to add a grade.",
+        });
+        return;
+    }
+
     setIsSubmitting(true);
     try {
       await addDoc(collection(db, "salaryGrades"), data);
@@ -74,7 +83,7 @@ export function AddGradeDialog({ onGradeAdded }: AddGradeDialogProps) {
       toast({
         variant: "destructive",
         title: "Error!",
-        description: "Failed to add the new grade.",
+        description: "Failed to add the new grade. Check permissions.",
       });
     } finally {
       setIsSubmitting(false);

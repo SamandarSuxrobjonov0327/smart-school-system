@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { PlusCircle, MoreHorizontal } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -28,9 +28,10 @@ import { useTranslation } from "@/hooks/use-translation";
 export default function SettingsPage() {
   const [grades, setGrades] = useState<SalaryGrade[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { t } = useTranslation();
 
-  const fetchGrades = useCallback(async () => {
+  const fetchGrades = async () => {
     // Not setting loading to true here to avoid flicker on refetch.
     try {
         const q = query(collection(db, "salaryGrades"), orderBy("level"));
@@ -42,10 +43,11 @@ export default function SettingsPage() {
     } finally {
         setIsLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+        setCurrentUser(user);
         if (user) {
             fetchGrades();
         } else {
@@ -53,7 +55,7 @@ export default function SettingsPage() {
         }
     });
     return () => unsubscribe();
-  }, [fetchGrades]);
+  }, []);
 
   return (
     <div className="flex flex-col gap-8">
