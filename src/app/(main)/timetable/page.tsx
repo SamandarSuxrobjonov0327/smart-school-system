@@ -81,7 +81,7 @@ export default function TimetablePage() {
     const selectedClass = classes.find(c => c.id === selectedClassId);
     
     const allSubjects = [...new Set([
-      ...teachers.flatMap(t => t.subjects.map(s => capitalizeWords(s))),
+      ...teachers.flatMap(t => (t.subjects || []).map(s => capitalizeWords(s))),
       ...timetable.map(e => capitalizeWords(e.subject))
     ])].sort();
 
