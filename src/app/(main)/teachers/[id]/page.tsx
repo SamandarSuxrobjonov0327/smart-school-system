@@ -160,7 +160,7 @@ export default function TeacherProfilePage() {
                         label={t('table_header_subject') + 's'} 
                         value={
                             <div className="flex flex-wrap gap-1">
-                                {teacher.subjects.map(s => <Badge key={s}>{capitalizeWords(s)}</Badge>)}
+                                {teacher.subjects && teacher.subjects.map(s => <Badge key={s}>{capitalizeWords(s)}</Badge>)}
                             </div>
                         }
                     />
