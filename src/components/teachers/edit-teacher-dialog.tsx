@@ -44,7 +44,7 @@ const teacherSchema = z.object({
   email: z.string().email("Yaroqli email manzilini kiriting"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
-  subject: z.string().min(1, "Fan kiritilishi shart"),
+  subjects: z.string().min(1, "Fan kiritilishi shart"),
   department: z.string().min(1, "Bo'lim kiritilishi shart"),
   hireDate: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   salaryGradeId: z.string().min(1, "Maosh darajasi tanlanishi shart"),
@@ -72,7 +72,7 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
       email: teacher.email || "",
       dateOfBirth: teacher.dateOfBirth ? format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') : "",
       phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers[0] : "",
-      subject: teacher.subject || "",
+      subjects: Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : "",
       department: teacher.department || "",
       hireDate: teacher.hireDate ? format(new Date(teacher.hireDate), 'dd.MM.yyyy') : "",
       salaryGradeId: teacher.salaryGradeId || "",
@@ -107,7 +107,7 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
         dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         phoneNumbers: [data.phoneNumbers],
-        subject: data.subject,
+        subjects: data.subjects.split(',').map(s => s.trim()),
         department: data.department,
         salaryGradeId: data.salaryGradeId,
       });
@@ -215,12 +215,12 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
             />
              <FormField
               control={form.control}
-              name="subject"
+              name="subjects"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Fan</FormLabel>
+                  <FormLabel>Fanlar (vergul bilan ajrating)</FormLabel>
                   <FormControl>
-                    <Input placeholder="Matematika" {...field} />
+                    <Input placeholder="Matematika, Fizika" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -15,7 +15,7 @@ export type Teacher = {
   lastName: string;
   dateOfBirth: string; // "yyyy-MM-dd"
   phoneNumbers: string[];
-  subject: string;
+  subjects: string[];
   department: string;
   hireDate: string; // "yyyy-MM-dd"
   salaryGradeId: string;

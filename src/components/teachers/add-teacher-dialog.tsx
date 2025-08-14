@@ -48,7 +48,7 @@ const teacherSchema = z.object({
   password: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
-  subject: z.string().min(1, "Fan kiritilishi shart"),
+  subjects: z.string().min(1, "Fan kiritilishi shart"),
   department: z.string().min(1, "Bo'lim kiritilishi shart"),
   hireDate: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   salaryGradeId: z.string().min(1, "Maosh darajasi tanlanishi shart"),
@@ -76,7 +76,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
       password: "",
       dateOfBirth: "",
       phoneNumbers: "",
-      subject: "",
+      subjects: "",
       department: "",
       hireDate: "",
       salaryGradeId: "",
@@ -116,7 +116,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
         dateOfBirth: dateOfBirthDate.toISOString().split('T')[0],
         hireDate: hireDateDate.toISOString().split('T')[0],
         phoneNumbers: [data.phoneNumbers],
-        subject: data.subject,
+        subjects: data.subjects.split(',').map(s => s.trim()),
         department: data.department,
         salaryGradeId: data.salaryGradeId,
         avatarUrl: `https://placehold.co/100x100.png`,
@@ -246,12 +246,12 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
             />
              <FormField
               control={form.control}
-              name="subject"
+              name="subjects"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Fan</FormLabel>
+                  <FormLabel>Fanlar (vergul bilan ajrating)</FormLabel>
                   <FormControl>
-                    <Input placeholder="Matematika" {...field} />
+                    <Input placeholder="Matematika, Fizika" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

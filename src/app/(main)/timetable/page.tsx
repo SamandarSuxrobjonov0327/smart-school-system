@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ export default function TimetablePage() {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
     const { t } = useTranslation();
 
@@ -54,6 +55,7 @@ export default function TimetablePage() {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
+            setCurrentUser(user);
             if (user) {
                 fetchData();
             } else {
@@ -77,8 +79,9 @@ export default function TimetablePage() {
     }
     
     const selectedClass = classes.find(c => c.id === selectedClassId);
+    
     const allSubjects = [...new Set([
-      ...teachers.map(t => capitalizeWords(t.subject)),
+      ...teachers.flatMap(t => t.subjects.map(s => capitalizeWords(s))),
       ...timetable.map(e => capitalizeWords(e.subject))
     ])].sort();
 

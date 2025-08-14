@@ -35,6 +35,7 @@ export default function TeachersPage() {
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const { t } = useTranslation();
 
     const fetchData = async () => {
@@ -60,6 +61,7 @@ export default function TeachersPage() {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
+            setCurrentUser(user);
             if (user) {
                 fetchData();
             } else {
@@ -75,6 +77,19 @@ export default function TeachersPage() {
     const getGradeName = (gradeId: string) => {
         const grade = salaryGrades.find(g => g.id === gradeId);
         return grade ? capitalizeWords(grade.name) : 'N/A';
+    }
+
+    const renderSubjects = (subjects: string[]) => {
+      if (!subjects || subjects.length === 0) return 'N/A';
+      const firstSubject = capitalizeWords(subjects[0]);
+      const remainingCount = subjects.length - 1;
+
+      return (
+        <div className="flex items-center gap-1">
+          <span>{firstSubject}</span>
+          {remainingCount > 0 && <Badge variant="secondary">+{remainingCount} more</Badge>}
+        </div>
+      );
     }
 
   return (
@@ -139,7 +154,7 @@ export default function TeachersPage() {
                                         <div className="font-medium">{capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}</div>
                                     </div>
                                 </TableCell>
-                                <TableCell>{capitalizeWords(teacher.subject)}</TableCell>
+                                <TableCell>{renderSubjects(teacher.subjects)}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline">{capitalizeWords(teacher.department)}</Badge>
                                 </TableCell>

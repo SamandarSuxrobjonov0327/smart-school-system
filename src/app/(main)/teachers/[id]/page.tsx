@@ -4,9 +4,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc, collection, getDocs } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
-import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit } from "lucide-react";
+import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit, BookOpen } from "lucide-react";
 import Link from "next/link";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, SalaryGrade } from "@/lib/types";
@@ -39,6 +39,7 @@ export default function TeacherProfilePage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [salaryGrades, setSalaryGrades] = useState<SalaryGrade[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const { t } = useTranslation();
 
     const fetchData = useCallback(async () => {
@@ -68,6 +69,7 @@ export default function TeacherProfilePage() {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
+            setCurrentUser(user);
             if (user) {
                 fetchData();
             } else {
@@ -148,12 +150,20 @@ export default function TeacherProfilePage() {
                         </Avatar>
                         <div>
                             <CardTitle className="text-3xl font-headline">{capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}</CardTitle>
-                            <p className="text-lg text-muted-foreground">{capitalizeWords(teacher.subject)}</p>
+                            <p className="text-lg text-muted-foreground">{capitalizeWords(teacher.department)}</p>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6">
-                   <DetailItem icon={UserIcon} label={t('detail_department')} value={<Badge variant="secondary">{capitalizeWords(teacher.department)}</Badge>} />
+                   <DetailItem 
+                        icon={BookOpen} 
+                        label={t('table_header_subject') + 's'} 
+                        value={
+                            <div className="flex flex-wrap gap-1">
+                                {teacher.subjects.map(s => <Badge key={s}>{capitalizeWords(s)}</Badge>)}
+                            </div>
+                        }
+                    />
                    <DetailItem icon={Phone} label={t('detail_phone_number')} value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
                    <DetailItem icon={Cake} label={t('detail_dob')} value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
                    <DetailItem icon={CalendarIcon} label={t('detail_hire_date')} value={new Date(teacher.hireDate).toLocaleDateString()} />
