@@ -153,7 +153,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                 {daysOfWeek.map((day, dayIndex) => {
                                     const selectedSubject = watchedSchedule?.[dayIndex]?.[periodIndex]?.subject;
                                     const filteredTeachers = selectedSubject
-                                        ? teachers.filter(t => t.subjects.map(s => s.toLowerCase()).includes(selectedSubject.toLowerCase()))
+                                        ? teachers.filter(t => t.subjects && Array.isArray(t.subjects) && t.subjects.map(s => s.toLowerCase()).includes(selectedSubject.toLowerCase()))
                                         : [];
 
                                     return (
