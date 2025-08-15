@@ -43,9 +43,7 @@ export default function PaymentsPage() {
 
         const studentsData = studentsSnapshot.docs.map(doc => {
             const data = doc.data();
-            // Mock balance for now
-            const balance = Math.floor(Math.random() * 2000000) - 500000;
-            return { id: doc.id, ...data, balance } as Student
+            return { id: doc.id, ...data, balance: 0 } as Student
         });
 
         setStudents(studentsData);
