@@ -3,7 +3,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList, ClipboardPenLine } from "lucide-react"
 import { useState, useEffect } from "react"
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
@@ -239,3 +239,5 @@ export function AppSidebar() {
     </Sidebar>
   )
 }
+
+    

@@ -19,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MakePaymentDialog } from "@/components/payments/make-payment-dialog";
 
 type StudentPaymentDetails = Student & {
     monthlyFee: number;
@@ -35,6 +37,60 @@ export default function ClassPaymentsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const { t } = useTranslation();
 
+    const fetchData = async () => {
+        if (typeof classId !== 'string') return;
+        // Don't set loading on refetch to avoid flicker
+        // setIsLoading(true);
+
+        try {
+            // Fetch Class, its Teacher, Salary Grades, and Students
+            const classDocRef = doc(db, "classes", classId);
+            const classDocSnap = await getDoc(classDocRef);
+            if (!classDocSnap.exists()) {
+                notFound();
+                return;
+            }
+            const currentClassData = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
+            setClassData(currentClassData);
+
+            const teacherDocRef = doc(db, "teachers", currentClassData.teacherId);
+            const [teacherDocSnap, gradesSnap, studentsSnap] = await Promise.all([
+                getDoc(teacherDocRef),
+                getDocs(collection(db, "salaryGrades")),
+                getDocs(query(collection(db, "students"), where("classId", "==", classId)))
+            ]);
+
+            const classTeacher = teacherDocSnap.exists() ? { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher : null;
+            const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+
+            const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
+            const monthlyRate = salaryGrade?.rate || 0;
+
+            const studentsData: StudentPaymentDetails[] = studentsSnap.docs.map(doc => {
+                const student = { id: doc.id, ...doc.data() } as Student;
+                // TODO: Replace with actual paid amount from a new 'transactions' collection
+                const paidAmount = 0; 
+                const remaining = monthlyRate - paidAmount;
+                const status: StudentPaymentDetails['status'] = paidAmount >= monthlyRate ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
+
+                return {
+                    ...student,
+                    monthlyFee: monthlyRate,
+                    paidAmount,
+                    remaining,
+                    status
+                };
+            }).sort((a, b) => a.lastName.localeCompare(b.lastName));
+
+            setStudents(studentsData);
+
+        } catch (error) {
+            console.error("Error fetching class payment details:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user) {
@@ -43,59 +99,6 @@ export default function ClassPaymentsPage() {
                 setIsLoading(false);
             }
         });
-        
-        const fetchData = async () => {
-            if (typeof classId !== 'string') return;
-            setIsLoading(true);
-
-            try {
-                // Fetch Class, its Teacher, Salary Grades, and Students
-                const classDocRef = doc(db, "classes", classId);
-                const classDocSnap = await getDoc(classDocRef);
-                if (!classDocSnap.exists()) {
-                    notFound();
-                    return;
-                }
-                const currentClassData = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
-                setClassData(currentClassData);
-
-                const teacherDocRef = doc(db, "teachers", currentClassData.teacherId);
-                const [teacherDocSnap, gradesSnap, studentsSnap] = await Promise.all([
-                    getDoc(teacherDocRef),
-                    getDocs(collection(db, "salaryGrades")),
-                    getDocs(query(collection(db, "students"), where("classId", "==", classId)))
-                ]);
-
-                const classTeacher = teacherDocSnap.exists() ? { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher : null;
-                const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
-
-                const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
-                const monthlyRate = salaryGrade?.rate || 0;
-
-                const studentsData: StudentPaymentDetails[] = studentsSnap.docs.map(doc => {
-                    const student = { id: doc.id, ...doc.data() } as Student;
-                    // TODO: Replace with actual paid amount from a new 'transactions' collection
-                    const paidAmount = 0; 
-                    const remaining = monthlyRate - paidAmount;
-                    const status: StudentPaymentDetails['status'] = paidAmount >= monthlyRate ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
-
-                    return {
-                        ...student,
-                        monthlyFee: monthlyRate,
-                        paidAmount,
-                        remaining,
-                        status
-                    };
-                }).sort((a, b) => a.lastName.localeCompare(b.lastName));
-
-                setStudents(studentsData);
-
-            } catch (error) {
-                console.error("Error fetching class payment details:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
 
         return () => unsubscribe();
     }, [classId]);
@@ -127,6 +130,7 @@ export default function ClassPaymentsPage() {
                                     <TableHead><Skeleton className="h-5 w-28" /></TableHead>
                                     <TableHead><Skeleton className="h-5 w-28" /></TableHead>
                                     <TableHead><Skeleton className="h-5 w-28" /></TableHead>
+                                    <TableHead><Skeleton className="h-5 w-16" /></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -137,6 +141,7 @@ export default function ClassPaymentsPage() {
                                         <TableCell><Skeleton className="h-6 w-24" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-24" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-24" /></TableCell>
+                                        <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -175,12 +180,13 @@ export default function ClassPaymentsPage() {
                                 <TableHead className="text-right">{t('table_header_monthly_fee')}</TableHead>
                                 <TableHead className="text-right">{t('table_header_paid_amount')}</TableHead>
                                 <TableHead className="text-right">{t('table_header_remaining_debt')}</TableHead>
+                                <TableHead><span className="sr-only">{t('table_header_actions')}</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                              {students.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         {t('no_students_found')}
                                     </TableCell>
                                 </TableRow>
@@ -201,6 +207,21 @@ export default function ClassPaymentsPage() {
                                     <TableCell className="text-right">{student.monthlyFee.toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right text-green-600">{student.paidAmount.toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right font-semibold text-destructive">{student.remaining.toLocaleString('uz-UZ')} so'm</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button size="icon" variant="ghost">
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent>
+                                                <MakePaymentDialog student={student} onPaymentMade={fetchData}>
+                                                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>To'lov qilish</DropdownMenuItem>
+                                                </MakePaymentDialog>
+                                                <DropdownMenuItem>To'lovlar tarixi</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -210,3 +231,5 @@ export default function ClassPaymentsPage() {
         </div>
     )
 }
+
+    
