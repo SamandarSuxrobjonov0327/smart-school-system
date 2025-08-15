@@ -8,6 +8,7 @@ import { z } from "zod";
 import { addDoc, collection } from "firebase/firestore";
 import { PlusCircle, Wand2, Eye, EyeOff } from "lucide-react";
 import { format } from 'date-fns';
+import { fetchSignInMethodsForEmail } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
@@ -57,6 +58,7 @@ type AddStudentDialogProps = {
 export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -77,7 +79,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       address: "",
     },
   });
-
+  
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
     if (value.length > 8) value = value.slice(0, 8);
@@ -86,16 +88,19 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     fieldChange(value);
   };
   
-  const generateCredentials = () => {
+  const generateCredentials = async () => {
+    setIsGenerating(true);
     const fatherName = form.getValues("fatherName");
     const dob = form.getValues("dateOfBirth");
 
     if (!fatherName) {
         toast({ variant: "destructive", title: "Otasining ismini kiriting!", description: "Avtomatik to'ldirish uchun avval otasining F.I.Sh. kiritilishi kerak." });
+        setIsGenerating(false);
         return;
     }
      if (!dob.match(/^\d{2}\.\d{2}\.\d{4}$/)) {
         toast({ variant: "destructive", title: "Tug'ilgan sanani kiriting!", description: "Avtomatik to'ldirish uchun avval o'quvchining tug'ilgan sanasi to'g'ri formatda kiritilishi kerak." });
+        setIsGenerating(false);
         return;
     }
 
@@ -104,11 +109,25 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
         return text.toLowerCase().split('').map(char => map[char] || char).join('').replace(/[^a-z0-9]/g, '');
     };
     
-    const emailLogin = transliterate(fatherName);
-    form.setValue("parentEmail", `${emailLogin}@zukko.uz`);
-    form.setValue("parentPassword", dob.replace(/\./g, ''));
+    const baseLogin = transliterate(fatherName);
+    const randomNumber = Math.floor(1000 + Math.random() * 9000);
+    const generatedEmail = `${baseLogin}${randomNumber}@zukko.uz`;
     
-    toast({ title: "Muvaffaqiyatli!", description: "Email va parol avtomatik to'ldirildi." });
+    try {
+        const methods = await fetchSignInMethodsForEmail(auth, generatedEmail);
+        if (methods.length > 0) {
+            toast({ variant: "destructive", title: "Email band!", description: "Bu email allaqachon mavjud. Iltimos, qayta urinib ko'ring."});
+        } else {
+            form.setValue("parentEmail", generatedEmail);
+            form.setValue("parentPassword", dob.replace(/\./g, ''));
+            toast({ title: "Muvaffaqiyatli!", description: "Email va parol avtomatik to'ldirildi." });
+        }
+    } catch(error) {
+        console.error("Error checking email:", error);
+        toast({ variant: "destructive", title: "Xatolik!", description: "Emailni tekshirishda xatolik yuz berdi."});
+    } finally {
+        setIsGenerating(false);
+    }
   };
 
   const onSubmit = async (data: StudentFormData) => {
@@ -188,9 +207,9 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                 <div className="md:col-span-2 border-t pt-4 mt-2">
                     <div className="flex justify-between items-center mb-2">
                         <h4 className="text-sm font-medium">Ota-ona uchun kirish ma'lumotlari</h4>
-                        <Button type="button" variant="outline" size="sm" onClick={generateCredentials}>
+                        <Button type="button" variant="outline" size="sm" onClick={generateCredentials} disabled={isGenerating}>
                             <Wand2 className="mr-2 h-4 w-4"/>
-                            Avtomatik to'ldirish
+                            {isGenerating ? "Tekshirilmoqda..." : "Avtomatik to'ldirish"}
                         </Button>
                     </div>
                 </div>
