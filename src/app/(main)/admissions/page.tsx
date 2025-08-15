@@ -15,11 +15,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
 import { AddStudentDialog } from "@/components/students/add-student-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { TransferFromWaitingListDialog } from "@/components/students/transfer-from-waiting-list-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
+import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
 
 export default function AdmissionsPage() {
   const [waitingList, setWaitingList] = useState<Student[]>([]);
@@ -130,6 +131,10 @@ export default function AdmissionsPage() {
                               <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={fetchData}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Sinfga o'tkazish</DropdownMenuItem>
                               </TransferFromWaitingListDialog>
+                              <DropdownMenuSeparator />
+                              <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={fetchData}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
+                              </DeleteStudentDialog>
                           </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
