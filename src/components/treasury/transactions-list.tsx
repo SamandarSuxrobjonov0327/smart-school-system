@@ -71,8 +71,8 @@ export function TransactionsList({ transactions, isLoading, onTransactionConfirm
     return (
       <div className="flex flex-col items-center justify-center text-center text-muted-foreground p-8 border rounded-lg">
         <CheckCircle className="w-12 h-12 mb-4 text-green-500" />
-        <h3 className="font-semibold">Hozircha kutilayotgan to'lovlar yo'q!</h3>
-        <p className="text-sm">Barcha bugungi to'lovlar tasdiqlangan yoki hali qilinmagan.</p>
+        <h3 className="font-semibold">Tanlangan sana uchun to'lovlar yo'q!</h3>
+        <p className="text-sm">Boshqa sanani tanlab ko'ring.</p>
       </div>
     );
   }
@@ -84,11 +84,11 @@ export function TransactionsList({ transactions, isLoading, onTransactionConfirm
           <TableHead>O'quvchi</TableHead>
           <TableHead>Summa</TableHead>
           <TableHead>Usul</TableHead>
-          <TableHead className="text-right">Amal</TableHead>
+          <TableHead className="text-right">Holati</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {transactions.map((t) => (
+        {transactions.sort((a, b) => a.status.localeCompare(b.status)).map((t) => (
           <TableRow key={t.id}>
             <TableCell>
                 <div className="font-medium">{capitalizeWords(t.studentName)}</div>
@@ -97,13 +97,20 @@ export function TransactionsList({ transactions, isLoading, onTransactionConfirm
             <TableCell className="font-semibold">{t.amount.toLocaleString('uz-UZ')} so'm</TableCell>
             <TableCell>{getPaymentMethodBadge(t.paymentMethod)}</TableCell>
             <TableCell className="text-right">
-                <Button 
-                    size="sm"
-                    onClick={() => handleConfirm(t.id)}
-                    disabled={confirmingId === t.id}
-                >
-                    {confirmingId === t.id ? "Tasdiqlanmoqda..." : "Tasdiqlash"}
-                </Button>
+                {t.status === 'pending' ? (
+                     <Button 
+                        size="sm"
+                        onClick={() => handleConfirm(t.id)}
+                        disabled={confirmingId === t.id}
+                    >
+                        {confirmingId === t.id ? "Tasdiqlanmoqda..." : "Tasdiqlash"}
+                    </Button>
+                ) : (
+                    <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                        <CheckCircle className="mr-1 h-3 w-3" />
+                        Tasdiqlangan
+                    </Badge>
+                )}
             </TableCell>
           </TableRow>
         ))}

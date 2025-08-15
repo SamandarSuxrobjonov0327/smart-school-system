@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { format } from "date-fns";
+import { Calendar as CalendarIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -17,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Teacher, SalaryGrade, Transaction } from "@/lib/types";
 import { financialAssistant } from "@/ai/flows/financial-assistant";
 import { TransactionsList } from "@/components/treasury/transactions-list";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 
 type ConversationTurn = {
     speaker: 'user' | 'ai';
@@ -28,7 +31,8 @@ export default function TreasuryPage() {
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [netProfit, setNetProfit] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [pendingTransactions, setPendingTransactions] = useState<Transaction[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
   const [aiQuery, setAiQuery] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -66,39 +70,43 @@ export default function TreasuryPage() {
             setIsLoading(false);
         }
   }, []);
+  
+  const handleTransactionChange = useCallback(() => {
+    // Re-fetch financials after a transaction is confirmed or status changes
+    fetchFinancials();
+  }, [fetchFinancials]);
+
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
         setCurrentUser(user);
-        if (user) {
-            fetchFinancials();
-            
-            const todayStr = format(new Date(), 'yyyy-MM-dd');
-            const pendingQuery = query(
-                collection(db, "transactions"), 
-                where("date", "==", todayStr),
-                where("status", "==", "pending")
-            );
-
-            const unsubscribeSnapshot = onSnapshot(pendingQuery, (snapshot) => {
-                const transactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Transaction));
-                setPendingTransactions(transactions);
-            });
-            
-            return () => unsubscribeSnapshot();
-        } else {
+        if (!user) {
             setIsLoading(false);
-            setPendingTransactions([]);
+            setTransactions([]);
+        } else {
+            fetchFinancials();
         }
     });
 
     return () => unsubscribeAuth();
   }, [fetchFinancials]);
-  
-  const handleTransactionConfirmed = () => {
-    // Re-fetch financials after a transaction is confirmed
-    fetchFinancials();
-  }
+
+   useEffect(() => {
+    if (!currentUser) return;
+
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    const transactionsQuery = query(
+        collection(db, "transactions"), 
+        where("date", "==", dateStr)
+    );
+
+    const unsubscribeSnapshot = onSnapshot(transactionsQuery, (snapshot) => {
+        const fetchedTransactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Transaction));
+        setTransactions(fetchedTransactions);
+    });
+    
+    return () => unsubscribeSnapshot();
+  }, [selectedDate, currentUser]);
 
 
   const handleAskAI = async () => {
@@ -127,14 +135,14 @@ export default function TreasuryPage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
-            title="Jami tushumlar (shu oy)"
+            title="Jami tushumlar (tasdiqlangan)"
             value={isLoading ? <Skeleton className="h-8 w-32" /> : `${totalIncome.toLocaleString('uz-UZ')} so'm`}
             icon={ArrowUpRight}
             headerTitleSize="text-sm"
             valueSize="text-2xl"
         />
         <StatCard
-            title="Jami xarajatlar (shu oy)"
+            title="Jami xarajatlar (taxminiy)"
             value={isLoading ? <Skeleton className="h-8 w-32" /> : `${totalExpenses.toLocaleString('uz-UZ')} so'm`}
             icon={ArrowDownLeft}
             headerTitleSize="text-sm"
@@ -152,15 +160,36 @@ export default function TreasuryPage() {
        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
             <Card>
-                <CardHeader>
-                    <CardTitle>Bugungi kutilayotgan to'lovlar</CardTitle>
-                    <CardDescription>Ushbu to'lovlarni tasdiqlaganingizdan so'ng ular umumiy tushumga qo'shiladi.</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle>To'lovlar tarixi</CardTitle>
+                        <CardDescription>Tanlangan sana uchun barcha to'lovlar.</CardDescription>
+                    </div>
+                     <Popover>
+                        <PopoverTrigger asChild>
+                        <Button
+                            variant={"outline"}
+                            className="w-[280px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {format(selectedDate, "PPP")}
+                        </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={(date) => setSelectedDate(date || new Date())}
+                            initialFocus
+                        />
+                        </PopoverContent>
+                    </Popover>
                 </CardHeader>
                 <CardContent>
                     <TransactionsList 
-                        transactions={pendingTransactions} 
+                        transactions={transactions} 
                         isLoading={isLoading}
-                        onTransactionConfirmed={handleTransactionConfirmed}
+                        onTransactionConfirmed={handleTransactionChange}
                     />
                 </CardContent>
             </Card>
@@ -191,6 +220,7 @@ export default function TreasuryPage() {
                                 </p>
                             ))
                         )}
+                         {isAiLoading && <p><span className="font-bold text-primary">AI: </span>Yozmoqda...</p>}
                     </div>
                     <Textarea 
                         placeholder="Masalan: Qaysi o'qituvchining ish samaradorligi yuqori?"
