@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
 import { ClipboardPenLine } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -63,8 +63,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
     },
   });
   
-  // Reset form when dialog opens with new student data
-  useState(() => {
+  useEffect(() => {
       if (isOpen) {
           form.reset({
              amount: student.remaining > 0 ? student.remaining : undefined,
@@ -76,9 +75,13 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const onSubmit = async (data: PaymentFormData) => {
     setIsSubmitting(true);
     try {
-      // In a real app, this would also create a transaction record in Firestore
-      // For now, we just update the local state via the callback.
-      
+      const studentRef = doc(db, "students", student.id);
+      const newPaidAmount = (student.balance || 0) + data.amount;
+
+      await updateDoc(studentRef, {
+        balance: newPaidAmount,
+      });
+
       onPaymentMade(student.id, data.amount);
       
       toast({
@@ -143,5 +146,3 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
     </Dialog>
   );
 }
-
-    
