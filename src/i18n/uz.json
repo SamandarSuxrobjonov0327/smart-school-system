@@ -166,9 +166,8 @@
     "add_new_grade_button": "Yangi daraja qo'shish",
 
     "payments_title": "To'lovlar",
-    "student_balances_title": "O'quvchilar hisobi",
-    "student_balances_description": "Barcha o'quvchilar va ularning joriy to'lov balanslari ro'yxati.",
-    "search_student_placeholder": "O'quvchi ismi bo'yicha qidirish...",
-    "table_header_class": "Sinf",
-    "table_header_balance": "Balans"
+    "payments_expected": "Kutilayotgan summa",
+    "payments_collected": "Yig'ilgan summa",
+    "payments_remaining": "Qolgan summa",
+    "view_details_button": "Batafsil ko'rish"
 }

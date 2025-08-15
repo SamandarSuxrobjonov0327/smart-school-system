@@ -126,7 +126,7 @@
 
     "payroll_title": "Зарплата",
     "generate_report_title": "Создать отчет о зарплате",
-    "generate_report_description": "Выберите месяц и год для создания отчета о зарплаate на основе проведенных уроков и посещаемости учеников.",
+    "generate_report_description": "Выберите месяц и год для создания отчета о зарплате на основе проведенных уроков и посещаемости учеников.",
     "label_year": "Год",
     "select_year_placeholder": "Выберите год",
     "label_month": "Месяц",
@@ -166,9 +166,8 @@
     "add_new_grade_button": "Добавить новую категорию",
 
     "payments_title": "Платежи",
-    "student_balances_title": "Балансы студентов",
-    "student_balances_description": "Список всех студентов и их текущие платежные балансы.",
-    "search_student_placeholder": "Поиск по имени студента...",
-    "table_header_class": "Класс",
-    "table_header_balance": "Баланс"
+    "payments_expected": "Ожидаемая сумма",
+    "payments_collected": "Собранная сумма",
+    "payments_remaining": "Оставшаяся сумма",
+    "view_details_button": "Посмотреть детали"
 }

@@ -2,27 +2,32 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-import { Search, User } from "lucide-react";
+import { Users, Banknote, Landmark, Wallet } from "lucide-react";
+import Link from 'next/link';
 
 import { db, auth } from "@/lib/firebase";
-import type { Student, Class } from "@/lib/types";
+import type { Student, Class, Teacher, SalaryGrade } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
+type ClassPaymentSummary = {
+  classId: string;
+  className: string;
+  studentCount: number;
+  expectedTotal: number;
+  collectedTotal: number;
+  remainingTotal: number;
+};
+
 export default function PaymentsPage() {
-  const [students, setStudents] = useState<Student[]>([]);
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [summaries, setSummaries] = useState<ClassPaymentSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -36,20 +41,46 @@ export default function PaymentsPage() {
 
     const fetchData = async () => {
       try {
-        const [studentsSnapshot, classesSnapshot] = await Promise.all([
-          getDocs(query(collection(db, "students"), orderBy("lastName"))),
+        const [studentsSnap, classesSnap, teachersSnap, gradesSnap] = await Promise.all([
+          getDocs(collection(db, "students")),
           getDocs(query(collection(db, "classes"), orderBy("name"))),
+          getDocs(collection(db, "teachers")),
+          getDocs(collection(db, "salaryGrades"))
         ]);
 
-        const studentsData = studentsSnapshot.docs.map(doc => {
-            const data = doc.data();
-            return { id: doc.id, ...data, balance: 0 } as Student
+        const students = studentsSnap.docs.map(doc => doc.data() as Student);
+        const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+        const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+        const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+
+        const classSummaries = classes.map(c => {
+          const classStudents = students.filter(s => s.classId === c.id);
+          const studentCount = classStudents.length;
+          
+          const classTeacher = teachers.find(t => t.id === c.teacherId);
+          const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
+          const monthlyRatePerStudent = salaryGrade?.rate || 0; // Assumption: rate is per student per month for fee calculation
+
+          const expectedTotal = studentCount * monthlyRatePerStudent;
+          
+          // Placeholder for actual collected data
+          const collectedTotal = 0; 
+          const remainingTotal = expectedTotal - collectedTotal;
+
+          return {
+            classId: c.id,
+            className: capitalizeWords(c.name),
+            studentCount,
+            expectedTotal,
+            collectedTotal,
+            remainingTotal,
+          };
         });
 
-        setStudents(studentsData);
-        setClasses(classesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
+        setSummaries(classSummaries);
+
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Error fetching payment data:", error);
       } finally {
         setIsLoading(false);
       }
@@ -58,103 +89,63 @@ export default function PaymentsPage() {
     return () => unsubscribe();
   }, []);
 
-  const getClassName = (classId: string) => {
-    const studentClass = classes.find(c => c.id === classId);
-    return studentClass ? capitalizeWords(studentClass.name) : "N/A";
-  };
-  
-  const filteredAndSortedStudents = useMemo(() => {
-    const filtered = students.filter(student =>
-      `${student.firstName} ${student.lastName}`.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    
-    return filtered.sort((a, b) => {
-        const classNameA = getClassName(a.classId);
-        const classNameB = getClassName(b.classId);
-        if(classNameA < classNameB) return -1;
-        if(classNameA > classNameB) return 1;
-        return a.lastName.localeCompare(b.lastName);
-    });
-
-  }, [students, searchTerm, classes]);
-
-
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={t('payments_title')} />
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('student_balances_title')}</CardTitle>
-          <CardDescription>{t('student_balances_description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="mb-6">
-                <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        type="search"
-                        placeholder={t('search_student_placeholder')}
-                        className="pl-8 w-full md:w-1/3"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+
+      {isLoading ? (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-7 w-2/4" />
+                <Skeleton className="h-4 w-1/3" />
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-5 w-3/4" />
+              </CardContent>
+              <CardFooter>
+                  <Skeleton className="h-10 w-full" />
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {summaries.map(summary => (
+            <Card key={summary.classId}>
+              <CardHeader>
+                <CardTitle className="font-headline">{summary.className}</CardTitle>
+                <CardDescription className="flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    {summary.studentCount} {t('students_count')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex justify-between items-center text-sm">
+                    <span className="flex items-center gap-2 text-muted-foreground"><Landmark className="w-4 h-4" />{t('payments_expected')}</span>
+                    <span className="font-semibold">{summary.expectedTotal.toLocaleString('uz-UZ')} so'm</span>
                 </div>
-            </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('table_header_name')}</TableHead>
-                <TableHead>{t('table_header_class')}</TableHead>
-                <TableHead className="text-right">{t('table_header_balance')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                Array.from({ length: 10 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="h-10 w-10 rounded-full" />
-                        <div className="space-y-1">
-                          <Skeleton className="h-4 w-[150px]" />
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                    <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
-                  </TableRow>
-                ))
-              ) : filteredAndSortedStudents.length === 0 ? (
-                <TableRow>
-                    <TableCell colSpan={3} className="h-24 text-center">
-                        {t('no_students_found')}
-                    </TableCell>
-                </TableRow>
-              ) : (
-                filteredAndSortedStudents.map(student => (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                        <div className="flex items-center gap-3">
-                            <Avatar>
-                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
-                                <AvatarFallback>
-                                    {student.firstName?.charAt(0)}{student.lastName?.charAt(0)}
-                                </AvatarFallback>
-                            </Avatar>
-                            <span className="font-medium">{capitalizeWords(`${student.firstName} ${student.lastName}`)}</span>
-                        </div>
-                    </TableCell>
-                    <TableCell>{getClassName(student.classId)}</TableCell>
-                    <TableCell className={`text-right font-semibold ${student.balance && student.balance < 0 ? 'text-destructive' : 'text-green-600'}`}>
-                      {(student.balance || 0).toLocaleString('uz-UZ')} so'm
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                <div className="flex justify-between items-center text-sm">
+                    <span className="flex items-center gap-2 text-green-600"><Banknote className="w-4 h-4" />{t('payments_collected')}</span>
+                    <span className="font-semibold text-green-600">{summary.collectedTotal.toLocaleString('uz-UZ')} so'm</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                    <span className="flex items-center gap-2 text-destructive"><Wallet className="w-4 h-4" />{t('payments_remaining')}</span>
+                    <span className="font-semibold text-destructive">{summary.remainingTotal.toLocaleString('uz-UZ')} so'm</span>
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button asChild className="w-full">
+                  <Link href={`/payments/${summary.classId}`}>{t('view_details_button')}</Link>
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
