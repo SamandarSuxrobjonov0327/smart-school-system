@@ -39,6 +39,11 @@ import type { Teacher, Class } from "@/lib/types";
 const classSchema = z.object({
   name: z.string().min(1, "Sinf nomi kiritilishi shart"),
   teacherId: z.string().min(1, "Sinf rahbari tanlanishi shart"),
+  masteryLevel: z.coerce
+    .number()
+    .min(0, "Daraja 0 dan kam bo'lmasligi kerak")
+    .max(100, "Daraja 100 dan ko'p bo'lmasligi kerak")
+    .optional(),
 });
 
 type ClassFormData = z.infer<typeof classSchema>;
@@ -60,6 +65,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
     defaultValues: {
       name: classData.name,
       teacherId: classData.teacherId,
+      masteryLevel: classData.masteryLevel || 0,
     },
   });
   
@@ -68,6 +74,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
         form.reset({
             name: classData.name,
             teacherId: classData.teacherId,
+            masteryLevel: classData.masteryLevel || 0,
         });
     }
   }, [isOpen, classData, form]);
@@ -76,7 +83,11 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
     setIsSubmitting(true);
     try {
       const classRef = doc(db, "classes", classData.id);
-      await updateDoc(classRef, data);
+      await updateDoc(classRef, {
+        name: data.name,
+        teacherId: data.teacherId,
+        masteryLevel: data.masteryLevel,
+      });
       
       toast({
         title: "Muvaffaqiyatli!",
@@ -103,7 +114,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
         <DialogHeader>
           <DialogTitle>Sinfni tahrirlash</DialogTitle>
           <DialogDescription>
-            Sinf nomini o'zgartiring yoki yangi sinf rahbari tayinlang.
+            Sinf nomini o'zgartiring, yangi sinf rahbari tayinlang yoki o'zlashtirish darajasini kiriting.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -141,6 +152,19 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
                         ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="masteryLevel"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>O'zlashtirish darajasi (%)</FormLabel>
+                  <FormControl>
+                    <Input type="number" min="0" max="100" placeholder="0-100" {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

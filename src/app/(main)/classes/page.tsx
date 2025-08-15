@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
-import { Users, MoreHorizontal } from "lucide-react";
+import { Users, MoreHorizontal, GraduationCap } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
@@ -14,7 +14,7 @@ import { db, auth } from "@/lib/firebase";
 import type { Class, Teacher, Student } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddClassDialog } from "@/components/classes/add-class-dialog";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   DropdownMenu,
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EditClassDialog } from "@/components/classes/edit-class-dialog";
 import { DeleteClassDialog } from "@/components/classes/delete-class-dialog";
+import { Progress } from "@/components/ui/progress";
 
 
 export default function ClassesPage() {
@@ -81,6 +82,12 @@ export default function ClassesPage() {
     const getStudentCount = (classId: string) => {
         return students.filter(s => s.classId === classId).length;
     }
+    
+    const getProgressColor = (level: number) => {
+        if (level < 33) return "bg-destructive";
+        if (level < 66) return "bg-yellow-500";
+        return "bg-green-500";
+    }
 
     return (
         <div className="flex flex-col gap-8">
@@ -98,6 +105,8 @@ export default function ClassesPage() {
                             </CardHeader>
                             <CardContent>
                                 <Skeleton className="h-4 w-1/3" />
+                                <Skeleton className="h-4 w-full mt-4" />
+                                <Skeleton className="h-2 w-full mt-2" />
                             </CardContent>
                             <CardFooter>
                                 <Skeleton className="h-10 w-full" />
@@ -115,7 +124,7 @@ export default function ClassesPage() {
             ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {classes.map((c) => (
-                            <Card key={c.id}>
+                            <Card key={c.id} className="flex flex-col">
                                 <CardHeader className="flex flex-row justify-between items-start">
                                     <div>
                                         <CardTitle className="font-headline">{c.name}</CardTitle>
@@ -138,10 +147,23 @@ export default function ClassesPage() {
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </CardHeader>
-                                <CardContent>
+                                <CardContent className="flex-grow space-y-4">
                                     <div className="flex items-center text-muted-foreground">
                                         <Users className="w-4 h-4 mr-2" />
                                         <span>{getStudentCount(c.id)} {t('students_count')}</span>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-baseline text-sm text-muted-foreground">
+                                            <span className="flex items-center gap-2">
+                                                <GraduationCap className="w-4 h-4" />
+                                                O'zlashtirish darajasi
+                                            </span>
+                                            <span className="font-semibold text-foreground">{c.masteryLevel || 0}%</span>
+                                        </div>
+                                        <Progress 
+                                            value={c.masteryLevel || 0} 
+                                            indicatorClassName={getProgressColor(c.masteryLevel || 0)} 
+                                        />
                                     </div>
                                 </CardContent>
                                 <CardFooter>
