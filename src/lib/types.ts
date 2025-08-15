@@ -1,4 +1,5 @@
 
+import { Timestamp } from "firebase/firestore";
 
 export type User = {
   id: string;
@@ -93,4 +94,18 @@ export type KitchenDuty = {
     day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
     meal: 'breakfast' | 'lunch' | 'snack' | 'dinner';
     teacherIds: string[];
+}
+
+export type Transaction = {
+    id: string;
+    studentId: string;
+    studentName: string;
+    classId: string;
+    className: string;
+    amount: number;
+    date: string; // YYYY-MM-DD
+    status: 'pending' | 'confirmed';
+    paymentMethod: 'cash' | 'click' | 'transfer' | 'terminal';
+    receivedBy: 'admin' | 'director';
+    createdAt: Timestamp;
 }

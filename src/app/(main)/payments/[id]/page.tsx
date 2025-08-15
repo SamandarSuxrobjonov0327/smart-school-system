@@ -27,6 +27,7 @@ type StudentPaymentDetails = Student & {
     paidAmount: number;
     remaining: number;
     status: 'paid' | 'unpaid' | 'partial';
+    className?: string;
 };
 
 
@@ -75,7 +76,8 @@ export default function ClassPaymentsPage() {
                     monthlyFee: monthlyRate,
                     paidAmount,
                     remaining,
-                    status
+                    status,
+                    className: currentClassData.name,
                 };
             }).sort((a, b) => a.lastName.localeCompare(b.lastName));
 
@@ -248,7 +250,3 @@ export default function ClassPaymentsPage() {
         </div>
     )
 }
-
-    
-
-    

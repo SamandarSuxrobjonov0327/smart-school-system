@@ -5,7 +5,8 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { format } from 'date-fns';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +39,7 @@ type StudentPaymentDetails = Student & {
     paidAmount: number;
     remaining: number;
     status: 'paid' | 'unpaid' | 'partial';
+    className?: string; // Add className to details
 };
 
 
@@ -87,15 +89,27 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const onSubmit = async (data: PaymentFormData) => {
     setIsSubmitting(true);
     try {
+      // 1. Create a transaction record
+      await addDoc(collection(db, "transactions"), {
+        studentId: student.id,
+        studentName: `${student.firstName} ${student.lastName}`,
+        classId: student.classId,
+        className: student.className || "N/A",
+        amount: data.amount,
+        paymentMethod: data.paymentMethod,
+        receivedBy: data.receivedBy,
+        date: format(new Date(), 'yyyy-MM-dd'),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+      });
+
+      // 2. Update the student's balance
       const studentRef = doc(db, "students", student.id);
       const newPaidAmount = (student.balance || 0) + data.amount;
 
       await updateDoc(studentRef, {
         balance: newPaidAmount,
       });
-
-      // Here you would also save the transaction details including data.paymentMethod and data.receivedBy
-      // For now, we just update the student's balance
 
       onPaymentMade(student.id, data.amount);
       
