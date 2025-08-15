@@ -31,16 +31,8 @@ export default function PaymentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useTranslation();
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        fetchData();
-      } else {
-        setIsLoading(false);
-      }
-    });
-
-    const fetchData = async () => {
+  const fetchData = useCallback(async () => {
+      setIsLoading(true);
       try {
         const [studentsSnap, classesSnap, teachersSnap, gradesSnap] = await Promise.all([
           getDocs(collection(db, "students")),
@@ -64,8 +56,8 @@ export default function PaymentsPage() {
 
           const expectedTotal = studentCount * monthlyRatePerStudent;
           
-          // Placeholder for actual collected data
-          const collectedTotal = 0; 
+          // Calculate collected total based on student balances
+          const collectedTotal = classStudents.reduce((sum, student) => sum + (student.balance || 0), 0);
           const remainingTotal = expectedTotal - collectedTotal;
 
           return {
@@ -85,10 +77,18 @@ export default function PaymentsPage() {
       } finally {
         setIsLoading(false);
       }
-    };
+    }, []);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        fetchData();
+      } else {
+        setIsLoading(false);
+      }
+    });
     return () => unsubscribe();
-  }, []);
+  }, [fetchData]);
 
   const overallSummary = useMemo(() => {
     return summaries.reduce((acc, current) => {
@@ -193,3 +193,5 @@ export default function PaymentsPage() {
     </div>
   );
 }
+
+    

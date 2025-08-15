@@ -47,7 +47,7 @@ type PaymentFormData = z.infer<typeof paymentSchema>;
 
 type MakePaymentDialogProps = {
   student: StudentPaymentDetails;
-  onPaymentMade: () => void;
+  onPaymentMade: (studentId: string, amount: number) => void;
   children: React.ReactNode;
 };
 
@@ -62,28 +62,30 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       amount: student.remaining > 0 ? student.remaining : undefined,
     },
   });
+  
+  // Reset form when dialog opens with new student data
+  useState(() => {
+      if (isOpen) {
+          form.reset({
+             amount: student.remaining > 0 ? student.remaining : undefined,
+          })
+      }
+  }, [isOpen, student, form]);
+
 
   const onSubmit = async (data: PaymentFormData) => {
     setIsSubmitting(true);
     try {
-      // In a real app, this would create a transaction record in a 'transactions' collection
-      // and then update the student's balance.
-      // For now, we just simulate it with a toast.
-
-      // await addDoc(collection(db, "transactions"), {
-      //   studentId: student.id,
-      //   classId: student.classId,
-      //   amount: data.amount,
-      //   date: new Date().toISOString(),
-      //   type: 'payment',
-      // });
+      // In a real app, this would also create a transaction record in Firestore
+      // For now, we just update the local state via the callback.
+      
+      onPaymentMade(student.id, data.amount);
       
       toast({
         title: "To'lov muvaffaqiyatli!",
         description: `${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} uchun ${data.amount.toLocaleString('uz-UZ')} so'm to'lov qabul qilindi.`,
       });
       
-      onPaymentMade(); // This will refetch the data to show updated balance
       setIsOpen(false);
       form.reset();
     } catch (error) {

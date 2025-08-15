@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
@@ -37,13 +37,11 @@ export default function ClassPaymentsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const { t } = useTranslation();
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         if (typeof classId !== 'string') return;
-        // Don't set loading on refetch to avoid flicker
-        // setIsLoading(true);
+        setIsLoading(true);
 
         try {
-            // Fetch Class, its Teacher, Salary Grades, and Students
             const classDocRef = doc(db, "classes", classId);
             const classDocSnap = await getDoc(classDocRef);
             if (!classDocSnap.exists()) {
@@ -68,8 +66,7 @@ export default function ClassPaymentsPage() {
 
             const studentsData: StudentPaymentDetails[] = studentsSnap.docs.map(doc => {
                 const student = { id: doc.id, ...doc.data() } as Student;
-                // TODO: Replace with actual paid amount from a new 'transactions' collection
-                const paidAmount = 0; 
+                const paidAmount = student.balance || 0; 
                 const remaining = monthlyRate - paidAmount;
                 const status: StudentPaymentDetails['status'] = paidAmount >= monthlyRate ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
 
@@ -89,7 +86,7 @@ export default function ClassPaymentsPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [classId]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -101,7 +98,26 @@ export default function ClassPaymentsPage() {
         });
 
         return () => unsubscribe();
-    }, [classId]);
+    }, [fetchData]);
+    
+    const handlePaymentMade = (studentId: string, amount: number) => {
+        setStudents(prevStudents => 
+            prevStudents.map(student => {
+                if (student.id === studentId) {
+                    const newPaidAmount = student.paidAmount + amount;
+                    const newRemaining = student.monthlyFee - newPaidAmount;
+                    const newStatus: StudentPaymentDetails['status'] = newPaidAmount >= student.monthlyFee ? 'paid' : newPaidAmount > 0 ? 'partial' : 'unpaid';
+                    return {
+                        ...student,
+                        paidAmount: newPaidAmount,
+                        remaining: newRemaining,
+                        status: newStatus,
+                    };
+                }
+                return student;
+            })
+        );
+    }
     
     const getStatusBadge = (status: StudentPaymentDetails['status']) => {
         switch(status) {
@@ -215,7 +231,7 @@ export default function ClassPaymentsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
-                                                <MakePaymentDialog student={student} onPaymentMade={fetchData}>
+                                                <MakePaymentDialog student={student} onPaymentMade={handlePaymentMade}>
                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>To'lov qilish</DropdownMenuItem>
                                                 </MakePaymentDialog>
                                                 <DropdownMenuItem>To'lovlar tarixi</DropdownMenuItem>
@@ -231,5 +247,7 @@ export default function ClassPaymentsPage() {
         </div>
     )
 }
+
+    
 
     
