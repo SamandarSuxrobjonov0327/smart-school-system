@@ -30,6 +30,8 @@ import { db } from "@/lib/firebase";
 import { capitalizeWords } from "@/lib/utils";
 import type { Student } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTranslation } from "@/hooks/use-translation";
 
 type StudentPaymentDetails = Student & {
     monthlyFee: number;
@@ -43,6 +45,9 @@ const paymentSchema = z.object({
   amount: z.coerce.number().positive("Summa musbat bo'lishi kerak"),
   paymentMethod: z.enum(['cash', 'click', 'transfer', 'terminal'], {
       required_error: "To'lov usulini tanlashingiz kerak."
+  }),
+  receivedBy: z.enum(['admin', 'director'], {
+      required_error: "Qabul qiluvchini tanlashingiz kerak."
   }),
 });
 
@@ -58,11 +63,13 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const form = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
       amount: student.remaining > 0 ? student.remaining : undefined,
+      receivedBy: 'admin',
     },
   });
   
@@ -71,6 +78,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
           form.reset({
              amount: student.remaining > 0 ? student.remaining : undefined,
              paymentMethod: undefined,
+             receivedBy: 'admin',
           })
       }
   }, [isOpen, student, form]);
@@ -86,14 +94,16 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
         balance: newPaidAmount,
       });
 
-      // Here you would also save the transaction details including data.paymentMethod
+      // Here you would also save the transaction details including data.paymentMethod and data.receivedBy
       // For now, we just update the student's balance
 
       onPaymentMade(student.id, data.amount);
       
       toast({
-        title: "To'lov muvaffaqiyatli!",
-        description: `${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} uchun ${data.amount.toLocaleString('uz-UZ')} so'm to'lov qabul qilindi.`,
+        title: t('payment_success_title'),
+        description: t('payment_success_description')
+            .replace('{studentName}', `${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}`)
+            .replace('{amount}', data.amount.toLocaleString('uz-UZ'))
       });
       
       setIsOpen(false);
@@ -102,8 +112,8 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       console.error("Error making payment: ", error);
       toast({
         variant: "destructive",
-        title: "Xatolik!",
-        description: "To'lovni amalga oshirishda xatolik yuz berdi.",
+        title: t('toast_error_title'),
+        description: t('payment_error_description'),
       });
     } finally {
       setIsSubmitting(false);
@@ -117,13 +127,13 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>To'lovni amalga oshirish</DialogTitle>
+          <DialogTitle>{t('make_payment_title')}</DialogTitle>
           <DialogDescription>
-            {capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)} uchun to'lov summasini kiriting.
+            {t('make_payment_description').replace('{studentName}', `${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}`)}
           </DialogDescription>
         </DialogHeader>
          <div className="space-y-1 text-sm">
-            <p className="text-muted-foreground">Joriy qarz</p>
+            <p className="text-muted-foreground">{t('current_debt_label')}</p>
             <p className="font-semibold text-lg text-destructive">{student.remaining.toLocaleString('uz-UZ')} so'm</p>
         </div>
         <Form {...form}>
@@ -133,9 +143,9 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
               name="amount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>To'lov summasi</FormLabel>
+                  <FormLabel>{t('payment_amount_label')}</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder="Summani kiriting" {...field} />
+                    <Input type="number" placeholder={t('payment_amount_placeholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -146,7 +156,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
               name="paymentMethod"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>To'lov usuli</FormLabel>
+                  <FormLabel>{t('payment_method_label')}</FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -157,25 +167,25 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
                         <FormControl>
                           <RadioGroupItem value="cash" />
                         </FormControl>
-                        <FormLabel className="font-normal">Naqd</FormLabel>
+                        <FormLabel className="font-normal">{t('payment_method_cash')}</FormLabel>
                       </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="click" />
                         </FormControl>
-                        <FormLabel className="font-normal">Click</FormLabel>
+                        <FormLabel className="font-normal">{t('payment_method_click')}</FormLabel>
                       </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="transfer" />
                         </FormControl>
-                        <FormLabel className="font-normal">Hisob raqam</FormLabel>
+                        <FormLabel className="font-normal">{t('payment_method_transfer')}</FormLabel>
                       </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="terminal" />
                         </FormControl>
-                        <FormLabel className="font-normal">Terminal</FormLabel>
+                        <FormLabel className="font-normal">{t('payment_method_terminal')}</FormLabel>
                       </FormItem>
                     </RadioGroup>
                   </FormControl>
@@ -183,10 +193,31 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
                 </FormItem>
               )}
             />
+             <FormField
+              control={form.control}
+              name="receivedBy"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('received_by_label')}</FormLabel>
+                   <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('received_by_placeholder')} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                        <SelectItem value="admin">{t('role_admin')}</SelectItem>
+                        <SelectItem value="director">{t('role_director')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
+                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>{t('cancel_button')}</Button>
                 <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Tasdiqlanmoqda..." : "To'lovni tasdiqlash"}
+                  {isSubmitting ? t('confirming_button') : t('confirm_payment_button')}
                 </Button>
             </div>
           </form>

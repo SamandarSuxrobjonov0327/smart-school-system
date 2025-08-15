@@ -112,6 +112,7 @@ export default function ClassPaymentsPage() {
                         paidAmount: newPaidAmount,
                         remaining: newRemaining,
                         status: newStatus,
+                        balance: newPaidAmount
                     };
                 }
                 return student;
@@ -232,9 +233,9 @@ export default function ClassPaymentsPage() {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
                                                 <MakePaymentDialog student={student} onPaymentMade={handlePaymentMade}>
-                                                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>To'lov qilish</DropdownMenuItem>
+                                                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('make_payment_button')}</DropdownMenuItem>
                                                 </MakePaymentDialog>
-                                                <DropdownMenuItem>To'lovlar tarixi</DropdownMenuItem>
+                                                <DropdownMenuItem>{t('payment_history_button')}</DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
