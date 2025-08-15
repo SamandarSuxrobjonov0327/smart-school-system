@@ -21,6 +21,7 @@ import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MakePaymentDialog } from "@/components/payments/make-payment-dialog";
+import { PaymentHistoryDialog } from "@/components/payments/payment-history-dialog";
 
 type StudentPaymentDetails = Student & {
     monthlyFee: number;
@@ -237,7 +238,9 @@ export default function ClassPaymentsPage() {
                                                 <MakePaymentDialog student={student} onPaymentMade={handlePaymentMade}>
                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('make_payment_button')}</DropdownMenuItem>
                                                 </MakePaymentDialog>
-                                                <DropdownMenuItem>{t('payment_history_button')}</DropdownMenuItem>
+                                                <PaymentHistoryDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`}>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('payment_history_button')}</DropdownMenuItem>
+                                                </PaymentHistoryDialog>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
