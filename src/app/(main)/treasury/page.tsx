@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { db, auth } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Student, Teacher, SalaryGrade } from "@/lib/types";
-import { FinancialChart } from "@/components/treasury/financial-chart";
 
 export default function TreasuryPage() {
   const [totalIncome, setTotalIncome] = useState(0);
@@ -99,21 +98,7 @@ export default function TreasuryPage() {
       </div>
 
        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
-            <Card>
-                <CardHeader>
-                <CardTitle>Moliyaviy Oqim</CardTitle>
-                <CardDescription>
-                    Oylik va yillik miqyosda tushumlar va chiqimlarni taqqoslash.
-                </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <FinancialChart />
-                </CardContent>
-            </Card>
-        </div>
-
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-3">
             <Card className="h-full flex flex-col">
                 <CardHeader className="flex flex-row items-start gap-4">
                     <div className="p-2 bg-primary/10 rounded-full border border-primary/20">
