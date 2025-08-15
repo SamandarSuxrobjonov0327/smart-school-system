@@ -41,14 +41,21 @@ export function PaymentHistoryDialog({ studentId, studentName, children }: Payme
         try {
           const q = query(
             collection(db, "transactions"),
-            where("studentId", "==", studentId),
-            orderBy("createdAt", "desc")
+            where("studentId", "==", studentId)
           );
           const querySnapshot = await getDocs(q);
           const fetchedTransactions = querySnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data(),
           } as Transaction));
+          
+          // Sort on the client side
+          fetchedTransactions.sort((a, b) => {
+            const dateA = a.createdAt?.toDate()?.getTime() || 0;
+            const dateB = b.createdAt?.toDate()?.getTime() || 0;
+            return dateB - dateA; // descending
+          });
+
           setTransactions(fetchedTransactions);
         } catch (error) {
           console.error("Error fetching transactions: ", error);
