@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { Users, MoreHorizontal } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { PageHeader } from "@/components/page-header";
@@ -16,6 +16,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AddClassDialog } from "@/components/classes/add-class-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EditClassDialog } from "@/components/classes/edit-class-dialog";
+import { DeleteClassDialog } from "@/components/classes/delete-class-dialog";
+
 
 export default function ClassesPage() {
     const [classes, setClasses] = useState<Class[]>([]);
@@ -106,9 +116,27 @@ export default function ClassesPage() {
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {classes.map((c) => (
                             <Card key={c.id}>
-                                <CardHeader>
-                                    <CardTitle className="font-headline">{c.name}</CardTitle>
-                                    <CardDescription>{t('class_teacher')}: {getTeacherName(c.teacherId)}</CardDescription>
+                                <CardHeader className="flex flex-row justify-between items-start">
+                                    <div>
+                                        <CardTitle className="font-headline">{c.name}</CardTitle>
+                                        <CardDescription>{t('class_teacher')}: {getTeacherName(c.teacherId)}</CardDescription>
+                                    </div>
+                                     <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button size="icon" variant="ghost">
+                                            <MoreHorizontal className="h-4 w-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                             <EditClassDialog classData={c} teachers={teachers} onClassUpdated={fetchData}>
+                                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
+                                             </EditClassDialog>
+                                            <DropdownMenuSeparator />
+                                            <DeleteClassDialog classId={c.id} className={c.name} onClassDeleted={fetchData}>
+                                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
+                                            </DeleteClassDialog>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </CardHeader>
                                 <CardContent>
                                     <div className="flex items-center text-muted-foreground">
