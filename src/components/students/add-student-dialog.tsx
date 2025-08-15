@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection } from "firebase/firestore";
-import { PlusCircle, Wand2, Eye, EyeOff } from "lucide-react";
+import { UserPlus, Wand2, Eye, EyeOff } from "lucide-react";
 import { format } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
 
@@ -33,11 +33,14 @@ import { db, auth } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import type { Class } from "@/lib/types";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
+  destinationClassId: z.string().min(1, "O'quvchi qayerga qo'shilishi kerakligini tanlang"),
   parentEmail: z.string().email("Yaroqli email manzilini kiriting").optional().or(z.literal('')),
   parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak").optional().or(z.literal('')),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
@@ -51,11 +54,11 @@ const studentSchema = z.object({
 type StudentFormData = z.infer<typeof studentSchema>;
 
 type AddStudentDialogProps = {
-  classId: string;
+  classes: Class[];
   onStudentAdded: () => void;
 };
 
-export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogProps) {
+export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -69,6 +72,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       firstName: "",
       lastName: "",
       dateOfBirth: "",
+      destinationClassId: "",
       parentEmail: "",
       parentPassword: "",
       fatherName: "",
@@ -145,7 +149,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
 
       await addDoc(collection(db, "students"), {
-        classId: classId,
+        classId: data.destinationClassId,
         firstName: data.firstName,
         lastName: data.lastName,
         dateOfBirth: data.dateOfBirth,
@@ -160,7 +164,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
       
       toast({
         title: "Muvaffaqiyatli!",
-        description: `Yangi o'quvchi ${data.firstName} ${data.lastName} sinfga qo'shildi.`,
+        description: `Yangi o'quvchi ${data.firstName} ${data.lastName} tizimga qo'shildi.`,
       });
       onStudentAdded();
       setIsOpen(false);
@@ -181,7 +185,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <UserPlus className="mr-2 h-4 w-4" />
             {t('add_student_button')}
         </Button>
       </DialogTrigger>
@@ -204,6 +208,33 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                 <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                     <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
                 )} />
+                
+                <FormField
+                  control={form.control}
+                  name="destinationClassId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Qayerga joylashtirish</FormLabel>
+                       <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Tanlang..." />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="waiting_list">Kutish zali</SelectItem>
+                          {classes.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <div className="md:col-span-2 border-t pt-4 mt-2">
                     <div className="flex justify-between items-center mb-2">
                         <h4 className="text-sm font-medium">Ota-ona uchun kirish ma'lumotlari</h4>
@@ -258,7 +289,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                 <div className="md:col-span-2 flex justify-end gap-2 pt-4">
                     <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
                     <Button type="submit" disabled={isSubmitting}>
-                      {isSubmitting ? "Qo'shilmoqda..." : "Qo'shish"}
+                      {isSubmitting ? "Qo'shilmoqda..." : "O'quvchini qo'shish"}
                     </Button>
                 </div>
               </form>

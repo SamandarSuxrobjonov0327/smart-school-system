@@ -24,11 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AddStudentDialog } from "@/components/students/add-student-dialog";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 import { EditStudentDialog } from "@/components/students/edit-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
 import { TransferStudentDialog } from "@/components/students/transfer-student-dialog";
+import { AddFromWaitingListDialog } from "@/components/students/add-from-waiting-list-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -207,7 +207,7 @@ export default function ClassDetailsPage() {
                                 {listDescription}
                             </CardDescription>
                         </div>
-                        <AddStudentDialog classId={classData.id} onStudentAdded={fetchData} />
+                        <AddFromWaitingListDialog classId={classData.id} onStudentAdded={fetchData} />
                      </div>
                 </CardHeader>
                 <CardContent>
