@@ -35,7 +35,20 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   };
 
   const t = useCallback((key: string): string => {
-    return translations[locale][key] || key;
+    const keys = key.split('.');
+    let result = translations[locale];
+    for (const k of keys) {
+      result = result?.[k];
+      if (result === undefined) {
+        // Fallback to English if translation is missing
+        let fallbackResult = translations['en'];
+        for (const fk of keys) {
+          fallbackResult = fallbackResult?.[fk];
+        }
+        return fallbackResult || key;
+      }
+    }
+    return result || key;
   }, [locale]);
 
   return (

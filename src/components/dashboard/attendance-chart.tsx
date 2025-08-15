@@ -22,9 +22,9 @@ type ChartData = {
 }
 
 const locales: Record<string, Locale> = {
-    "en-US": enUS,
-    "ru-RU": ru,
-    "uz-UZ": uz
+    "en": enUS,
+    "ru": ru,
+    "uz": uz
 }
 
 const chartConfig = {
@@ -80,6 +80,7 @@ export function AttendanceChart() {
         }
 
         let newChartData: ChartData[] = [];
+        const currentLocale = locales[locale] || enUS;
 
         if (period === 'weekly') {
             const today = startOfDay(new Date());
@@ -96,7 +97,7 @@ export function AttendanceChart() {
                  const records = snapshot.docs.map(doc => doc.data());
                  const percentages = calculateAttendancePercentage(records, totalStudents);
                  return {
-                     name: format(day, 'EEE', { locale: locales[locale] }),
+                     name: format(day, 'EEE', { locale: currentLocale }),
                      ...percentages,
                  };
             });
@@ -116,7 +117,7 @@ export function AttendanceChart() {
                  const records = snapshot.docs.map(doc => doc.data());
                  const percentages = calculateAttendancePercentage(records, totalStudents);
                  return {
-                     name: format(monthDate, 'MMM', { locale: locales[locale] }),
+                     name: format(monthDate, 'MMM', { locale: currentLocale }),
                      ...percentages,
                  };
              });
