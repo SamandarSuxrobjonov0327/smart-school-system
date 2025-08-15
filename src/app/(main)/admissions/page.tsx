@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from "@/components/ui/button";
 import { TransferFromWaitingListDialog } from "@/components/students/transfer-from-waiting-list-dialog";
 import { capitalizeWords } from "@/lib/utils";
+import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 
 export default function AdmissionsPage() {
   const [waitingList, setWaitingList] = useState<Student[]>([]);
@@ -116,11 +117,21 @@ export default function AdmissionsPage() {
                     <TableCell>{student.dateOfBirth}</TableCell>
                     <TableCell>{capitalizeWords(student.fatherName)}</TableCell>
                     <TableCell className="text-right">
-                       <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={fetchData}>
-                          <Button variant="outline" size="sm">
-                              Sinfga o'tkazish
-                          </Button>
-                       </TransferFromWaitingListDialog>
+                       <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                              <Button size="icon" variant="ghost">
+                              <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                              <ViewStudentDialog student={student}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Ma'lumotlarni ko'rish</DropdownMenuItem>
+                              </ViewStudentDialog>
+                              <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={fetchData}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Sinfga o'tkazish</DropdownMenuItem>
+                              </TransferFromWaitingListDialog>
+                          </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))
