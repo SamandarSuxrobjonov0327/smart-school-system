@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { doc, updateDoc } from "firebase/firestore";
-import { ClipboardPenLine } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import { capitalizeWords } from "@/lib/utils";
 import type { Student } from "@/lib/types";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 type StudentPaymentDetails = Student & {
     monthlyFee: number;
@@ -41,6 +41,9 @@ type StudentPaymentDetails = Student & {
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Summa musbat bo'lishi kerak"),
+  paymentMethod: z.enum(['cash', 'click', 'transfer', 'terminal'], {
+      required_error: "To'lov usulini tanlashingiz kerak."
+  }),
 });
 
 type PaymentFormData = z.infer<typeof paymentSchema>;
@@ -67,6 +70,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       if (isOpen) {
           form.reset({
              amount: student.remaining > 0 ? student.remaining : undefined,
+             paymentMethod: undefined,
           })
       }
   }, [isOpen, student, form]);
@@ -81,6 +85,9 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       await updateDoc(studentRef, {
         balance: newPaidAmount,
       });
+
+      // Here you would also save the transaction details including data.paymentMethod
+      // For now, we just update the student's balance
 
       onPaymentMade(student.id, data.amount);
       
@@ -129,6 +136,48 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
                   <FormLabel>To'lov summasi</FormLabel>
                   <FormControl>
                     <Input type="number" placeholder="Summani kiriting" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="paymentMethod"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>To'lov usuli</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="grid grid-cols-2 gap-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="cash" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Naqd</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="click" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Click</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="transfer" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Hisob raqam</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="terminal" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Terminal</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
