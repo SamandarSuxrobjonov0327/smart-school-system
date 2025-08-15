@@ -3,7 +3,6 @@
 
 import { useState } from "react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts"
-import { enUS, ru, uz } from 'date-fns/locale';
 
 import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -30,11 +29,11 @@ const yearlyData = [
 const chartConfig = {
     income: {
         label: "Tushumlar",
-        color: "hsl(var(--primary))",
+        color: "hsl(var(--chart-1))",
     },
     expenses: {
         label: "Xarajatlar",
-        color: "hsl(var(--accent))",
+        color: "hsl(var(--chart-2))",
     },
 }
 
@@ -70,7 +69,7 @@ export function FinancialChart() {
                     tickFormatter={(value) => `${value / 1000000}M`}
                 />
                 <Tooltip content={<ChartTooltipContent 
-                    formatter={(value) => value.toLocaleString('uz-UZ')}
+                    formatter={(value) => typeof value === 'number' ? value.toLocaleString('uz-UZ') : value}
                 />} cursor={{fill: 'hsl(var(--muted))'}} />
                 <Bar dataKey="income" name="Tushumlar" fill="var(--color-income)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="expenses" name="Xarajatlar" fill="var(--color-expenses)" radius={[4, 4, 0, 0]} />
