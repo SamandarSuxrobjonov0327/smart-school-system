@@ -80,10 +80,27 @@ export default function TimetablePage() {
     
     const selectedClass = classes.find(c => c.id === selectedClassId);
     
-    const allSubjects = [...new Set([
-      ...teachers.flatMap(t => (t.subjects || []).map(s => capitalizeWords(s))),
-      ...timetable.map(e => capitalizeWords(e.subject))
-    ])].sort();
+    const getSortedSubjects = () => {
+        const subjectsFromTimetable = [...new Set(timetable.map(e => capitalizeWords(e.subject)))];
+        const subjectsFromTeachers = [...new Set(teachers.flatMap(t => (t.subjects || []).map(s => capitalizeWords(s))))];
+        
+        const allSubjectsSet = new Set([...subjectsFromTimetable, ...subjectsFromTeachers]);
+        const allSubjectsArray = Array.from(allSubjectsSet);
+
+        // Sort so that subjects already in the timetable appear first
+        allSubjectsArray.sort((a, b) => {
+            const aInTimetable = subjectsFromTimetable.includes(a);
+            const bInTimetable = subjectsFromTimetable.includes(b);
+
+            if (aInTimetable && !bInTimetable) return -1;
+            if (!aInTimetable && bInTimetable) return 1;
+            return a.localeCompare(b); // Sort alphabetically otherwise
+        });
+
+        return allSubjectsArray;
+    }
+
+    const allSubjects = getSortedSubjects();
 
   return (
     <div className="flex flex-col gap-8">
