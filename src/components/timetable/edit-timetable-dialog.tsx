@@ -72,8 +72,10 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
   const watchedSchedule = form.watch('schedule');
 
   React.useEffect(() => {
-    form.reset({ schedule: getInitialSchedule() });
-  }, [timetableEntries, classData, form, getInitialSchedule]);
+    if(isOpen) {
+        form.reset({ schedule: getInitialSchedule() });
+    }
+  }, [isOpen, timetableEntries, classData, form, getInitialSchedule]);
 
 
   const onSubmit = async (data: TimetableFormData) => {
@@ -122,6 +124,16 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
         setIsSubmitting(false);
     }
   };
+  
+  const getSortedSubjectsForDay = (dayIndex: number) => {
+      const daySchedule = watchedSchedule?.[dayIndex] || [];
+      const usedSubjects = daySchedule.map(entry => entry.subject).filter(Boolean) as string[];
+      const uniqueUsedSubjects = [...new Set(usedSubjects)];
+
+      const otherSubjects = allSubjects.filter(s => !uniqueUsedSubjects.includes(s));
+
+      return [...uniqueUsedSubjects, ...otherSubjects];
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -155,6 +167,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                     const filteredTeachers = selectedSubject
                                         ? teachers.filter(t => t.subjects && Array.isArray(t.subjects) && t.subjects.map(s => s.toLowerCase()).includes(selectedSubject.toLowerCase()))
                                         : [];
+                                    const sortedSubjects = getSortedSubjectsForDay(dayIndex);
 
                                     return (
                                     <TableCell key={`${day}-${periodIndex}`}>
@@ -179,7 +192,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                             </FormControl>
                                                             <SelectContent>
                                                                 <SelectItem value="none">- Dars yo'q -</SelectItem>
-                                                                {allSubjects.map(subject => (
+                                                                {sortedSubjects.map(subject => (
                                                                     <SelectItem key={subject} value={subject}>{subject}</SelectItem>
                                                                 ))}
                                                             </SelectContent>
