@@ -4,7 +4,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-import { Users, Banknote, Landmark, Wallet } from "lucide-react";
+import { Users, Banknote, Landmark, Wallet, Download } from "lucide-react";
 import Link from 'next/link';
 
 import { db, auth } from "@/lib/firebase";
@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { StatCard } from "@/components/dashboard/stat-card";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -59,7 +60,7 @@ export default function PaymentsPage() {
           
           const classTeacher = teachers.find(t => t.id === c.teacherId);
           const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
-          const monthlyRatePerStudent = salaryGrade?.rate || 0; // Assumption: rate is per student per month for fee calculation
+          const monthlyRatePerStudent = salaryGrade?.rate || 0;
 
           const expectedTotal = studentCount * monthlyRatePerStudent;
           
@@ -89,9 +90,52 @@ export default function PaymentsPage() {
     return () => unsubscribe();
   }, []);
 
+  const overallSummary = useMemo(() => {
+    return summaries.reduce((acc, current) => {
+      acc.totalExpected += current.expectedTotal;
+      acc.totalCollected += current.collectedTotal;
+      acc.totalRemaining += current.remainingTotal;
+      return acc;
+    }, {
+      totalExpected: 0,
+      totalCollected: 0,
+      totalRemaining: 0,
+    });
+  }, [summaries]);
+
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={t('payments_title')} />
+       <PageHeader title={t('payments_title')}>
+        <div className="flex items-center gap-4">
+            <div className="hidden md:grid gap-4 grid-cols-3 border-l pl-4 ml-4">
+                <StatCard 
+                    title={t('payments_expected')} 
+                    value={isLoading ? <Skeleton className="h-6 w-24"/> : `${overallSummary.totalExpected.toLocaleString('uz-UZ')} so'm`} 
+                    icon={Landmark}
+                    headerTitleSize="text-xs"
+                    valueSize="text-lg"
+                />
+                <StatCard 
+                    title={t('payments_collected')}
+                    value={isLoading ? <Skeleton className="h-6 w-24"/> : `${overallSummary.totalCollected.toLocaleString('uz-UZ')} so'm`}
+                    icon={Banknote}
+                    headerTitleSize="text-xs"
+                    valueSize="text-lg"
+                />
+                 <StatCard 
+                    title={t('payments_remaining')}
+                    value={isLoading ? <Skeleton className="h-6 w-24"/> : `${overallSummary.totalRemaining.toLocaleString('uz-UZ')} so'm`}
+                    icon={Wallet}
+                    headerTitleSize="text-xs"
+                    valueSize="text-lg"
+                />
+            </div>
+            <Button variant="outline">
+                <Download className="mr-2 h-4 w-4"/>
+                Hisobot
+            </Button>
+        </div>
+      </PageHeader>
 
       {isLoading ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
