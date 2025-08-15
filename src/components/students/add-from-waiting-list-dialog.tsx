@@ -127,7 +127,6 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
                   <Checkbox
                     checked={selectedStudentIds.includes(student.id)}
                     aria-label={`Select ${student.firstName}`}
-                    onCheckedChange={() => handleSelectStudent(student.id)}
                   />
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={student.avatarUrl} alt={student.firstName} />
