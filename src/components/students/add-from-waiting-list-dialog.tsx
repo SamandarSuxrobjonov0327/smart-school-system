@@ -121,15 +121,13 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
                 <CommandItem
                   key={student.id}
                   value={`${student.firstName} ${student.lastName} ${student.dateOfBirth}`}
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    handleSelectStudent(student.id);
-                  }}
+                  onSelect={() => handleSelectStudent(student.id)}
                   className="flex items-center gap-3 cursor-pointer"
                 >
                   <Checkbox
                     checked={selectedStudentIds.includes(student.id)}
                     aria-label={`Select ${student.firstName}`}
+                    onCheckedChange={() => handleSelectStudent(student.id)}
                   />
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={student.avatarUrl} alt={student.firstName} />
