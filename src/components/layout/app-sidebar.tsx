@@ -3,7 +3,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList, ClipboardPenLine } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList } from "lucide-react"
 import { useState, useEffect } from "react"
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
@@ -44,7 +44,7 @@ async function getTeachers(): Promise<Teacher[]> {
 }
 
 
-function CollapsibleMenu({ item }: { item: any }) {
+function CollapsibleMenu({ item, pathname }: { item: any, pathname: string }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const [isOpen, setIsOpen] = useState(false);
   const { t } = useTranslation();
@@ -74,7 +74,7 @@ function CollapsibleMenu({ item }: { item: any }) {
           <SidebarMenuItem key={subItem.href}>
             <Link href={subItem.href} onClick={handleLinkClick}>
               <SidebarMenuButton
-                isActive={usePathname() === subItem.href}
+                isActive={pathname === subItem.href}
                 tooltip={t(subItem.label)}
                 className="justify-start"
               >
@@ -187,7 +187,7 @@ export function AppSidebar() {
         <SidebarMenu>
           {menuItems.map((item) =>
             item.isCollapsible ? (
-              <CollapsibleMenu key={item.label} item={item} />
+              <CollapsibleMenu key={item.label} item={item} pathname={pathname}/>
             ) : (
               <SidebarMenuItem key={item.href}>
                 <Link href={item.href} onClick={handleLinkClick}>
@@ -239,5 +239,3 @@ export function AppSidebar() {
     </Sidebar>
   )
 }
-
-    
