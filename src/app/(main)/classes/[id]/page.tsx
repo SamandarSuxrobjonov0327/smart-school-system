@@ -5,8 +5,9 @@ import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, MoreHorizontal, User } from "lucide-react";
+import { ArrowLeft, MoreHorizontal, User, Download } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
+import * as XLSX from "xlsx";
 
 import { db, auth } from "@/lib/firebase";
 import type { Class, Student, Teacher } from "@/lib/types";
@@ -79,6 +80,34 @@ export default function ClassDetailsPage() {
             setIsLoading(false);
         }
     }, [classId]);
+    
+    const handleExport = () => {
+        if (!classData) return;
+
+        const dataToExport = students.map((student, index) => ({
+            '#': index + 1,
+            'Ism': student.firstName,
+            'Familiya': student.lastName,
+            "Tug'ilgan sana": student.dateOfBirth,
+            "Otasining ismi": student.fatherName,
+            "Onasining ismi": student.motherName,
+            "Telefon raqamlari": student.phoneNumbers.join(', '),
+            "Manzil": student.address || '-',
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "O'quvchilar");
+        
+        // Auto-size columns
+        const cols = Object.keys(dataToExport[0] || {}).map(key => ({
+             wch: Math.max(20, ...dataToExport.map(row => (row[key as keyof typeof row] || '').toString().length))
+        }));
+        worksheet['!cols'] = cols;
+
+
+        XLSX.writeFile(workbook, `Sinf_${classData.name}_oquvchilari.xlsx`);
+    };
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -147,12 +176,18 @@ export default function ClassDetailsPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={pageTitle}>
-                 <Button asChild variant="outline">
-                    <Link href="/classes">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        {t('back_to_classes_button')}
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={handleExport} variant="outline">
+                        <Download className="mr-2 h-4 w-4" />
+                        Excel'ga yuklash
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href="/classes">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            {t('back_to_classes_button')}
+                        </Link>
+                    </Button>
+                </div>
             </PageHeader>
 
             <Card>
