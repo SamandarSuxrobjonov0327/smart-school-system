@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection } from "firebase/firestore";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Wand2, Eye, EyeOff } from "lucide-react";
 import { format } from 'date-fns';
 
 import { Button } from "@/components/ui/button";
@@ -37,8 +37,8 @@ const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
-  parentEmail: z.string().email("Yaroqli email manzilini kiriting"),
-  parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak"),
+  parentEmail: z.string().email("Yaroqli email manzilini kiriting").optional(),
+  parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak").optional(),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
   motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
@@ -57,6 +57,7 @@ type AddStudentDialogProps = {
 export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { toast } = useToast();
   const { t } = useTranslation();
 
@@ -84,8 +85,42 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     else if (value.length > 2) value = `${value.slice(0, 2)}.${value.slice(2)}`;
     fieldChange(value);
   };
+  
+  const generateCredentials = () => {
+    const fatherName = form.getValues("fatherName");
+    const dob = form.getValues("dateOfBirth");
+
+    if (!fatherName) {
+        toast({ variant: "destructive", title: "Otasining ismini kiriting!", description: "Avtomatik to'ldirish uchun avval otasining F.I.Sh. kiritilishi kerak." });
+        return;
+    }
+     if (!dob.match(/^\d{2}\.\d{2}\.\d{4}$/)) {
+        toast({ variant: "destructive", title: "Tug'ilgan sanani kiriting!", description: "Avtomatik to'ldirish uchun avval o'quvchining tug'ilgan sanasi to'g'ri formatda kiritilishi kerak." });
+        return;
+    }
+
+    const transliterate = (text: string) => {
+        const map: {[key: string]: string} = { 'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'yo', 'ж': 'j', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'x', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya', 'ў': 'u', 'қ': 'q', 'ғ': 'g', 'ҳ': 'h' };
+        return text.toLowerCase().split('').map(char => map[char] || char).join('').replace(/[^a-z0-9]/g, '');
+    };
+    
+    const emailLogin = transliterate(fatherName);
+    form.setValue("parentEmail", `${emailLogin}@zukko.uz`);
+    form.setValue("parentPassword", dob.replace(/\./g, ''));
+    
+    toast({ title: "Muvaffaqiyatli!", description: "Email va parol avtomatik to'ldirildi." });
+  }
 
   const onSubmit = async (data: StudentFormData) => {
+    if (!data.parentEmail || !data.parentPassword) {
+        toast({
+            variant: "destructive",
+            title: "Xatolik!",
+            description: "Ota-ona uchun email va parol kiritilishi shart. Avtomatik to'ldirish tugmasidan foydalaning.",
+        });
+        return;
+    }
+
     setIsSubmitting(true);
     try {
       const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
@@ -153,13 +188,30 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                     <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <div className="md:col-span-2 border-t pt-4 mt-2">
-                    <h4 className="text-sm font-medium mb-2">Ota-ona uchun kirish ma'lumotlari</h4>
+                    <div className="flex justify-between items-center mb-2">
+                        <h4 className="text-sm font-medium">Ota-ona uchun kirish ma'lumotlari</h4>
+                        <Button type="button" variant="outline" size="sm" onClick={generateCredentials}>
+                            <Wand2 className="mr-2 h-4 w-4"/>
+                            Avtomatik to'ldirish
+                        </Button>
+                    </div>
                 </div>
                  <FormField control={form.control} name="parentEmail" render={({ field }) => (
                     <FormItem><FormLabel>Ota-onaning Emaili</FormLabel><FormControl><Input type="email" placeholder="parent@example.com" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                  <FormField control={form.control} name="parentPassword" render={({ field }) => (
-                    <FormItem><FormLabel>Ota-ona uchun vaqtinchalik parol</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                        <FormLabel>Ota-ona uchun vaqtinchalik parol</FormLabel>
+                        <div className="relative">
+                            <FormControl>
+                                <Input type={showPassword ? "text" : "password"} {...field} />
+                            </FormControl>
+                            <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => setShowPassword(!showPassword)}>
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </Button>
+                        </div>
+                        <FormMessage />
+                    </FormItem>
                 )} />
 
                  <div className="md:col-span-2 border-t pt-4 mt-2">
@@ -178,7 +230,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                     <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                  <FormField control={form.control} name="phone3" render={({ field }) => (
-                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormMessage>
                 )} />
                 <div className="md:col-span-2">
                     <FormField control={form.control} name="address" render={({ field }) => (
@@ -199,3 +251,5 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     </Dialog>
   );
 }
+
+    
