@@ -133,7 +133,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
             {t('add_student_button')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Yangi o'quvchi qo'shish</DialogTitle>
           <DialogDescription>
