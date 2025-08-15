@@ -54,18 +54,17 @@ export default function TreasuryPage() {
             const today = new Date();
             const monthStart = format(startOfMonth(today), 'yyyy-MM-dd');
             const monthEnd = format(endOfMonth(today), 'yyyy-MM-dd');
-            const monthlyConfirmedQuery = query(
-                collection(db, "transactions"), 
-                where("status", "==", "confirmed"),
+            const monthlyQuery = query(
+                collection(db, "transactions"),
                 where("date", ">=", monthStart),
                 where("date", "<=", monthEnd)
             );
 
-            const [teachersSnap, gradesSnap, allConfirmedSnap, monthlyConfirmedSnap] = await Promise.all([
+            const [teachersSnap, gradesSnap, allConfirmedSnap, monthlySnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "salaryGrades")),
                 getDocs(allConfirmedQuery),
-                getDocs(monthlyConfirmedQuery),
+                getDocs(monthlyQuery),
             ]);
 
             // Calculate overall income
@@ -74,9 +73,11 @@ export default function TreasuryPage() {
             
             // Calculate monthly income breakdown
             const monthlyBreakdown: MonthlyIncomeByMethod = { cash: 0, click: 0, transfer: 0, terminal: 0 };
-            monthlyConfirmedSnap.docs.forEach(doc => {
+            monthlySnap.docs.forEach(doc => {
                 const transaction = doc.data() as Transaction;
-                monthlyBreakdown[transaction.paymentMethod] += transaction.amount;
+                if (transaction.status === 'confirmed') {
+                    monthlyBreakdown[transaction.paymentMethod] += transaction.amount;
+                }
             });
             setMonthlyIncomeByMethod(monthlyBreakdown);
 
@@ -287,5 +288,3 @@ export default function TreasuryPage() {
     </div>
   );
 }
-
-    
