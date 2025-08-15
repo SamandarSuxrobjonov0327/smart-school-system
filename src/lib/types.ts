@@ -44,6 +44,7 @@ export type Student = {
   address?: string;
   parentEmail?: string;
   balance?: number;
+  monthlyFee?: number;
 };
 
 export type Class = {

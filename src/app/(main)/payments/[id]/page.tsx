@@ -53,21 +53,11 @@ export default function ClassPaymentsPage() {
             const currentClassData = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
             setClassData(currentClassData);
 
-            const teacherDocRef = doc(db, "teachers", currentClassData.teacherId);
-            const [teacherDocSnap, gradesSnap, studentsSnap] = await Promise.all([
-                getDoc(teacherDocRef),
-                getDocs(collection(db, "salaryGrades")),
-                getDocs(query(collection(db, "students"), where("classId", "==", classId)))
-            ]);
-
-            const classTeacher = teacherDocSnap.exists() ? { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher : null;
-            const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
-
-            const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
-            const monthlyRate = salaryGrade?.rate || 0;
-
+            const studentsSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classId)));
+            
             const studentsData: StudentPaymentDetails[] = studentsSnap.docs.map(doc => {
                 const student = { id: doc.id, ...doc.data() } as Student;
+                const monthlyRate = student.monthlyFee || 0;
                 const paidAmount = student.balance || 0; 
                 const remaining = monthlyRate - paidAmount;
                 const status: StudentPaymentDetails['status'] = paidAmount >= monthlyRate ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';

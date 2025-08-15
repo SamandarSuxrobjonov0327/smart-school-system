@@ -34,27 +34,19 @@ export default function PaymentsPage() {
   const fetchData = useCallback(async () => {
       setIsLoading(true);
       try {
-        const [studentsSnap, classesSnap, teachersSnap, gradesSnap] = await Promise.all([
+        const [studentsSnap, classesSnap] = await Promise.all([
           getDocs(collection(db, "students")),
           getDocs(query(collection(db, "classes"), orderBy("name"))),
-          getDocs(collection(db, "teachers")),
-          getDocs(collection(db, "salaryGrades"))
         ]);
 
         const students = studentsSnap.docs.map(doc => doc.data() as Student);
         const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
-        const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
-        const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
-
+        
         const classSummaries = classes.map(c => {
           const classStudents = students.filter(s => s.classId === c.id);
           const studentCount = classStudents.length;
           
-          const classTeacher = teachers.find(t => t.id === c.teacherId);
-          const salaryGrade = classTeacher ? salaryGrades.find(sg => sg.id === classTeacher.salaryGradeId) : null;
-          const monthlyRatePerStudent = salaryGrade?.rate || 0;
-
-          const expectedTotal = studentCount * monthlyRatePerStudent;
+          const expectedTotal = classStudents.reduce((sum, student) => sum + (student.monthlyFee || 0), 0);
           
           // Calculate collected total based on student balances
           const collectedTotal = classStudents.reduce((sum, student) => sum + (student.balance || 0), 0);
@@ -193,5 +185,3 @@ export default function PaymentsPage() {
     </div>
   );
 }
-
-    

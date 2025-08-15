@@ -35,9 +35,11 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { Student, Class } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
+import { Input } from "../ui/input";
 
 const transferSchema = z.object({
   newClassId: z.string().min(1, "Yangi sinf tanlanishi shart"),
+  monthlyFee: z.coerce.number().min(0, "Oylik to'lov manfiy bo'lmasligi kerak"),
 });
 
 type TransferFormData = z.infer<typeof transferSchema>;
@@ -58,8 +60,11 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
     resolver: zodResolver(transferSchema),
     defaultValues: {
       newClassId: "",
+      monthlyFee: 0,
     },
   });
+  
+  const watchedClassId = form.watch("newClassId");
 
   const onSubmit = async (data: TransferFormData) => {
     setIsSubmitting(true);
@@ -67,6 +72,7 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
       const studentRef = doc(db, "students", student.id);
       await updateDoc(studentRef, {
         classId: data.newClassId,
+        monthlyFee: data.monthlyFee,
       });
       
       const newClassName = classes.find(c => c.id === data.newClassId)?.name || "";
@@ -97,7 +103,7 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
         <DialogHeader>
           <DialogTitle>O'quvchini sinfga o'tkazish</DialogTitle>
           <DialogDescription>
-            <span className="font-semibold">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>ni qaysi sinfga o'tkazmoqchisiz?
+            <span className="font-semibold">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>ni qaysi sinfga o'tkazmoqchisiz va oylik to'lovni belgilang.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -130,9 +136,26 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
                 </FormItem>
               )}
             />
+
+            {watchedClassId && (
+                <FormField
+                control={form.control}
+                name="monthlyFee"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Oylik to'lov miqdori (so'mda)</FormLabel>
+                    <FormControl>
+                        <Input type="number" placeholder="Masalan: 1500000" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            )}
+
             <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
-                <Button type="submit" disabled={isSubmitting || classes.length === 0}>
+                <Button type="submit" disabled={isSubmitting || !watchedClassId}>
                   {isSubmitting ? "O'tkazilmoqda..." : "O'tkazish"}
                 </Button>
             </div>
@@ -142,4 +165,3 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
     </Dialog>
   );
 }
-
