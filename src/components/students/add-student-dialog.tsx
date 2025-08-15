@@ -37,8 +37,8 @@ const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
-  parentEmail: z.string().email("Yaroqli email manzilini kiriting").optional(),
-  parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak").optional(),
+  parentEmail: z.string().email("Yaroqli email manzilini kiriting").optional().or(z.literal('')),
+  parentPassword: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak").optional().or(z.literal('')),
   fatherName: z.string().min(1, "Otasining ismi kiritilishi shart"),
   motherName: z.string().min(1, "Onasining ismi kiritilishi shart"),
   phone1: z.string().min(1, "Kamida bitta raqam kiritilishi shart"),
@@ -109,7 +109,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     form.setValue("parentPassword", dob.replace(/\./g, ''));
     
     toast({ title: "Muvaffaqiyatli!", description: "Email va parol avtomatik to'ldirildi." });
-  }
+  };
 
   const onSubmit = async (data: StudentFormData) => {
     if (!data.parentEmail || !data.parentPassword) {
@@ -135,8 +135,6 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
         phoneNumbers: phoneNumbers,
         address: data.address,
         parentEmail: data.parentEmail,
-        // In a real app, do NOT save passwords in plaintext.
-        // The password should be used to create a user with Firebase Auth on the backend.
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
       });
@@ -230,7 +228,7 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
                     <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                  <FormField control={form.control} name="phone3" render={({ field }) => (
-                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormMessage>
+                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <div className="md:col-span-2">
                     <FormField control={form.control} name="address" render={({ field }) => (
@@ -251,5 +249,3 @@ export function AddStudentDialog({ classId, onStudentAdded }: AddStudentDialogPr
     </Dialog>
   );
 }
-
-    
