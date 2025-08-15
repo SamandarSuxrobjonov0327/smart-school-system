@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where, getCountFromServer } from "firebase/firestore";
 import { Users, ClipboardCheck, AlertTriangle } from "lucide-react";
 import { format } from 'date-fns';
 import { onAuthStateChanged, User } from "firebase/auth";
@@ -40,32 +40,36 @@ export default function DashboardPage() {
           try {
             const todayStr = format(new Date(), 'yyyy-MM-dd');
 
+            const studentsCollection = collection(db, "students");
+            const teachersCollection = collection(db, "teachers");
+
             const [studentsSnapshot, teachersSnapshot, attendanceSnapshot] = await Promise.all([
-              getDocs(collection(db, "students")),
-              getDocs(query(collection(db, "teachers"))),
+              getCountFromServer(studentsCollection),
+              getDocs(query(teachersCollection)),
               getDocs(query(collection(db, "attendance"), where("date", "==", todayStr)))
             ]);
             
-            const studentsCount = studentsSnapshot.size;
+            const studentsCount = studentsSnapshot.data().count;
             setTotalStudents(studentsCount);
             setTotalTeachers(teachersSnapshot.size);
 
             // Calculate real attendance
             if (studentsCount > 0) {
               let presentCount = 0;
+              const presentStudentsSet = new Set<string>();
+
               if (!attendanceSnapshot.empty) {
-                const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data().records);
-                const allTodayRecords: Record<string, any> = Object.assign({}, ...attendanceRecords);
-                
-                const studentsWithRecords = Object.keys(allTodayRecords);
-                
-                studentsWithRecords.forEach(studentId => {
-                  const status = allTodayRecords[studentId]?.[0]; // Check first period
-                  if (status === 'present' || status === 'late') {
-                    presentCount++;
-                  }
+                attendanceSnapshot.forEach(doc => {
+                    const records = doc.data().records as Record<string, any>;
+                     Object.keys(records).forEach(studentId => {
+                         const status = records[studentId]?.[0]; // Check first period
+                         if(status === 'present' || status === 'late') {
+                            presentStudentsSet.add(studentId);
+                         }
+                     })
                 });
               }
+              presentCount = presentStudentsSet.size;
               
               setPresentStudents(presentCount);
               const percentage = studentsCount > 0 ? Math.round((presentCount / studentsCount) * 100) : 0;
