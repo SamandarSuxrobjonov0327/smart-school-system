@@ -8,7 +8,7 @@ import { format, startOfMonth, endOfMonth } from "date-fns";
 import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -193,10 +193,10 @@ export default function TreasuryPage() {
           <CardDescription>Ushbu oyda to'lov usullari bo'yicha tasdiqlangan tushumlar.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <StatCard title="Naqd" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.cash.toLocaleString('uz-UZ')} so'm`} icon={HandCoins} />
-            <StatCard title="Click" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.click.toLocaleString('uz-UZ')} so'm`} icon={Smartphone} />
-            <StatCard title="Terminal" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.terminal.toLocaleString('uz-UZ')} so'm`} icon={WalletCards} />
-            <StatCard title="O'tkazma" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.transfer.toLocaleString('uz-UZ')} so'm`} icon={Landmark} />
+            <StatCard title="Naqd" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.cash.toLocaleString('uz-UZ')} so'm`} icon={HandCoins} cardClassName="bg-secondary" />
+            <StatCard title="Click" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.click.toLocaleString('uz-UZ')} so'm`} icon={Smartphone} cardClassName="bg-purple-100 dark:bg-purple-900/50" />
+            <StatCard title="Terminal" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.terminal.toLocaleString('uz-UZ')} so'm`} icon={WalletCards} cardClassName="bg-green-100 dark:bg-green-900/50" />
+            <StatCard title="O'tkazma" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.transfer.toLocaleString('uz-UZ')} so'm`} icon={Landmark} cardClassName="border-blue-500/50" />
         </CardContent>
       </Card>
 
