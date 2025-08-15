@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, MoreHorizontal, User, Download } from "lucide-react";
@@ -28,12 +28,14 @@ import { AddStudentDialog } from "@/components/students/add-student-dialog";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 import { EditStudentDialog } from "@/components/students/edit-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
+import { TransferStudentDialog } from "@/components/students/transfer-student-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
     const [classData, setClassData] = useState<Class | null>(null);
+    const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -45,9 +47,13 @@ export default function ClassDetailsPage() {
         // setIsLoading(true);
 
         try {
-            // Fetch Class
+            // Fetch Class and all classes
             const classDocRef = doc(db, "classes", classId);
-            const classDocSnap = await getDoc(classDocRef);
+            const [classDocSnap, allClassesSnapshot] = await Promise.all([
+                getDoc(classDocRef),
+                getDocs(query(collection(db, "classes"), orderBy("name")))
+            ]);
+
             if (!classDocSnap.exists()) {
                 notFound();
                 return;
@@ -55,6 +61,8 @@ export default function ClassDetailsPage() {
             const currentClassData = classDocSnap.data();
             const currentClass = { id: classDocSnap.id, ...currentClassData, name: capitalizeWords(currentClassData.name) } as Class;
             setClassData(currentClass);
+            setAllClasses(allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
+
 
             // Fetch Teacher
             if (currentClass.teacherId) {
@@ -246,6 +254,9 @@ export default function ClassDetailsPage() {
                                                 <EditStudentDialog student={student} onStudentUpdated={fetchData}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                                 </EditStudentDialog>
+                                                <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={fetchData}>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boshqa sinfga o'tkazish</DropdownMenuItem>
+                                                </TransferStudentDialog>
                                                 <DropdownMenuSeparator />
                                                 <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={fetchData}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
