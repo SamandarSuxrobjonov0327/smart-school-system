@@ -14,6 +14,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { db, auth } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Student, Teacher, SalaryGrade } from "@/lib/types";
+import { financialAssistant } from "@/ai/flows/financial-assistant";
+
+type ConversationTurn = {
+    speaker: 'user' | 'ai';
+    text: string;
+}
 
 export default function TreasuryPage() {
   const [totalIncome, setTotalIncome] = useState(0);
@@ -21,6 +27,11 @@ export default function TreasuryPage() {
   const [netProfit, setNetProfit] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   
+  const [aiQuery, setAiQuery] = useState('');
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [conversation, setConversation] = useState<ConversationTurn[]>([]);
+
+
   useEffect(() => {
     const fetchFinancials = async () => {
         setIsLoading(true);
@@ -68,6 +79,25 @@ export default function TreasuryPage() {
     return () => unsubscribe();
   }, []);
 
+  const handleAskAI = async () => {
+    if (!aiQuery.trim()) return;
+
+    setIsAiLoading(true);
+    const currentQuery = aiQuery;
+    setConversation(prev => [...prev, { speaker: 'user', text: currentQuery }]);
+    setAiQuery('');
+
+    try {
+      const result = await financialAssistant({ query: currentQuery });
+      setConversation(prev => [...prev, { speaker: 'ai', text: result.response }]);
+    } catch (error) {
+      console.error("Error with AI assistant:", error);
+       setConversation(prev => [...prev, { speaker: 'ai', text: "Kechirasiz, hozir javob berishda xatolik yuz berdi. Iltimos, keyinroq qayta urinib ko'ring." }]);
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -110,17 +140,36 @@ export default function TreasuryPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="flex-grow flex flex-col gap-4">
-                     <div className="p-4 bg-muted/50 rounded-lg text-sm text-muted-foreground flex-grow">
+                     <div className="p-4 bg-muted/50 rounded-lg text-sm text-muted-foreground flex-grow min-h-[150px] space-y-4 overflow-y-auto">
                         <p className="font-semibold text-foreground mb-2">Suhbat tarixi:</p>
-                        <p><span className="font-bold">Siz:</span> Kimning oyligini ko'tarsak bo'ladi?</p>
-                        <p className="mt-2"><span className="font-bold text-primary">AI:</span> Hozircha bo'sh joy... Suhbatni boshlang.</p>
+                        {conversation.length === 0 ? (
+                            <p><span className="font-bold text-primary">AI:</span> Hozircha bo'sh joy... Suhbatni boshlang.</p>
+                        ) : (
+                            conversation.map((turn, index) => (
+                                <p key={index}>
+                                    <span className={turn.speaker === 'user' ? "font-bold" : "font-bold text-primary"}>
+                                        {turn.speaker === 'user' ? "Siz: " : "AI: "}
+                                    </span>
+                                    {turn.text}
+                                </p>
+                            ))
+                        )}
                     </div>
-                    <Textarea placeholder="Masalan: Qaysi o'qituvchining ish samaradorligi yuqori?" />
+                    <Textarea 
+                        placeholder="Masalan: Qaysi o'qituvchining ish samaradorligi yuqori?"
+                        value={aiQuery}
+                        onChange={(e) => setAiQuery(e.target.value)}
+                        disabled={isAiLoading}
+                    />
                 </CardContent>
                 <CardFooter>
-                    <Button className="w-full">
-                        <Wand2 className="mr-2 h-4 w-4" />
-                        Savol yuborish
+                    <Button className="w-full" onClick={handleAskAI} disabled={isAiLoading}>
+                        {isAiLoading ? "O'ylanmoqda..." : (
+                            <>
+                                <Wand2 className="mr-2 h-4 w-4" />
+                                Savol yuborish
+                            </>
+                        )}
                     </Button>
                 </CardFooter>
             </Card>
