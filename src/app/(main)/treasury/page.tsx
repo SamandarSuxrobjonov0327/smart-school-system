@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { db, auth } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Student, Teacher, SalaryGrade } from "@/lib/types";
+import { FinancialChart } from "@/components/treasury/financial-chart";
 
 export default function TreasuryPage() {
   const [totalIncome, setTotalIncome] = useState(0);
@@ -107,9 +108,7 @@ export default function TreasuryPage() {
                 </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="h-[300px] w-full flex items-center justify-center bg-secondary rounded-md">
-                        <p className="text-muted-foreground">Diagramma bu yerda bo'ladi</p>
-                    </div>
+                    <FinancialChart />
                 </CardContent>
             </Card>
         </div>
