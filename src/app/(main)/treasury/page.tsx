@@ -8,7 +8,7 @@ import { format, startOfMonth, endOfMonth } from "date-fns";
 import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,17 +54,16 @@ export default function TreasuryPage() {
             const today = new Date();
             const monthStart = format(startOfMonth(today), 'yyyy-MM-dd');
             const monthEnd = format(endOfMonth(today), 'yyyy-MM-dd');
-            const monthlyQuery = query(
-                collection(db, "transactions"),
-                where("date", ">=", monthStart),
-                where("date", "<=", monthEnd)
-            );
-
+            
             const [teachersSnap, gradesSnap, allConfirmedSnap, monthlySnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "salaryGrades")),
                 getDocs(allConfirmedQuery),
-                getDocs(monthlyQuery),
+                getDocs(query(
+                    collection(db, "transactions"),
+                    where("date", ">=", monthStart),
+                    where("date", "<=", monthEnd)
+                )),
             ]);
 
             // Calculate overall income
