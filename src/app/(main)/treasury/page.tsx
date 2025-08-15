@@ -4,13 +4,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { format, startOfMonth, endOfMonth } from "date-fns";
+import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { db, auth } from "@/lib/firebase";
@@ -26,10 +25,18 @@ type ConversationTurn = {
     text: string;
 }
 
+type MonthlyIncomeByMethod = {
+    cash: number;
+    click: number;
+    transfer: number;
+    terminal: number;
+}
+
 export default function TreasuryPage() {
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [netProfit, setNetProfit] = useState(0);
+  const [monthlyIncomeByMethod, setMonthlyIncomeByMethod] = useState<MonthlyIncomeByMethod>({ cash: 0, click: 0, transfer: 0, terminal: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -42,27 +49,47 @@ export default function TreasuryPage() {
   const fetchFinancials = useCallback(async () => {
         setIsLoading(true);
         try {
-            const confirmedTransactionsQuery = query(collection(db, "transactions"), where("status", "==", "confirmed"));
-            const [teachersSnap, gradesSnap, confirmedTransactionsSnap] = await Promise.all([
+            const allConfirmedQuery = query(collection(db, "transactions"), where("status", "==", "confirmed"));
+            
+            const today = new Date();
+            const monthStart = format(startOfMonth(today), 'yyyy-MM-dd');
+            const monthEnd = format(endOfMonth(today), 'yyyy-MM-dd');
+            const monthlyConfirmedQuery = query(
+                collection(db, "transactions"), 
+                where("status", "==", "confirmed"),
+                where("date", ">=", monthStart),
+                where("date", "<=", monthEnd)
+            );
+
+            const [teachersSnap, gradesSnap, allConfirmedSnap, monthlyConfirmedSnap] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "salaryGrades")),
-                getDocs(confirmedTransactionsQuery)
+                getDocs(allConfirmedQuery),
+                getDocs(monthlyConfirmedQuery),
             ]);
 
+            // Calculate overall income
+            const allTimeIncome = allConfirmedSnap.docs.reduce((sum, doc) => sum + doc.data().amount, 0);
+            setTotalIncome(allTimeIncome);
+            
+            // Calculate monthly income breakdown
+            const monthlyBreakdown: MonthlyIncomeByMethod = { cash: 0, click: 0, transfer: 0, terminal: 0 };
+            monthlyConfirmedSnap.docs.forEach(doc => {
+                const transaction = doc.data() as Transaction;
+                monthlyBreakdown[transaction.paymentMethod] += transaction.amount;
+            });
+            setMonthlyIncomeByMethod(monthlyBreakdown);
+
+            // Calculate expenses
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const salaryGrades = gradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
-            const confirmedTransactions = confirmedTransactionsSnap.docs.map(doc => doc.data() as Transaction);
-
-            const income = confirmedTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-            setTotalIncome(income);
-            
             const expenses = teachers.reduce((sum, teacher) => {
                 const grade = salaryGrades.find(g => g.id === teacher.salaryGradeId);
                 return sum + (grade?.rate ? grade.rate * 80 : 2_000_000); // Placeholder: 80 lessons/month
             }, 0);
             setTotalExpenses(expenses);
 
-            setNetProfit(income - expenses);
+            setNetProfit(allTimeIncome - expenses);
 
         } catch (error) {
             console.error("Error fetching financial data:", error);
@@ -103,6 +130,8 @@ export default function TreasuryPage() {
     const unsubscribeSnapshot = onSnapshot(transactionsQuery, (snapshot) => {
         const fetchedTransactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Transaction));
         setTransactions(fetchedTransactions);
+    }, (error) => {
+        console.error("Error listening to transactions:", error);
     });
     
     return () => unsubscribeSnapshot();
@@ -156,6 +185,19 @@ export default function TreasuryPage() {
             valueSize="text-2xl"
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Joriy oy tushumlari</CardTitle>
+          <CardDescription>Ushbu oyda to'lov usullari bo'yicha tasdiqlangan tushumlar.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <StatCard title="Naqd" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.cash.toLocaleString('uz-UZ')} so'm`} icon={HandCoins} />
+            <StatCard title="Click" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.click.toLocaleString('uz-UZ')} so'm`} icon={Smartphone} />
+            <StatCard title="Terminal" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.terminal.toLocaleString('uz-UZ')} so'm`} icon={WalletCards} />
+            <StatCard title="O'tkazma" value={isLoading ? <Skeleton className="h-6 w-24"/> : `${monthlyIncomeByMethod.transfer.toLocaleString('uz-UZ')} so'm`} icon={Landmark} />
+        </CardContent>
+      </Card>
 
        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
@@ -245,3 +287,5 @@ export default function TreasuryPage() {
     </div>
   );
 }
+
+    
