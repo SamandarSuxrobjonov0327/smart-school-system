@@ -120,12 +120,16 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
               {waitingList.map((student) => (
                 <CommandItem
                   key={student.id}
-                  onSelect={() => handleSelectStudent(student.id)}
+                  value={`${student.firstName} ${student.lastName} ${student.dateOfBirth}`}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    handleSelectStudent(student.id);
+                  }}
                   className="flex items-center gap-3 cursor-pointer"
                 >
                   <Checkbox
                     checked={selectedStudentIds.includes(student.id)}
-                    onCheckedChange={() => handleSelectStudent(student.id)}
+                    aria-label={`Select ${student.firstName}`}
                   />
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={student.avatarUrl} alt={student.firstName} />
@@ -152,4 +156,3 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
     </Dialog>
   );
 }
-
