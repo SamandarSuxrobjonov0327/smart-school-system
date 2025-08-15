@@ -199,91 +199,86 @@ export default function TreasuryPage() {
         </CardContent>
       </Card>
 
-       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle>To'lovlar tarixi</CardTitle>
-                        <CardDescription>Tanlangan sana uchun barcha to'lovlar.</CardDescription>
-                    </div>
-                     <Popover>
-                        <PopoverTrigger asChild>
-                        <Button
-                            variant={"outline"}
-                            className="w-[280px] justify-start text-left font-normal"
-                        >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {format(selectedDate, "PPP")}
-                        </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                        <Calendar
-                            mode="single"
-                            selected={selectedDate}
-                            onSelect={(date) => setSelectedDate(date || new Date())}
-                            initialFocus
-                        />
-                        </PopoverContent>
-                    </Popover>
-                </CardHeader>
-                <CardContent>
-                    <TransactionsList 
-                        transactions={transactions} 
-                        isLoading={isLoading}
-                        onTransactionConfirmed={handleTransactionChange}
-                    />
-                </CardContent>
-            </Card>
-        </div>
-        <div className="lg:col-span-1">
-            <Card className="h-full flex flex-col">
-                <CardHeader className="flex flex-row items-start gap-4">
-                    <div className="p-2 bg-primary/10 rounded-full border border-primary/20">
-                        <Bot className="w-6 h-6 text-primary" />
-                    </div>
-                    <div>
-                        <CardTitle>AI Moliyaviy Yordamchi</CardTitle>
-                        <CardDescription>Moliyaviy qarorlar qabul qilishda yordam.</CardDescription>
-                    </div>
-                </CardHeader>
-                <CardContent className="flex-grow flex flex-col gap-4">
-                     <div className="p-4 bg-muted/50 rounded-lg text-sm text-muted-foreground flex-grow min-h-[150px] space-y-4 overflow-y-auto">
-                        <p className="font-semibold text-foreground mb-2">Suhbat tarixi:</p>
-                        {conversation.length === 0 ? (
-                            <p><span className="font-bold text-primary">AI:</span> Hozircha bo'sh joy... Suhbatni boshlang.</p>
-                        ) : (
-                            conversation.map((turn, index) => (
-                                <p key={index}>
-                                    <span className={turn.speaker === 'user' ? "font-bold" : "font-bold text-primary"}>
-                                        {turn.speaker === 'user' ? "Siz: " : "AI: "}
-                                    </span>
-                                    {turn.text}
-                                </p>
-                            ))
-                        )}
-                         {isAiLoading && <p><span className="font-bold text-primary">AI: </span>Yozmoqda...</p>}
-                    </div>
-                    <Textarea 
-                        placeholder="Masalan: Qaysi o'qituvchining ish samaradorligi yuqori?"
-                        value={aiQuery}
-                        onChange={(e) => setAiQuery(e.target.value)}
-                        disabled={isAiLoading}
-                    />
-                </CardContent>
-                <CardFooter>
-                    <Button className="w-full" onClick={handleAskAI} disabled={isAiLoading}>
-                        {isAiLoading ? "O'ylanmoqda..." : (
-                            <>
-                                <Wand2 className="mr-2 h-4 w-4" />
-                                Savol yuborish
-                            </>
-                        )}
-                    </Button>
-                </CardFooter>
-            </Card>
-        </div>
-      </div>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+                <CardTitle>To'lovlar tarixi</CardTitle>
+                <CardDescription>Tanlangan sana uchun barcha to'lovlar.</CardDescription>
+            </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                <Button
+                    variant={"outline"}
+                    className="w-[280px] justify-start text-left font-normal"
+                >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {format(selectedDate, "PPP")}
+                </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => setSelectedDate(date || new Date())}
+                    initialFocus
+                />
+                </PopoverContent>
+            </Popover>
+        </CardHeader>
+        <CardContent>
+            <TransactionsList 
+                transactions={transactions} 
+                isLoading={isLoading}
+                onTransactionConfirmed={handleTransactionChange}
+            />
+        </CardContent>
+      </Card>
+
+      <Card className="h-full flex flex-col">
+        <CardHeader className="flex flex-row items-start gap-4">
+            <div className="p-2 bg-primary/10 rounded-full border border-primary/20">
+                <Bot className="w-6 h-6 text-primary" />
+            </div>
+            <div>
+                <CardTitle>AI Moliyaviy Yordamchi</CardTitle>
+                <CardDescription>Moliyaviy qarorlar qabul qilishda yordam.</CardDescription>
+            </div>
+        </CardHeader>
+        <CardContent className="flex-grow flex flex-col gap-4">
+              <div className="p-4 bg-muted/50 rounded-lg text-sm text-muted-foreground flex-grow min-h-[150px] space-y-4 overflow-y-auto">
+                <p className="font-semibold text-foreground mb-2">Suhbat tarixi:</p>
+                {conversation.length === 0 ? (
+                    <p><span className="font-bold text-primary">AI:</span> Hozircha bo'sh joy... Suhbatni boshlang.</p>
+                ) : (
+                    conversation.map((turn, index) => (
+                        <p key={index}>
+                            <span className={turn.speaker === 'user' ? "font-bold" : "font-bold text-primary"}>
+                                {turn.speaker === 'user' ? "Siz: " : "AI: "}
+                            </span>
+                            {turn.text}
+                        </p>
+                    ))
+                )}
+                  {isAiLoading && <p><span className="font-bold text-primary">AI: </span>Yozmoqda...</p>}
+            </div>
+            <Textarea 
+                placeholder="Masalan: Qaysi o'qituvchining ish samaradorligi yuqori?"
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+                disabled={isAiLoading}
+            />
+        </CardContent>
+        <CardFooter>
+            <Button className="w-full" onClick={handleAskAI} disabled={isAiLoading}>
+                {isAiLoading ? "O'ylanmoqda..." : (
+                    <>
+                        <Wand2 className="mr-2 h-4 w-4" />
+                        Savol yuborish
+                    </>
+                )}
+            </Button>
+        </CardFooter>
+      </Card>
     </div>
   );
 }
