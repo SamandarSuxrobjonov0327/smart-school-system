@@ -42,6 +42,7 @@ export type Student = {
   phoneNumbers: string[];
   address?: string;
   parentEmail?: string;
+  balance?: number;
 };
 
 export type Class = {

@@ -163,5 +163,12 @@
     "table_header_level": "Уровень",
     "table_header_grade_name": "Название категории",
     "table_header_rate_per_lesson": "Ставка (за ученика/урок)",
-    "add_new_grade_button": "Добавить новую категорию"
+    "add_new_grade_button": "Добавить новую категорию",
+
+    "payments_title": "Платежи",
+    "student_balances_title": "Балансы студентов",
+    "student_balances_description": "Список всех студентов и их текущие платежные балансы.",
+    "search_student_placeholder": "Поиск по имени студента...",
+    "table_header_class": "Класс",
+    "table_header_balance": "Баланс"
 }

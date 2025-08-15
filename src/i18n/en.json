@@ -163,5 +163,12 @@
     "table_header_level": "Level",
     "table_header_grade_name": "Grade Name",
     "table_header_rate_per_lesson": "Rate (per student/lesson)",
-    "add_new_grade_button": "Add New Grade"
+    "add_new_grade_button": "Add New Grade",
+
+    "payments_title": "Payments",
+    "student_balances_title": "Student Balances",
+    "student_balances_description": "A list of all students and their current payment balances.",
+    "search_student_placeholder": "Search by student name...",
+    "table_header_class": "Class",
+    "table_header_balance": "Balance"
 }

@@ -163,5 +163,12 @@
     "table_header_level": "Daraja",
     "table_header_grade_name": "Daraja nomi",
     "table_header_rate_per_lesson": "Stavka (o'quvchi/dars uchun)",
-    "add_new_grade_button": "Yangi daraja qo'shish"
+    "add_new_grade_button": "Yangi daraja qo'shish",
+
+    "payments_title": "To'lovlar",
+    "student_balances_title": "O'quvchilar hisobi",
+    "student_balances_description": "Barcha o'quvchilar va ularning joriy to'lov balanslari ro'yxati.",
+    "search_student_placeholder": "O'quvchi ismi bo'yicha qidirish...",
+    "table_header_class": "Sinf",
+    "table_header_balance": "Balans"
 }
