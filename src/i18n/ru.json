@@ -169,5 +169,17 @@
     "payments_expected": "Ожидаемая сумма",
     "payments_collected": "Собранная сумма",
     "payments_remaining": "Оставшаяся сумма",
-    "view_details_button": "Посмотреть детали"
+    "view_details_button": "Посмотреть детали",
+    "payment_details_title": "Детали платежей: {className}",
+    "back_to_payments_button": "Назад к платежам",
+    "monthly_fee_overview_title": "Обзор ежемесячной платы",
+    "monthly_fee_overview_description": "Статус оплаты студентов за {month}.",
+    "table_header_student": "Студент",
+    "table_header_status": "Статус",
+    "table_header_monthly_fee": "Ежемесячная плата",
+    "table_header_paid_amount": "Оплаченная сумма",
+    "table_header_remaining_debt": "Оставшийся долг",
+    "payment_status_paid": "Оплачено",
+    "payment_status_unpaid": "Не оплачено",
+    "payment_status_partial": "Частично"
 }

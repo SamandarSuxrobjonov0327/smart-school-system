@@ -169,5 +169,17 @@
     "payments_expected": "Kutilayotgan summa",
     "payments_collected": "Yig'ilgan summa",
     "payments_remaining": "Qolgan summa",
-    "view_details_button": "Batafsil ko'rish"
+    "view_details_button": "Batafsil ko'rish",
+    "payment_details_title": "To'lovlar Tafsilotlari: {className}",
+    "back_to_payments_button": "To'lovlar bo'limiga qaytish",
+    "monthly_fee_overview_title": "Oylik To'lovlar Sharhi",
+    "monthly_fee_overview_description": "{month} oyi uchun o'quvchilarning to'lov holati.",
+    "table_header_student": "O'quvchi",
+    "table_header_status": "Holati",
+    "table_header_monthly_fee": "Oylik To'lov",
+    "table_header_paid_amount": "To'langan Summa",
+    "table_header_remaining_debt": "Qolgan Qarz",
+    "payment_status_paid": "To'langan",
+    "payment_status_unpaid": "To'lanmagan",
+    "payment_status_partial": "Qisman to'langan"
 }

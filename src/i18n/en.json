@@ -169,5 +169,17 @@
     "payments_expected": "Expected Total",
     "payments_collected": "Collected Total",
     "payments_remaining": "Remaining Total",
-    "view_details_button": "View Details"
+    "view_details_button": "View Details",
+    "payment_details_title": "Payment Details: {className}",
+    "back_to_payments_button": "Back to Payments",
+    "monthly_fee_overview_title": "Monthly Fee Overview",
+    "monthly_fee_overview_description": "Student payment status for {month}.",
+    "table_header_student": "Student",
+    "table_header_status": "Status",
+    "table_header_monthly_fee": "Monthly Fee",
+    "table_header_paid_amount": "Paid Amount",
+    "table_header_remaining_debt": "Remaining Debt",
+    "payment_status_paid": "Paid",
+    "payment_status_unpaid": "Unpaid",
+    "payment_status_partial": "Partial"
 }
