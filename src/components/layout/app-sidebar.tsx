@@ -3,7 +3,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardUser } from "lucide-react"
 import { useState, useEffect } from "react"
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
@@ -144,6 +144,8 @@ export function AppSidebar() {
       items: [
           { href: "/payroll", label: "sidebar_payroll", icon: Banknote },
           { href: "/kitchen-schedule", label: "sidebar_kitchen", icon: ChefHat },
+          { href: "/payments", label: "sidebar_payments", icon: CreditCard },
+          { href: "/admissions", label: "sidebar_admissions", icon: ClipboardUser },
       ]
     },
     { href: "/settings", label: "sidebar_settings", icon: Settings },

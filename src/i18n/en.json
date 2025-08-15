@@ -30,6 +30,8 @@
     "sidebar_operational": "Operational",
     "sidebar_payroll": "Payroll",
     "sidebar_kitchen": "Kitchen Schedule",
+    "sidebar_payments": "Payments",
+    "sidebar_admissions": "Admissions",
     "sidebar_settings": "Settings",
 
     "search_placeholder": "Search...",
