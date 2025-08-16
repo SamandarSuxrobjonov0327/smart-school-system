@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { createNotification } from "@/ai/flows/create-notification";
 
 
 const timeSlots = [
@@ -47,6 +48,7 @@ export default function TeacherDashboardPage() {
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<TimetableEntry[]>([]);
+    const [notifiedMissedLessons, setNotifiedMissedLessons] = useState<string[]>([]);
 
     const handleCloseAttendanceSheet = () => {
         setSelectedAttendance(null);
@@ -139,7 +141,6 @@ export default function TeacherDashboardPage() {
                                         }
                                         totalSalary += presentStudentCount * rate;
                                     } else {
-                                        // Check if lesson is in the past for today
                                         const lessonTime = timeSlots[lesson.period - 1];
                                         const [hour, minute] = lessonTime.split(':').map(Number);
                                         const lessonDateTime = new Date(day);
@@ -147,6 +148,17 @@ export default function TeacherDashboardPage() {
 
                                         if (isBefore(lessonDateTime, new Date()) && format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')) {
                                             newMissedLessons.push(lesson);
+                                            
+                                            const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
+                                            if (!notifiedMissedLessons.includes(notificationId)) {
+                                                const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
+                                                createNotification({
+                                                    title: 'AI Tomonidan Belgilangan Davomat',
+                                                    description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi. Iltimos, tekshiring.`,
+                                                    type: 'alert'
+                                                });
+                                                setNotifiedMissedLessons(prev => [...prev, notificationId]);
+                                            }
                                         }
                                     }
                                 }
@@ -175,7 +187,7 @@ export default function TeacherDashboardPage() {
              clearInterval(timer);
              unsubscribe();
         }
-    }, []);
+    }, [notifiedMissedLessons]);
 
     const getTimetableEntry = (day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);

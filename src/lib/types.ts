@@ -82,7 +82,7 @@ export type Notification = {
   id: string;
   title: string;
   description: string;
-  createdAt: string;
+  createdAt: string | Timestamp;
   read: boolean;
   type: 'alert' | 'info' | 'request';
 }

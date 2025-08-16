@@ -1,6 +1,9 @@
 
 "use client";
 import { Bell, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,10 +17,28 @@ import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 import { ThemeToggle } from "./theme-toggle";
 import { LanguageToggle } from "./language-toggle";
 import { useTranslation } from "@/hooks/use-translation";
+import { db, auth } from "@/lib/firebase";
 
 
 export function Header() {
   const { t } = useTranslation();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            const q = query(collection(db, "notifications"), where("read", "==", false));
+            const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                setUnreadCount(snapshot.size);
+            });
+            return () => unsubscribeSnapshot();
+        } else {
+            setUnreadCount(0);
+        }
+    });
+    return () => unsubscribeAuth();
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
         <SidebarTrigger className="md:hidden"/>
@@ -35,8 +56,14 @@ export function Header() {
         <ThemeToggle />
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
+                <Button variant="ghost" size="icon" className="rounded-full relative">
                     <Bell className="h-5 w-5" />
+                    {unreadCount > 0 && (
+                        <span className="absolute top-1 right-1 flex h-3 w-3">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-3 w-3 bg-primary/90 text-primary-foreground text-[8px] items-center justify-center">{unreadCount}</span>
+                        </span>
+                    )}
                     <span className="sr-only">Toggle notifications</span>
                 </Button>
             </PopoverTrigger>

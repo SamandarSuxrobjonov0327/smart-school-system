@@ -2,14 +2,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where, getCountFromServer } from "firebase/firestore";
+import { collection, getDocs, query, where, getCountFromServer, onSnapshot } from "firebase/firestore";
 import { Users, ClipboardCheck, AlertTriangle } from "lucide-react";
 import { format } from 'date-fns';
 import { onAuthStateChanged, User } from "firebase/auth";
 
 import { db, auth } from "@/lib/firebase";
-import type { Student, Teacher, AttendanceRecord } from "@/lib/types";
-import { mockNotifications } from "@/lib/mock-data";
+import type { Student, Teacher, AttendanceRecord, Notification } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { AttendanceChart } from "@/components/dashboard/attendance-chart";
@@ -27,9 +26,8 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [presentStudents, setPresentStudents] = useState(0);
   const [attendancePercentage, setAttendancePercentage] = useState(0);
+  const [pendingActions, setPendingActions] = useState(0);
   const { t } = useTranslation();
-
-  const pendingActions = mockNotifications.filter(n => !n.read && n.type === 'alert').length;
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -93,6 +91,14 @@ export default function DashboardPage() {
         };
 
         fetchData();
+
+        const notificationsQuery = query(collection(db, "notifications"), where("read", "==", false), where("type", "==", "alert"));
+        const unsubscribeNotifications = onSnapshot(notificationsQuery, (snapshot) => {
+            setPendingActions(snapshot.size);
+        });
+        
+        return () => unsubscribeNotifications();
+
       } else {
         setIsLoading(false);
       }
@@ -116,7 +122,7 @@ export default function DashboardPage() {
           icon={ClipboardCheck} 
           description={t('attendance_description')}
         />
-        <StatCard title={t('pending_actions')} value={pendingActions.toString()} icon={AlertTriangle} description={t('pending_actions_description')}/>
+        <StatCard title={t('pending_actions')} value={isLoading ? <Skeleton className="h-6 w-12"/> : pendingActions.toString()} icon={AlertTriangle} description={t('pending_actions_description')}/>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
