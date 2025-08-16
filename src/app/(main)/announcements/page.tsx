@@ -1,0 +1,306 @@
+
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { collection, getDocs, addDoc, serverTimestamp, query } from "firebase/firestore";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Megaphone, Users, User, X } from "lucide-react";
+
+import { db } from "@/lib/firebase";
+import type { Teacher, Student } from "@/lib/types";
+import { PageHeader } from "@/components/page-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+
+type TargetAudience = "all_teachers" | "all_parents" | "specific_teachers" | "specific_parents";
+
+const announcementSchema = z.object({
+  title: z.string().min(1, "Sarlavha kiritilishi shart."),
+  message: z.string().min(1, "Xabar matni bo'sh bo'lishi mumkin emas."),
+  audience: z.string().min(1, "Auditoriya tanlanishi shart."),
+});
+
+type AnnouncementFormData = z.infer<typeof announcementSchema>;
+
+export default function AnnouncementsPage() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [selectedTeachers, setSelectedTeachers] = useState<Teacher[]>([]);
+  const [selectedStudents, setSelectedStudents] = useState<Student[]>([]);
+
+  const { toast } = useToast();
+
+  const form = useForm<AnnouncementFormData>({
+    resolver: zodResolver(announcementSchema),
+  });
+  const watchedAudience = form.watch("audience") as TargetAudience | undefined;
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [teachersSnap, studentsSnap] = await Promise.all([
+        getDocs(query(collection(db, "teachers"))),
+        getDocs(query(collection(db, "students"))),
+      ]);
+      setTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+      setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ variant: "destructive", title: "Ma'lumotlarni yuklashda xatolik!" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+  
+  const handleSelectTeacher = (teacher: Teacher) => {
+    setSelectedTeachers(prev => 
+        prev.find(t => t.id === teacher.id) 
+        ? prev.filter(t => t.id !== teacher.id) 
+        : [...prev, teacher]
+    );
+  };
+  
+  const handleSelectStudent = (student: Student) => {
+    setSelectedStudents(prev => 
+        prev.find(s => s.id === student.id) 
+        ? prev.filter(s => s.id !== student.id) 
+        : [...prev, student]
+    );
+  };
+
+  const onSubmit = async (data: AnnouncementFormData) => {
+    setIsSending(true);
+
+    let targetRole: 'teacher' | 'parent' | 'all' = 'all';
+    let targetUserIds: string[] = [];
+
+    switch(data.audience) {
+        case 'all_teachers':
+            targetRole = 'teacher';
+            break;
+        case 'all_parents':
+            targetRole = 'parent';
+            break;
+        case 'specific_teachers':
+            targetRole = 'teacher';
+            targetUserIds = selectedTeachers.map(t => t.id);
+            if (targetUserIds.length === 0) {
+                 toast({ variant: "destructive", title: "O'qituvchi tanlanmagan!", description: "Iltimos, kamida bitta o'qituvchi tanlang."});
+                 setIsSending(false);
+                 return;
+            }
+            break;
+        case 'specific_parents':
+             targetRole = 'parent';
+             // Here we assume student parent is a user, but we don't have parent UIDs.
+             // This needs a more robust user model. For now, we'll store student IDs.
+             targetUserIds = selectedStudents.map(s => s.id); 
+             if (targetUserIds.length === 0) {
+                 toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
+                 setIsSending(false);
+                 return;
+            }
+            break;
+    }
+
+    try {
+        await addDoc(collection(db, "announcements"), {
+            title: data.title,
+            message: data.message,
+            targetRole: targetRole,
+            targetUserIds: targetUserIds,
+            createdAt: serverTimestamp(),
+            sentBy: "admin" // or auth.currentUser.uid
+        });
+
+        toast({
+            title: "Xabar yuborildi!",
+            description: "Sizning e'loningiz tanlangan auditoriyaga muvaffaqiyatli yuborildi."
+        });
+        form.reset();
+        setSelectedTeachers([]);
+        setSelectedStudents([]);
+
+    } catch (error) {
+        console.error("Error sending announcement:", error);
+        toast({ variant: "destructive", title: "Xatolik!", description: "E'lon yuborishda xatolik yuz berdi." });
+    } finally {
+        setIsSending(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader title="E'lonlar va Xabarlar" />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Yangi Xabar Yuborish</CardTitle>
+          <CardDescription>
+            Maktab hamjamiyatiga (o'qituvchilar yoki ota-onalarga) e'lonlar yuboring.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                     <FormField
+                        control={form.control}
+                        name="audience"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Qabul qiluvchi</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Auditoriyani tanlang..." />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    <SelectItem value="all_teachers">Barcha o'qituvchilarga</SelectItem>
+                                    <SelectItem value="all_parents">Barcha ota-onalarga</SelectItem>
+                                    <SelectItem value="specific_teachers">Tanlangan o'qituvchilarga</SelectItem>
+                                    <SelectItem value="specific_parents">Tanlangan o'quvchilarning ota-onalariga</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="title"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Sarlavha</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Masalan: Muhim E'lon" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </div>
+               
+                {isLoading && (watchedAudience === 'specific_teachers' || watchedAudience === 'specific_parents') && (
+                     <Skeleton className="h-48 w-full" />
+                )}
+
+                {!isLoading && watchedAudience === 'specific_teachers' && (
+                    <div>
+                        <FormLabel>O'qituvchilarni tanlang</FormLabel>
+                         <Command className="rounded-lg border shadow-md mt-2">
+                            <CommandInput placeholder="O'qituvchini qidirish..." />
+                            <CommandList>
+                                <CommandEmpty>O'qituvchi topilmadi.</CommandEmpty>
+                                <CommandGroup className="max-h-48 overflow-y-auto">
+                                {teachers.map((teacher) => (
+                                    <CommandItem
+                                        key={teacher.id}
+                                        value={`${teacher.firstName} ${teacher.lastName}`}
+                                        onSelect={() => handleSelectTeacher(teacher)}
+                                        className="cursor-pointer"
+                                    >
+                                       <div className="mr-2 h-4 w-4 rounded-sm border flex items-center justify-center">
+                                            {selectedTeachers.some(t => t.id === teacher.id) && <div className="h-2 w-2 rounded-sm bg-primary" />}
+                                       </div>
+                                       <span>{teacher.firstName} {teacher.lastName}</span>
+                                    </CommandItem>
+                                ))}
+                                </CommandGroup>
+                            </CommandList>
+                        </Command>
+                        <div className="pt-2 flex flex-wrap gap-1">
+                            {selectedTeachers.map(t => (
+                                <Badge key={t.id} variant="secondary">
+                                    {t.firstName} {t.lastName}
+                                    <button onClick={() => handleSelectTeacher(t)} className="ml-1 rounded-full p-0.5 hover:bg-destructive/20"><X className="h-3 w-3"/></button>
+                                </Badge>
+                            ))}
+                        </div>
+                    </div>
+                )}
+                
+                 {!isLoading && watchedAudience === 'specific_parents' && (
+                     <div>
+                        <FormLabel>O'quvchilarni tanlang (xabar ularning ota-onasiga yuboriladi)</FormLabel>
+                         <Command className="rounded-lg border shadow-md mt-2">
+                            <CommandInput placeholder="O'quvchini qidirish..." />
+                            <CommandList>
+                                <CommandEmpty>O'quvchi topilmadi.</CommandEmpty>
+                                <CommandGroup className="max-h-48 overflow-y-auto">
+                                {students.map((student) => (
+                                    <CommandItem
+                                        key={student.id}
+                                        value={`${student.firstName} ${student.lastName}`}
+                                        onSelect={() => handleSelectStudent(student)}
+                                        className="cursor-pointer"
+                                    >
+                                       <div className="mr-2 h-4 w-4 rounded-sm border flex items-center justify-center">
+                                            {selectedStudents.some(s => s.id === student.id) && <div className="h-2 w-2 rounded-sm bg-primary" />}
+                                       </div>
+                                       <span>{student.firstName} {student.lastName}</span>
+                                    </CommandItem>
+                                ))}
+                                </CommandGroup>
+                            </CommandList>
+                        </Command>
+                         <div className="pt-2 flex flex-wrap gap-1">
+                            {selectedStudents.map(s => (
+                                <Badge key={s.id} variant="secondary">
+                                    {s.firstName} {s.lastName}
+                                    <button onClick={() => handleSelectStudent(s)} className="ml-1 rounded-full p-0.5 hover:bg-destructive/20"><X className="h-3 w-3"/></button>
+                                </Badge>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+
+                <FormField
+                    control={form.control}
+                    name="message"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Xabar Matni</FormLabel>
+                        <FormControl>
+                            <Textarea
+                            placeholder="Hurmatli ota-onalar..."
+                            className="min-h-[120px]"
+                            {...field}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={isSending}>
+                        <Megaphone className="mr-2 h-4 w-4" />
+                        {isSending ? "Yuborilmoqda..." : "Xabarni Yuborish"}
+                    </Button>
+                </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
