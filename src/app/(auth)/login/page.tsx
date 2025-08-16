@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link"
-import { School } from "lucide-react"
+import { School, Eye, EyeOff } from "lucide-react"
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
@@ -34,6 +34,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('teacher');
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const router = useRouter();
   const { toast } = useToast();
@@ -111,13 +112,27 @@ export default function LoginPage() {
                     {t('forgot_password_link')}
                   </Link>
                 </div>
-                <Input 
-                  id="password" 
-                  type="password" 
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="relative">
+                  <Input 
+                    id="password" 
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                    <span className="sr-only">
+                      {showPassword ? "Parolni yashirish" : "Parolni ko'rsatish"}
+                    </span>
+                  </Button>
+                </div>
               </div>
               <div className="grid gap-2">
                   <Label htmlFor="role">{t('role_label')}</Label>
