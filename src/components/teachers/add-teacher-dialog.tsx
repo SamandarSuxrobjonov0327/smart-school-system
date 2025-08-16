@@ -26,6 +26,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,7 +46,6 @@ const teacherSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
   lastName: z.string().min(1, "Familiya kiritilishi shart"),
   email: z.string().email("Yaroqli email manzilini kiriting"),
-  password: z.string().min(6, "Parol kamida 6 belgidan iborat bo'lishi kerak"),
   dateOfBirth: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/, "Sana kk.oo.yyyy formatida bo'lishi kerak"),
   phoneNumbers: z.string().min(1, "Telefon raqam kiritilishi shart"),
   subjects: z.string().min(1, "Fan kiritilishi shart"),
@@ -73,7 +73,6 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
       firstName: "",
       lastName: "",
       email: "",
-      password: "",
       dateOfBirth: "",
       phoneNumbers: "",
       subjects: "",
@@ -99,8 +98,9 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
   const onSubmit = async (data: TeacherFormData) => {
     setIsSubmitting(true);
     try {
-      // 1. Create user in Firebase Authentication
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      // 1. Create user in Firebase Authentication with password from DoB
+      const password = data.dateOfBirth.replace(/\./g, '');
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, password);
       const user = userCredential.user;
 
       // 2. Save teacher data to Firestore with the same UID
@@ -203,19 +203,6 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
             />
              <FormField
               control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Vaqtinchalik Parol</FormLabel>
-                  <FormControl>
-                    <Input type="password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
               name="dateOfBirth"
               render={({ field }) => (
                 <FormItem>
@@ -227,6 +214,9 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
                       onChange={(e) => handleDateInputChange(e, field.onChange)}
                      />
                   </FormControl>
+                  <FormDescription>
+                    Parol avtomatik tarzda tug'ilgan kundan olinadi (masalan: 25121990).
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -324,3 +314,5 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
     </Dialog>
   );
 }
+
+    

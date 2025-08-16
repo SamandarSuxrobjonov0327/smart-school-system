@@ -48,9 +48,11 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
     
     setIsLoading(true);
     try {
-        // Since we don't store the password, we reconstruct it from the DoB
-        // This assumes the DoB format in Firestore is "YYYY-MM-DD"
-        const passwordFromDob = format(new Date(selectedTeacher.dateOfBirth), 'ddMMyyyy');
+        // Since the password is now standardized to be the DoB, we reconstruct it.
+        // Teacher DoB format in Firestore is "YYYY-MM-DD"
+        // The password format is ddMMyyyy
+        const dobAsDate = parse(selectedTeacher.dateOfBirth, 'yyyy-MM-dd', new Date());
+        const passwordFromDob = format(dobAsDate, 'ddMMyyyy');
 
         await signInWithEmailAndPassword(auth, selectedTeacher.email, passwordFromDob);
         toast({
@@ -58,7 +60,7 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
             description: `${selectedTeacher.firstName} ${selectedTeacher.lastName} akkauntiga o'tildi.`,
         });
         onOpenChange(false);
-        // It might be necessary to reload the page to reflect the new user's permissions
+        // It's necessary to reload the page to reflect the new user's permissions
         window.location.reload(); 
     } catch (error) {
         console.error(error);
@@ -129,3 +131,5 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
     </Dialog>
   );
 }
+
+    
