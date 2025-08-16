@@ -47,9 +47,13 @@ export default function ClassDetailsPage() {
         if (typeof classId !== 'string') return;
         
         try {
-            // Fetch user role (simplified)
-            const idTokenResult = await currentUser.getIdTokenResult();
-            setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
+            // Fetch user role
+            if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
+                setUserRole('admin');
+            } else {
+                const idTokenResult = await currentUser.getIdTokenResult();
+                setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
+            }
 
             const classDocRef = doc(db, "classes", classId);
             const [classDocSnap, allClassesSnapshot] = await Promise.all([
