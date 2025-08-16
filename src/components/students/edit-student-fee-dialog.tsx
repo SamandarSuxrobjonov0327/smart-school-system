@@ -38,7 +38,7 @@ const feeSchema = z.object({
     discountAmount: z.coerce.number().min(0).optional(),
 }).refine(data => {
     if (data.hasDiscount) {
-        return data.discountPercentage !== undefined || data.discountAmount !== undefined;
+        return (data.discountPercentage !== undefined && data.discountPercentage >= 0) || (data.discountAmount !== undefined && data.discountAmount >= 0);
     }
     return true;
 }, {
@@ -68,6 +68,17 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
     },
   });
+  
+  useEffect(() => {
+      if(isOpen) {
+          form.reset({
+            baseFee: student.baseFee ?? student.monthlyFee ?? 0,
+            hasDiscount: !!student.discountType,
+            discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
+            discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
+          });
+      }
+  }, [isOpen, student, form]);
 
   const watchHasDiscount = form.watch("hasDiscount");
   const watchBaseFee = form.watch("baseFee");
