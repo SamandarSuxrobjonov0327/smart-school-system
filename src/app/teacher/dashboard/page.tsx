@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
@@ -43,22 +43,22 @@ export default function TeacherDashboardPage() {
     const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
     const [teacherRate, setTeacherRate] = useState(0);
     
-    // For attendance
     const [now, setNow] = useState<Date | null>(null);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<TimetableEntry[]>([]);
-    const [notifiedMissedLessons, setNotifiedMissedLessons] = useState<string[]>([]);
+    
+    // Use a ref to track notified lessons to avoid useEffect dependency issues
+    const notifiedLessonsRef = useRef<string[]>([]);
 
     const handleCloseAttendanceSheet = () => {
         setSelectedAttendance(null);
-        setLiveLessonSalary(0); // Reset live salary when sheet is closed
+        setLiveLessonSalary(0); 
     };
 
     useEffect(() => {
-        // Set date on mount to avoid hydration mismatch
         setNow(new Date());
-        const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
+        const timer = setInterval(() => setNow(new Date()), 60000); 
 
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             setUser(currentUser);
@@ -72,7 +72,6 @@ export default function TeacherDashboardPage() {
                         const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                         setTeacherData(teacher);
 
-                        // Fetch all necessary data in parallel
                         const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap] = await Promise.all([
                             getDocs(collection(db, "classes")),
                             getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
@@ -94,10 +93,9 @@ export default function TeacherDashboardPage() {
                         const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                         setTimetable(teacherTimetable);
                         
-                        // --- Salary & Missed Lessons Calculation ---
                         const today = new Date();
                         const startDate = startOfMonth(today);
-                        const endDate = today; // up to today
+                        const endDate = today;
                         
                         const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
                         const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
@@ -145,18 +143,18 @@ export default function TeacherDashboardPage() {
                                         }
                                         totalSalary += presentStudentCount * rate;
                                     } else if (isBefore(lessonDateTime, new Date())) {
-                                        // Lesson has passed and no attendance was saved
                                         const isAlreadyMissed = newMissedLessons.some(ml => 
                                             ml.day === lesson.day && 
                                             ml.period === lesson.period && 
-                                            ml.classId === lesson.classId
+                                            ml.classId === lesson.classId &&
+                                            ml.subject === lesson.subject
                                         );
                                         if (!isAlreadyMissed) {
                                             newMissedLessons.push(lesson);
                                         }
                                         
                                         const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
-                                        if (!notifiedMissedLessons.includes(notificationId)) {
+                                        if (!notifiedLessonsRef.current.includes(notificationId)) {
                                             const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
                                             createNotification({
                                                 title: 'O\'z vaqtida olinmagan davomat',
@@ -170,7 +168,7 @@ export default function TeacherDashboardPage() {
                                                     subject: lesson.subject,
                                                 }
                                             });
-                                            setNotifiedMissedLessons(prev => [...prev, notificationId]);
+                                            notifiedLessonsRef.current.push(notificationId);
                                         }
                                     }
                                 }
@@ -178,11 +176,7 @@ export default function TeacherDashboardPage() {
                             setCurrentMonthSalary(totalSalary);
                             setMissedLessons(newMissedLessons);
                         }
-                        // --- End Calculation ---
-
-
                     } else {
-                        // Handle case where user is not in teachers collection
                         setTeacherData(null);
                     }
                 } catch (error) {
@@ -199,7 +193,7 @@ export default function TeacherDashboardPage() {
              clearInterval(timer);
              unsubscribe();
         }
-    }, [notifiedMissedLessons]);
+    }, []);
 
     const getTimetableEntry = (day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);
@@ -220,7 +214,7 @@ export default function TeacherDashboardPage() {
         lessonStartTime.setHours(startHour, startMinute, 0, 0);
     
         const lessonEndTime = new Date(lessonStartTime);
-        lessonEndTime.setMinutes(lessonStartTime.getMinutes() + 45); // Assuming 45 min lesson
+        lessonEndTime.setMinutes(lessonStartTime.getMinutes() + 45); 
     
         return now >= lessonStartTime && now < lessonEndTime;
     };
