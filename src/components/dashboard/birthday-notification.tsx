@@ -77,6 +77,11 @@ export function BirthdayNotification() {
             context: '7-B sinfi',
             isCurrentUser: false,
         });
+         allBirthdayPeople.push({
+            name: 'Iqboljon Sanginov',
+            context: 'Matematika o\'qituvchisi',
+            isCurrentUser: currentUser?.email === 'Iqboljon@gmail.com',
+        });
         // END TEST CODE
         
         setBirthdayPeople(allBirthdayPeople);
