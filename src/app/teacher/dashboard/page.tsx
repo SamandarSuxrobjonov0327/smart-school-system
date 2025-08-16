@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { BookOpen, Edit, School, User as UserIcon, Users, XCircle } from "lucide-react";
+import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle } from "lucide-react";
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, TimetableEntry, Student } from "@/lib/types";
+import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,6 +27,8 @@ const timeSlots = [
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 
 export default function TeacherDashboardPage() {
     const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -35,6 +38,7 @@ export default function TeacherDashboardPage() {
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
     
     // For attendance
     const [now, setNow] = useState<Date | null>(null);
@@ -57,10 +61,12 @@ export default function TeacherDashboardPage() {
                         const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                         setTeacherData(teacher);
 
-                        const [classesSnap, timetableSnap, studentsSnap] = await Promise.all([
+                        // Fetch all necessary data in parallel
+                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap] = await Promise.all([
                             getDocs(collection(db, "classes")),
                             getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
                             getDocs(collection(db, "students")),
+                            getDocs(collection(db, "salaryGrades")),
                         ]);
                         
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
@@ -74,7 +80,64 @@ export default function TeacherDashboardPage() {
                             setMyClassStudentCount(studentCount);
                         }
 
-                        setTimetable(timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry)));
+                        const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
+                        setTimetable(teacherTimetable);
+                        
+                        // --- Salary Calculation ---
+                        const today = new Date();
+                        const startDate = startOfMonth(today);
+                        const endDate = today; // up to today
+                        
+                        const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+                        const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                        const rate = teacherGrade?.rate || 0;
+
+                        if (rate > 0 && teacherTimetable.length > 0) {
+                            const attendanceQuery = query(
+                                collection(db, "attendance"), 
+                                where("date", ">=", format(startDate, 'yyyy-MM-dd')),
+                                where("date", "<=", format(endDate, 'yyyy-MM-dd'))
+                            );
+                            const attendanceSnap = await getDocs(attendanceQuery);
+                            const attendanceByDate: Record<string, AttendanceRecord[]> = {};
+                            attendanceSnap.docs.forEach(doc => {
+                                const data = doc.data() as AttendanceRecord;
+                                if (!attendanceByDate[data.date]) {
+                                    attendanceByDate[data.date] = [];
+                                }
+                                attendanceByDate[data.date].push(data);
+                            });
+
+                            let totalSalary = 0;
+                            const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
+
+                            for (const day of monthDays) {
+                                const dayName = dayMap[getDay(day)];
+                                const dateString = format(day, 'yyyy-MM-dd');
+                                const dayAttendanceRecords = attendanceByDate[dateString] || [];
+                                const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
+
+                                for (const lesson of teacherLessonsForDay) {
+                                    const attendanceRecord = dayAttendanceRecords.find(ar => ar.classId === lesson.classId);
+                                    if (!attendanceRecord) continue;
+                                    
+                                    const studentIds = Object.keys(attendanceRecord.records);
+                                    if (studentIds.length === 0) continue;
+                                    
+                                    let presentStudentCount = 0;
+                                    for (const studentId of studentIds) {
+                                        const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
+                                        if (status === 'present' || status === 'late') {
+                                            presentStudentCount++;
+                                        }
+                                    }
+                                    totalSalary += presentStudentCount * rate;
+                                }
+                            }
+                            setCurrentMonthSalary(totalSalary);
+                        }
+                        // --- End Salary Calculation ---
+
 
                     } else {
                         // Handle case where user is not in teachers collection
@@ -184,9 +247,27 @@ export default function TeacherDashboardPage() {
                         </div>
                     </CardContent>
                 </Card>
+                
+                 <Card className="lg:col-span-1">
+                    <CardHeader>
+                        <CardTitle>Joriy oy uchun maosh</CardTitle>
+                        <CardDescription>Hisoblangan summa davomatga bog'liq.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex items-center gap-4 p-4 rounded-lg border bg-secondary">
+                            <div className="p-3 bg-primary/10 rounded-lg">
+                                    <Banknote className="h-8 w-8 text-primary" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-muted-foreground">Hisoblangan</p>
+                                <p className="text-2xl font-bold">{currentMonthSalary.toLocaleString('uz-UZ')} so'm</p>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
 
                 {myClass && (
-                    <Card className="lg:col-span-2">
+                    <Card className="lg:col-span-1">
                         <CardHeader>
                             <CardTitle>Mening sinfim</CardTitle>
                              <CardDescription>Siz sinf rahbari sifatida biriktirilgan sinf ma'lumotlari.</CardDescription>
@@ -301,3 +382,4 @@ export default function TeacherDashboardPage() {
     );
 
     
+
