@@ -18,6 +18,11 @@ export function BirthdayNotification() {
   useEffect(() => {
     const fetchBirthdays = async () => {
       try {
+        // FOR TESTING PURPOSES: Always show a birthday notification
+        setBirthdayPeople(["Ali Valiyev", "Olim Tursunov"]);
+        
+        /*
+        // REAL LOGIC (commented out for testing)
         const [studentsSnap, teachersSnap] = await Promise.all([
           getDocs(collection(db, "students")),
           getDocs(collection(db, "teachers"))
@@ -41,6 +46,7 @@ export function BirthdayNotification() {
         ];
         
         setBirthdayPeople(names);
+        */
 
       } catch (error) {
         console.error("Error fetching birthday data:", error);
