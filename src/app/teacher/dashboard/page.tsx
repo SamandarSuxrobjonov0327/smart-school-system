@@ -37,13 +37,14 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-type MissedLessonWithStatus = TimetableEntry & { date: Date, exceptionGranted: boolean };
+type MissedLessonWithStatus = TimetableEntry & { date: Date; exceptionGranted: boolean; potentialSalary: number; };
 
 export default function TeacherDashboardPage() {
     const [user, setUser] = useState<FirebaseUser | null>(null);
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [myClass, setMyClass] = useState<Class | null>(null);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
+    const [students, setStudents] = useState<Student[]>([]);
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -89,11 +90,14 @@ export default function TeacherDashboardPage() {
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
                         setAllClasses(classesData);
 
+                        const studentsData = studentsSnap.docs.map(d => d.data() as Student);
+                        setStudents(studentsData);
+
                         const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
                         setMyClass(teacherClass);
 
                         if(teacherClass) {
-                            const studentCount = studentsSnap.docs.filter(d => d.data().classId === teacherClass.id).length;
+                            const studentCount = studentsData.filter(s => s.classId === teacherClass.id).length;
                             setMyClassStudentCount(studentCount);
                         }
 
@@ -157,6 +161,10 @@ export default function TeacherDashboardPage() {
                                                    tData.studentName.includes(lesson.subject) &&
                                                    tData.studentName.includes(teacher.id)
                                         });
+                                        
+                                        const studentCountInClass = studentsData.filter(s => s.classId === lesson.classId).length;
+                                        const potentialSalary = studentCountInClass * rate;
+
 
                                         const isAlreadyMissed = newMissedLessons.some(ml => 
                                             ml.day === lesson.day && 
@@ -167,7 +175,7 @@ export default function TeacherDashboardPage() {
                                         );
 
                                         if (!isAlreadyMissed) {
-                                            newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException });
+                                            newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException, potentialSalary });
                                         }
                                         
                                         const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
@@ -241,6 +249,11 @@ export default function TeacherDashboardPage() {
             setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
         }
     }
+    
+     const totalMissedSalary = missedLessons
+        .filter(l => !l.exceptionGranted)
+        .reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
+
 
     if (isLoading) {
         return (
@@ -409,13 +422,15 @@ export default function TeacherDashboardPage() {
                 <Collapsible className="w-full">
                      <Card>
                         <CollapsibleTrigger asChild>
-                           <div className="flex w-full items-center justify-between cursor-pointer p-6">
+                           <div className="flex w-full items-center justify-between cursor-pointer p-6 group">
                                 <div className="flex flex-col items-start">
                                     <CardTitle>Maosh hisoblanmagan darslar</CardTitle>
                                     <CardDescription>Quyidagi darslar uchun o'z vaqtida davomat olinmagan.</CardDescription>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                     <Badge variant="destructive">{missedLessons.length}</Badge>
+                                     <Badge variant="destructive">
+                                        {missedLessons.length} dars / -{totalMissedSalary.toLocaleString('uz-UZ')} so'm
+                                     </Badge>
                                      <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                                 </div>
                            </div>
@@ -441,7 +456,7 @@ export default function TeacherDashboardPage() {
                                             ) : (
                                                 <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-md">
                                                     <AlertTriangle className="h-4 w-4" />
-                                                    <span>Maosh hisoblanmadi</span>
+                                                    <span>Maosh hisoblanmadi (-{lesson.potentialSalary.toLocaleString('uz-UZ')} so'm)</span>
                                                 </div>
                                             )}
                                         </div>
@@ -482,3 +497,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
