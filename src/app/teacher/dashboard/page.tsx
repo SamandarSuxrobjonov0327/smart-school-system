@@ -101,6 +101,11 @@ export default function TeacherDashboardPage() {
     };
 
     const isCurrentLesson = (day: string, periodIndex: number) => {
+        // Temporary for testing: Make Monday's first lesson always active
+        if (day === "Monday" && periodIndex === 0) {
+            return true;
+        }
+
         if (!now) return false;
 
         const dayName = daysOfWeek[now.getDay()];
@@ -249,7 +254,7 @@ export default function TeacherDashboardPage() {
                                                         <div className="flex items-center gap-2">
                                                             <BookOpen className="h-4 w-4 text-muted-foreground" />
                                                             <div className="flex flex-col">
-                                                                <span className="font-medium">{entry.subject}</span>
+                                                                <span className="font-medium">{capitalizeWords(entry.subject)}</span>
                                                                 <span className="text-xs text-muted-foreground">
                                                                     {allClasses.find(c=>c.id === entry.classId)?.name}
                                                                 </span>
