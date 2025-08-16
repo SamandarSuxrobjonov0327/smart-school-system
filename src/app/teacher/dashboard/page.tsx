@@ -5,7 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle } from "lucide-react";
+import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown } from "lucide-react";
 import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow } from 'date-fns';
 import { uz } from 'date-fns/locale';
 
@@ -22,6 +22,11 @@ import { capitalizeWords, cn } from "@/lib/utils";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { createNotification } from "@/ai/flows/create-notification";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 
 
 const timeSlots = [
@@ -139,7 +144,7 @@ export default function TeacherDashboardPage() {
                                         let presentStudentCount = 0;
                                         for (const studentId of studentIds) {
                                             const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
-                                            if (status === 'present' || 'late') {
+                                            if (status === 'present' || status === 'late') {
                                                 presentStudentCount++;
                                             }
                                         }
@@ -156,8 +161,11 @@ export default function TeacherDashboardPage() {
                                         const isAlreadyMissed = newMissedLessons.some(ml => 
                                             ml.day === lesson.day && 
                                             ml.period === lesson.period &&
-                                            isEqual(ml.date, day)
+                                            isEqual(ml.date, day) &&
+                                            ml.subject === lesson.subject &&
+                                            ml.classId === lesson.classId
                                         );
+
                                         if (!isAlreadyMissed) {
                                             newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException });
                                         }
@@ -398,39 +406,51 @@ export default function TeacherDashboardPage() {
             </Card>
 
             {missedLessons.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Maosh hisoblanmagan darslar</CardTitle>
-                        <CardDescription>Quyidagi darslar uchun o'z vaqtida davomat olinmagan.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            {missedLessons.map(lesson => (
-                                <div key={`${lesson.day}-${lesson.period}-${lesson.date.toISOString()}`} className="flex items-center justify-between p-3 border rounded-lg">
-                                    <div>
-                                        <p className="font-semibold">
-                                            {capitalizeWords(lesson.subject)} ({allClasses.find(c => c.id === lesson.classId)?.name})
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            {format(lesson.date, 'dd MMMM, EEEE', { locale: uz })}, {lesson.period}-soat
-                                        </p>
-                                    </div>
-                                    {lesson.exceptionGranted ? (
-                                        <div className="flex items-center gap-2 text-xs text-green-600 bg-green-100 dark:bg-green-900/50 p-2 rounded-md">
-                                            <CheckCircle className="h-4 w-4" />
-                                            <span>Admin tomonidan istisno qilingan</span>
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-md">
-                                            <AlertTriangle className="h-4 w-4" />
-                                            <span>Maosh hisoblanmadi</span>
-                                        </div>
-                                    )}
+                <Collapsible className="w-full">
+                     <Card>
+                        <CollapsibleTrigger asChild>
+                           <div className="flex w-full items-center justify-between cursor-pointer p-6">
+                                <div className="flex flex-col items-start">
+                                    <CardTitle>Maosh hisoblanmagan darslar</CardTitle>
+                                    <CardDescription>Quyidagi darslar uchun o'z vaqtida davomat olinmagan.</CardDescription>
                                 </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
+                                <div className="flex items-center gap-2">
+                                     <Badge variant="destructive">{missedLessons.length}</Badge>
+                                     <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                                </div>
+                           </div>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                            <CardContent>
+                                <div className="space-y-4">
+                                    {missedLessons.map(lesson => (
+                                        <div key={`${lesson.day}-${lesson.period}-${lesson.date.toISOString()}-${lesson.subject}-${lesson.classId}`} className="flex items-center justify-between p-3 border rounded-lg">
+                                            <div>
+                                                <p className="font-semibold">
+                                                    {capitalizeWords(lesson.subject)} ({allClasses.find(c => c.id === lesson.classId)?.name})
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    {format(lesson.date, 'dd MMMM, EEEE', { locale: uz })}, {lesson.period}-soat
+                                                </p>
+                                            </div>
+                                            {lesson.exceptionGranted ? (
+                                                <div className="flex items-center gap-2 text-xs text-green-600 bg-green-100 dark:bg-green-900/50 p-2 rounded-md">
+                                                    <CheckCircle className="h-4 w-4" />
+                                                    <span>Admin tomonidan istisno qilingan</span>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-md">
+                                                    <AlertTriangle className="h-4 w-4" />
+                                                    <span>Maosh hisoblanmadi</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </CollapsibleContent>
+                    </Card>
+                </Collapsible>
             )}
 
             {selectedAttendance && (
