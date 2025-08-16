@@ -105,16 +105,21 @@ export function AppSidebar() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
         setUser(currentUser);
         if (currentUser) {
-            const token = await currentUser.getIdTokenResult();
             const teacherData = await getTeachers();
             setTeachers(teacherData);
-
-            if (token.claims.admin) {
+            
+            // Hardcoded admin check
+            if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
                 setUserRole('admin');
-            } else if (teacherData.some(t => t.id === currentUser.uid)) {
-                setUserRole('teacher');
             } else {
-                 setUserRole('parent');
+                const token = await currentUser.getIdTokenResult();
+                if (token.claims.admin) {
+                    setUserRole('admin');
+                } else if (teacherData.some(t => t.id === currentUser.uid)) {
+                    setUserRole('teacher');
+                } else {
+                     setUserRole('parent');
+                }
             }
         } else {
             setTeachers([]);
