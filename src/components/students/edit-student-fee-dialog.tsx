@@ -76,11 +76,26 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   
   useEffect(() => {
       if(isOpen) {
+          const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
+          let discountAmount, discountPercentage;
+
+          if (student.discountType === 'amount') {
+              discountAmount = student.discountValue;
+              if (baseFee > 0) {
+                discountPercentage = parseFloat((( (student.discountValue || 0) / baseFee) * 100).toFixed(2));
+              }
+          } else if (student.discountType === 'percentage') {
+              discountPercentage = student.discountValue;
+              if (baseFee > 0) {
+                 discountAmount = Math.round((baseFee * (student.discountValue || 0)) / 100);
+              }
+          }
+
           form.reset({
-            baseFee: student.baseFee ?? student.monthlyFee ?? 0,
+            baseFee: baseFee,
             hasDiscount: !!student.discountType,
-            discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
-            discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
+            discountPercentage: discountPercentage,
+            discountAmount: discountAmount,
             hasDormitory: student.hasDormitory ?? false,
             dormitoryFee: student.dormitoryFee ?? 300000,
           });
@@ -90,16 +105,20 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const watchHasDiscount = form.watch("hasDiscount");
   const watchHasDormitory = form.watch("hasDormitory");
   const watchBaseFee = form.watch("baseFee");
-  const watchDiscountPercentage = form.watch("discountPercentage");
-  const watchDiscountAmount = form.watch("discountAmount");
-  const watchDormitoryFee = form.watch("dormitoryFee");
 
   useEffect(() => {
     if (!watchHasDiscount) {
       form.setValue("discountPercentage", undefined);
       form.setValue("discountAmount", undefined);
+    } else {
+        // Recalculate if discount is enabled
+        const percentage = form.getValues("discountPercentage");
+        if (percentage !== undefined) {
+             const amount = (watchBaseFee * percentage) / 100;
+             form.setValue("discountAmount", Math.round(amount));
+        }
     }
-  }, [watchHasDiscount, form]);
+  }, [watchHasDiscount, watchBaseFee, form]);
 
   const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const percentage = parseFloat(e.target.value);
@@ -128,16 +147,24 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     try {
       const studentRef = doc(db, "students", student.id);
       
-      let finalFee = data.baseFee;
+      let finalFee = data.baseFee || 0;
       let discountType: 'percentage' | 'amount' | null = null;
       let discountValue = 0;
 
       if (data.hasDiscount) {
         const discountAmount = data.discountAmount ?? 0;
+        const discountPercentage = data.discountPercentage ?? 0;
+
         if (discountAmount > 0) {
             finalFee -= discountAmount;
-            discountType = 'amount'; // For simplicity, always store as amount
-            discountValue = discountAmount;
+            // Let's decide what to save. Storing both is also an option, but for now let's prefer percentage
+            if (discountPercentage > 0) {
+                discountType = 'percentage';
+                discountValue = discountPercentage;
+            } else {
+                discountType = 'amount';
+                discountValue = discountAmount;
+            }
         }
       }
       
@@ -173,12 +200,18 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   };
   
   const calculateFinalFee = () => {
-    let finalFee = watchBaseFee || 0;
-    if(watchHasDiscount) {
-        finalFee -= watchDiscountAmount || 0;
+    const baseFee = form.getValues("baseFee") || 0;
+    const hasDiscount = form.getValues("hasDiscount");
+    const discountAmount = form.getValues("discountAmount") || 0;
+    const hasDormitory = form.getValues("hasDormitory");
+    const dormitoryFee = form.getValues("dormitoryFee") || 0;
+
+    let finalFee = baseFee;
+    if(hasDiscount) {
+        finalFee -= discountAmount;
     }
-    if(watchHasDormitory) {
-        finalFee += watchDormitoryFee || 0;
+    if(hasDormitory) {
+        finalFee += dormitoryFee;
     }
     return finalFee;
   }
@@ -287,7 +320,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
                         <FormItem>
                         <FormLabel>Yotoqxona uchun to'lov</FormLabel>
                         <FormControl>
-                            <Input type="number" placeholder="300000" {...field} value={field.value ?? ''} />
+                            <Input type="number" placeholder="300000" {...field} value={field.value ?? 0} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>
