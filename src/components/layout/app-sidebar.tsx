@@ -108,7 +108,6 @@ export function AppSidebar() {
             const teacherData = await getTeachers();
             setTeachers(teacherData);
             
-            // Hardcoded admin check
             if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
                 setUserRole('admin');
             } else {
@@ -140,8 +139,8 @@ export function AppSidebar() {
   };
 
 
-  const menuItems = [
-    { href: "/", label: "sidebar_dashboard", icon: LayoutDashboard },
+  const adminMenuItems = [
+    { href: "/dashboard", label: "sidebar_dashboard", icon: LayoutDashboard },
     {
       label: "sidebar_academic",
       isCollapsible: true,
@@ -164,10 +163,19 @@ export function AppSidebar() {
       ]
     },
     { href: "/settings", label: "sidebar_settings", icon: Settings },
-  ]
+  ];
+
+  const teacherMenuItems = [
+      { href: "/teacher/dashboard", label: "sidebar_dashboard", icon: LayoutDashboard },
+      // Add more teacher-specific items here
+  ];
+
+  const menuItems = userRole === 'admin' ? adminMenuItems : teacherMenuItems;
 
   const isActive = (href: string) => {
-    return pathname === href
+    // Handle the case where the root path should also be active for /dashboard
+    if(href === '/dashboard') return pathname === href || pathname === '/';
+    return pathname.startsWith(href)
   }
   
   const handleLinkClick = () => {
@@ -251,10 +259,12 @@ export function AppSidebar() {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64 mb-2 ml-2" side="top" align="start">
-                <DropdownMenuItem onSelect={() => setIsSwitchAccountOpen(true)}>
-                    <UserCog className="mr-2 h-4 w-4" />
-                    <span>Akkauntni almashtirish</span>
-                </DropdownMenuItem>
+                {userRole === 'admin' && (
+                    <DropdownMenuItem onSelect={() => setIsSwitchAccountOpen(true)}>
+                        <UserCog className="mr-2 h-4 w-4" />
+                        <span>Akkauntni almashtirish</span>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />

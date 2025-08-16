@@ -53,8 +53,11 @@ export default function LoginPage() {
 
       if (role === 'parent') {
         router.push('/parent/dashboard');
-      } else {
-        router.push('/');
+      } else if (role === 'teacher') {
+        router.push('/teacher/dashboard');
+      }
+       else {
+        router.push('/dashboard');
       }
 
     } catch (error: any) {
@@ -123,7 +126,6 @@ export default function LoginPage() {
                           <SelectValue placeholder={t('select_role_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="admin">{t('role_admin')}</SelectItem>
                           <SelectItem value="teacher">{t('role_teacher')}</SelectItem>
                           <SelectItem value="parent">{t('role_parent')}</SelectItem>
                       </SelectContent>
