@@ -23,6 +23,7 @@ import type { Teacher } from "@/lib/types";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
+import { format, parse } from "date-fns";
 
 type SwitchAccountDialogProps = {
   isOpen: boolean;
@@ -32,23 +33,26 @@ type SwitchAccountDialogProps = {
 
 export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAccountDialogProps) {
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
   const handleSwitch = async () => {
-    if (!selectedTeacher || !password) {
+    if (!selectedTeacher) {
         toast({
             variant: "destructive",
             title: "Xatolik!",
-            description: "O'qituvchi tanlanmagan yoki parol kiritilmagan.",
+            description: "O'qituvchi tanlanmagan.",
         });
         return;
     }
     
     setIsLoading(true);
     try {
-        await signInWithEmailAndPassword(auth, selectedTeacher.email, password);
+        // Since we don't store the password, we reconstruct it from the DoB
+        // This assumes the DoB format in Firestore is "YYYY-MM-DD"
+        const passwordFromDob = format(new Date(selectedTeacher.dateOfBirth), 'ddMMyyyy');
+
+        await signInWithEmailAndPassword(auth, selectedTeacher.email, passwordFromDob);
         toast({
             title: "Muvaffaqiyatli!",
             description: `${selectedTeacher.firstName} ${selectedTeacher.lastName} akkauntiga o'tildi.`,
@@ -61,7 +65,7 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
         toast({
             variant: "destructive",
             title: "Xatolik!",
-            description: "Akkauntga o'tishda xatolik. Email yoki parol noto'g'ri.",
+            description: "Akkauntga o'tishda xatolik. O'qituvchining tug'ilgan sanasi parol sifatida to'g'ri kelmayotgan bo'lishi mumkin.",
         });
     } finally {
         setIsLoading(false);
@@ -69,12 +73,17 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+      onOpenChange(open);
+      if (!open) {
+        setSelectedTeacher(null);
+      }
+    }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Akkauntni almashtirish</DialogTitle>
           <DialogDescription>
-            Boshqa o'qituvchi nomidan kirish uchun tanlang va parolni kiriting.
+            Boshqa o'qituvchi nomidan kirish uchun ro'yxatdan tanlang.
           </DialogDescription>
         </DialogHeader>
         <Command className="rounded-lg border shadow-md">
@@ -106,19 +115,9 @@ export function SwitchAccountDialog({ isOpen, onOpenChange, teachers }: SwitchAc
           </CommandList>
         </Command>
         {selectedTeacher && (
-          <div className="mt-4">
-            <label htmlFor="password" className="text-sm font-medium">
-              {selectedTeacher.firstName} uchun parol
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              placeholder="Parolni kiriting"
-            />
-          </div>
+           <div className="mt-2 text-center text-sm text-muted-foreground">
+             <p><span className="font-semibold">{selectedTeacher.firstName} {selectedTeacher.lastName}</span> akkauntiga o'tish.</p>
+           </div>
         )}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Bekor qilish</Button>
