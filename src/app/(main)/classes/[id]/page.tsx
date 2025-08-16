@@ -5,8 +5,8 @@ import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, MoreHorizontal, User, Download } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
+import { ArrowLeft, MoreHorizontal, User, Download, FilePenLine } from "lucide-react";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import * as XLSX from "xlsx";
 
 import { db, auth } from "@/lib/firebase";
@@ -31,6 +31,7 @@ import { TransferStudentDialog } from "@/components/students/transfer-student-di
 import { AddFromWaitingListDialog } from "@/components/students/add-from-waiting-list-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
 export default function ClassDetailsPage() {
     const { id: classId } = useParams();
@@ -39,15 +40,17 @@ export default function ClassDetailsPage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [userRole, setUserRole] = useState<'admin' | 'other' | null>(null);
     const { t } = useTranslation();
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (currentUser: FirebaseUser) => {
         if (typeof classId !== 'string') return;
-        // Don't set loading to true here to avoid flickering on refetch
-        // setIsLoading(true);
-
+        
         try {
-            // Fetch Class and all classes
+            // Fetch user role (simplified)
+            const idTokenResult = await currentUser.getIdTokenResult();
+            setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
+
             const classDocRef = doc(db, "classes", classId);
             const [classDocSnap, allClassesSnapshot] = await Promise.all([
                 getDoc(classDocRef),
@@ -64,7 +67,6 @@ export default function ClassDetailsPage() {
             setAllClasses(allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
 
 
-            // Fetch Teacher
             if (currentClass.teacherId) {
                 const teacherDocRef = doc(db, "teachers", currentClass.teacherId);
                 const teacherDocSnap = await getDoc(teacherDocRef);
@@ -73,7 +75,6 @@ export default function ClassDetailsPage() {
                 }
             }
 
-            // Fetch Students
             const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
             const studentsSnapshot = await getDocs(studentsQuery);
             const studentsData = studentsSnapshot.docs.map(doc => {
@@ -107,7 +108,6 @@ export default function ClassDetailsPage() {
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "O'quvchilar");
         
-        // Auto-size columns
         const cols = Object.keys(dataToExport[0] || {}).map(key => ({
              wch: Math.max(20, ...dataToExport.map(row => (row[key as keyof typeof row] || '').toString().length))
         }));
@@ -120,9 +120,10 @@ export default function ClassDetailsPage() {
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user) {
-                fetchData();
+                fetchData(user);
             } else {
                 setIsLoading(false);
+                setUserRole(null);
             }
         });
         return () => unsubscribe();
@@ -207,7 +208,7 @@ export default function ClassDetailsPage() {
                                 {listDescription}
                             </CardDescription>
                         </div>
-                        <AddFromWaitingListDialog classId={classData.id} onStudentAdded={fetchData} />
+                        <AddFromWaitingListDialog classId={classData.id} onStudentAdded={() => fetchData(auth.currentUser!)} />
                      </div>
                 </CardHeader>
                 <CardContent>
@@ -251,14 +252,22 @@ export default function ClassDetailsPage() {
                                                 <ViewStudentDialog student={student}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_view')}</DropdownMenuItem>
                                                 </ViewStudentDialog>
-                                                <EditStudentDialog student={student} onStudentUpdated={fetchData}>
+                                                <EditStudentDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser!)}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                                 </EditStudentDialog>
-                                                <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={fetchData}>
+                                                <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={() => fetchData(auth.currentUser!)}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boshqa sinfga o'tkazish</DropdownMenuItem>
                                                 </TransferStudentDialog>
+                                                {userRole === 'admin' && (
+                                                    <EditStudentFeeDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser!)}>
+                                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                                            <FilePenLine className="mr-2 h-4 w-4" />
+                                                            To'lovni tahrirlash
+                                                        </DropdownMenuItem>
+                                                    </EditStudentFeeDialog>
+                                                )}
                                                 <DropdownMenuSeparator />
-                                                <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={fetchData}>
+                                                <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={() => fetchData(auth.currentUser!)}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
                                                 </DeleteStudentDialog>
                                             </DropdownMenuContent>

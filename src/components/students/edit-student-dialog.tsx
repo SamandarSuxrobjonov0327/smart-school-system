@@ -130,7 +130,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
         <DialogHeader>
           <DialogTitle>O'quvchi ma'lumotlarini tahrirlash</DialogTitle>
           <DialogDescription>
-            O'quvchining ma'lumotlarini o'zgartiring.
+            O'quvchining ma'lumotlarini o'zgartiring. To'lov ma'lumotlari alohida menyuda tahrirlanadi.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

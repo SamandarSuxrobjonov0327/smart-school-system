@@ -44,7 +44,10 @@ export type Student = {
   address?: string;
   parentEmail?: string;
   balance?: number;
-  monthlyFee?: number;
+  monthlyFee?: number; // Final fee after discount
+  baseFee?: number; // Fee before discount
+  discountType?: 'percentage' | 'amount' | null;
+  discountValue?: number;
 };
 
 export type Class = {
