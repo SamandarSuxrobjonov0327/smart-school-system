@@ -38,7 +38,7 @@ export default function TeacherDashboardPage() {
     
     // For attendance
     const [now, setNow] = useState<Date | null>(null);
-    const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date } | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
 
     useEffect(() => {
         // Set date on mount to avoid hydration mismatch
@@ -102,7 +102,7 @@ export default function TeacherDashboardPage() {
 
     const isCurrentLesson = (day: string, periodIndex: number) => {
         // Temporary for testing: Make Monday's first lesson always active
-        if (day === "Monday" && periodIndex === 0) {
+        if (process.env.NODE_ENV === 'development' && day === "Monday" && periodIndex === 0) {
             return true;
         }
 
@@ -127,7 +127,7 @@ export default function TeacherDashboardPage() {
     
     const handleLessonClick = (entry: TimetableEntry, isActive: boolean) => {
         if (isActive) {
-            setSelectedAttendance({ classId: entry.classId, date: new Date() });
+            setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
         }
     }
 
@@ -288,7 +288,11 @@ export default function TeacherDashboardPage() {
                          </Button>
                     </CardHeader>
                     <CardContent>
-                        <AttendanceSheet classId={selectedAttendance.classId} date={selectedAttendance.date} />
+                        <AttendanceSheet 
+                            classId={selectedAttendance.classId} 
+                            date={selectedAttendance.date}
+                            activePeriod={selectedAttendance.period}
+                         />
                     </CardContent>
                 </Card>
             )}

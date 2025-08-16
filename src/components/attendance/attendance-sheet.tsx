@@ -26,6 +26,7 @@ type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
 type AttendanceSheetProps = {
     classId: string;
     date: Date;
+    activePeriod?: number; // Period is 1-based index
 };
 
 const timeSlots = [
@@ -34,7 +35,7 @@ const timeSlots = [
 ];
 const NUM_PERIODS = timeSlots.length;
 
-export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
+export function AttendanceSheet({ classId, date, activePeriod }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [savedAttendance, setSavedAttendance] = useState<HourlyAttendanceState>({});
@@ -52,14 +53,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setCurrentUser(user);
             if (user) {
-                // In a real app, you'd get the role from custom claims or a 'users' collection
-                // For this prototype, we'll assume anyone logged in can be a teacher or admin.
-                // A simple check could be if their UID is in the teachers collection.
                 const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
                 if (teacherDoc.exists()) {
                     setUserRole("teacher");
                 } else {
-                    // This is a simplification. A real app would have a proper admin role system.
                     setUserRole("admin"); 
                 }
             } else {
@@ -138,8 +135,11 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
             const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
-            for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
-                studentStatuses[i] = status;
+            // If a single period is being managed, do not cascade the status
+            if(!activePeriod) {
+                for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
+                    studentStatuses[i] = status;
+                }
             }
 
             newAttendance[studentId] = studentStatuses;
@@ -186,13 +186,23 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         }
     };
 
-    const isEditable = () => {
+    const isEditable = (periodIndex?: number) => {
         if (userRole === 'admin') return true;
-        if (userRole === 'teacher' && Object.keys(savedAttendance).length === 0 && isToday) {
+        
+        // Teacher can only edit if it is for a specific active period on the same day
+        if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
+             return (periodIndex !== undefined && periodIndex === activePeriod -1);
+        }
+
+        // Teacher can edit full sheet only if it hasn't been saved yet for today
+        if (userRole === 'teacher' && isToday && Object.keys(savedAttendance).length === 0 && activePeriod === undefined) {
             return true;
         }
+        
         return false;
     }
+
+    const periodsToRender = activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i);
 
 
     if (isLoading) {
@@ -201,7 +211,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                 <TableHeader>
                     <TableRow>
                         <TableHead className="min-w-[200px]">Student</TableHead>
-                        {Array.from({ length: NUM_PERIODS }).map((_, i) => (
+                        {periodsToRender.map((i) => (
                              <TableHead key={i}><Skeleton className="h-5 w-20" /></TableHead>
                         ))}
                     </TableRow>
@@ -210,7 +220,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                     {Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i}>
                             <TableCell><Skeleton className="h-10 w-48" /></TableCell>
-                            {Array.from({ length: NUM_PERIODS }).map((_, j) => (
+                            {periodsToRender.map((j) => (
                                 <TableCell key={j}><Skeleton className="h-10 w-24" /></TableCell>
                             ))}
                         </TableRow>
@@ -226,7 +236,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
         <div className="border rounded-lg p-4">
             <h3 className="font-bold mb-4">{sheetTitle}</h3>
 
-            {!isEditable() && (
+            {!isEditable(activePeriod ? activePeriod - 1 : undefined) && !activePeriod && (
                  <Alert>
                     <Terminal className="h-4 w-4" />
                     <AlertTitle>Tahrirlash cheklangan</AlertTitle>
@@ -241,10 +251,10 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
-                            {timeSlots.map((slot, i) => (
+                            {periodsToRender.map((i) => (
                                 <TableHead key={i} className="text-center">
                                     <div>{t('period_label').replace('{period}', (i + 1).toString())}</div>
-                                    <div className="text-xs font-normal text-muted-foreground">{slot}</div>
+                                    <div className="text-xs font-normal text-muted-foreground">{timeSlots[i]}</div>
                                 </TableHead>
                             ))}
                         </TableRow>
@@ -263,13 +273,13 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                                         <span className="font-medium">{student.firstName} {student.lastName}</span>
                                     </div>
                                 </TableCell>
-                                {Array.from({ length: NUM_PERIODS }).map((_, i) => (
+                                {periodsToRender.map((i) => (
                                     <TableCell key={i}>
                                          <RadioGroup
                                             value={attendance[student.id]?.[i] || 'present'}
                                             onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
                                             className="flex justify-center gap-2"
-                                            disabled={!isEditable()}
+                                            disabled={!isEditable(i)}
                                         >
                                             <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
                                             <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
@@ -297,7 +307,7 @@ export function AttendanceSheet({ classId, date }: AttendanceSheetProps) {
                         <span className="text-sm text-muted-foreground">{t('status_late')}</span>
                     </div>
                 </div>
-                {isEditable() && (
+                {isEditable(activePeriod ? activePeriod -1 : undefined) && (
                     <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
                         {isSubmitting ? t('saving_button') : t('save_attendance_button')}
                     </Button>
