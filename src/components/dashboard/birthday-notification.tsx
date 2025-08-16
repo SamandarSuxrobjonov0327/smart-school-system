@@ -71,6 +71,14 @@ export function BirthdayNotification() {
           }))
         ];
         
+        // START TEST CODE
+        allBirthdayPeople.push({
+            name: 'Iqboljon Sanginov',
+            context: '7-B sinfi',
+            isCurrentUser: false,
+        });
+        // END TEST CODE
+        
         setBirthdayPeople(allBirthdayPeople);
 
       } catch (error) {
