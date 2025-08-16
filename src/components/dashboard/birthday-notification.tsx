@@ -71,19 +71,6 @@ export function BirthdayNotification() {
           }))
         ];
         
-        // START TEST CODE
-        allBirthdayPeople.push({
-            name: 'Iqboljon Sanginov',
-            context: '7-B sinfi',
-            isCurrentUser: false,
-        });
-         allBirthdayPeople.push({
-            name: 'Iqboljon Sanginov',
-            context: 'Matematika o\'qituvchisi',
-            isCurrentUser: currentUser?.email === 'Iqboljon@gmail.com',
-        });
-        // END TEST CODE
-        
         setBirthdayPeople(allBirthdayPeople);
 
       } catch (error) {
