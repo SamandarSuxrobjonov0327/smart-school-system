@@ -28,6 +28,7 @@ type AttendanceSheetProps = {
     date: Date;
     activePeriod?: number; // Period is 1-based index
     teacherRate?: number;
+    onSalaryUpdate?: (salary: number) => void;
 };
 
 const timeSlots = [
@@ -36,7 +37,7 @@ const timeSlots = [
 ];
 const NUM_PERIODS = timeSlots.length;
 
-export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0 }: AttendanceSheetProps) {
+export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, onSalaryUpdate }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [savedAttendance, setSavedAttendance] = useState<HourlyAttendanceState>({});
@@ -221,6 +222,12 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0 }
         return presentCount * teacherRate;
 
     }, [attendance, activePeriod, students, teacherRate]);
+
+    useEffect(() => {
+        if (onSalaryUpdate) {
+            onSalaryUpdate(lessonSalary);
+        }
+    }, [lessonSalary, onSalaryUpdate]);
 
 
     if (isLoading) {

@@ -44,6 +44,12 @@ export default function TeacherDashboardPage() {
     // For attendance
     const [now, setNow] = useState<Date | null>(null);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
+    const [liveLessonSalary, setLiveLessonSalary] = useState(0);
+
+    const handleCloseAttendanceSheet = () => {
+        setSelectedAttendance(null);
+        setLiveLessonSalary(0); // Reset live salary when sheet is closed
+    };
 
     useEffect(() => {
         // Set date on mount to avoid hydration mismatch
@@ -222,6 +228,8 @@ export default function TeacherDashboardPage() {
         )
     }
 
+    const totalDisplayedSalary = currentMonthSalary + liveLessonSalary;
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`} />
@@ -261,7 +269,7 @@ export default function TeacherDashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm text-muted-foreground">Hisoblangan</p>
-                                <p className="text-2xl font-bold">{currentMonthSalary.toLocaleString('uz-UZ')} so'm</p>
+                                <p className="text-2xl font-bold">{totalDisplayedSalary.toLocaleString('uz-UZ')} so'm</p>
                             </div>
                         </div>
                     </CardContent>
@@ -365,7 +373,7 @@ export default function TeacherDashboardPage() {
                                 {allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.
                             </CardDescription>
                          </div>
-                         <Button variant="ghost" size="icon" onClick={() => setSelectedAttendance(null)}>
+                         <Button variant="ghost" size="icon" onClick={handleCloseAttendanceSheet}>
                             <XCircle className="h-5 w-5"/>
                          </Button>
                     </CardHeader>
@@ -375,6 +383,7 @@ export default function TeacherDashboardPage() {
                             date={selectedAttendance.date}
                             activePeriod={selectedAttendance.period}
                             teacherRate={teacherRate}
+                            onSalaryUpdate={setLiveLessonSalary}
                          />
                     </CardContent>
                 </Card>
