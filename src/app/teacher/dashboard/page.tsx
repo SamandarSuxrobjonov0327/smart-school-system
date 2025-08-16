@@ -146,7 +146,14 @@ export default function TeacherDashboardPage() {
                                         totalSalary += presentStudentCount * rate;
                                     } else if (isBefore(lessonDateTime, new Date())) {
                                         // Lesson has passed and no attendance was saved
-                                        newMissedLessons.push(lesson);
+                                        const isAlreadyMissed = newMissedLessons.some(ml => 
+                                            ml.day === lesson.day && 
+                                            ml.period === lesson.period && 
+                                            ml.classId === lesson.classId
+                                        );
+                                        if (!isAlreadyMissed) {
+                                            newMissedLessons.push(lesson);
+                                        }
                                         
                                         const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
                                         if (!notifiedMissedLessons.includes(notificationId)) {
@@ -347,7 +354,7 @@ export default function TeacherDashboardPage() {
                                 Siz quyidagi dars(lar) vaqtida davomatni saqlamaganingiz uchun ular uchun maosh hisoblanmadi:
                                 <ul className="list-disc pl-5 mt-2">
                                     {missedLessons.map(lesson => (
-                                        <li key={`${lesson.day}-${lesson.period}`}>
+                                        <li key={`${lesson.day}-${lesson.period}-${lesson.subject}-${lesson.classId}`}>
                                             {lesson.day}, {lesson.period}-soat: <strong>{capitalizeWords(lesson.subject)}</strong> ({allClasses.find(c=>c.id === lesson.classId)?.name})
                                         </li>
                                     ))}
