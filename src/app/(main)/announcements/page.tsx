@@ -92,31 +92,42 @@ export default function AnnouncementsPage() {
   const onSubmit = async (data: AnnouncementFormData) => {
     setIsSending(true);
 
-    let targetRole: 'teacher' | 'parent' | 'all' = 'all';
-    let targetUserIds: string[] = [];
+    let payload: {
+        title: string;
+        message: string;
+        targetRole: 'teacher' | 'parent' | 'all';
+        targetUserIds: string[];
+        createdAt: any;
+        sentBy: string;
+    } = {
+        title: data.title,
+        message: data.message,
+        targetRole: 'all',
+        targetUserIds: [],
+        createdAt: serverTimestamp(),
+        sentBy: "admin" // or auth.currentUser.uid
+    };
 
     switch(data.audience) {
         case 'all_teachers':
-            targetRole = 'teacher';
+            payload.targetRole = 'teacher';
             break;
         case 'all_parents':
-            targetRole = 'parent';
+            payload.targetRole = 'parent';
             break;
         case 'specific_teachers':
-            targetRole = 'teacher';
-            targetUserIds = selectedTeachers.map(t => t.id);
-            if (targetUserIds.length === 0) {
+            payload.targetRole = 'teacher';
+            payload.targetUserIds = selectedTeachers.map(t => t.id);
+            if (payload.targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'qituvchi tanlanmagan!", description: "Iltimos, kamida bitta o'qituvchi tanlang."});
                  setIsSending(false);
                  return;
             }
             break;
         case 'specific_parents':
-             targetRole = 'parent';
-             // Here we assume student parent is a user, but we don't have parent UIDs.
-             // This needs a more robust user model. For now, we'll store student IDs.
-             targetUserIds = selectedStudents.map(s => s.id); 
-             if (targetUserIds.length === 0) {
+             payload.targetRole = 'parent';
+             payload.targetUserIds = selectedStudents.map(s => s.id); 
+             if (payload.targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
                  return;
@@ -125,14 +136,7 @@ export default function AnnouncementsPage() {
     }
 
     try {
-        await addDoc(collection(db, "announcements"), {
-            title: data.title,
-            message: data.message,
-            targetRole: targetRole,
-            targetUserIds: targetUserIds,
-            createdAt: serverTimestamp(),
-            sentBy: "admin" // or auth.currentUser.uid
-        });
+        await addDoc(collection(db, "announcements"), payload);
 
         toast({
             title: "Xabar yuborildi!",
