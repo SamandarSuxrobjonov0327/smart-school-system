@@ -37,6 +37,7 @@ import { useTranslation } from "@/hooks/use-translation"
 import type { Teacher } from "@/lib/types"
 import { collection, getDocs } from "firebase/firestore"
 import { SwitchAccountDialog } from "./switch-account-dialog"
+import { Badge } from "../ui/badge"
 
 async function getTeachers(): Promise<Teacher[]> {
     const teachersSnapshot = await getDocs(collection(db, "teachers"));
@@ -97,18 +98,27 @@ export function AppSidebar() {
   const [user, setUser] = useState<User | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [isSwitchAccountOpen, setIsSwitchAccountOpen] = useState(false);
+  const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
 
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
         setUser(currentUser);
         if (currentUser) {
-            // Fetch teachers only after user is authenticated
+            const token = await currentUser.getIdTokenResult();
             const teacherData = await getTeachers();
             setTeachers(teacherData);
+
+            if (token.claims.admin) {
+                setUserRole('admin');
+            } else if (teacherData.some(t => t.id === currentUser.uid)) {
+                setUserRole('teacher');
+            } else {
+                 setUserRole('parent');
+            }
         } else {
-            // Clear teachers if user is logged out
             setTeachers([]);
+            setUserRole(null);
         }
     });
 
@@ -118,7 +128,6 @@ export function AppSidebar() {
   const handleLogout = async () => {
       try {
           await signOut(auth);
-          // Redirect to login or home page after logout
           window.location.href = '/login';
       } catch (error) {
           console.error("Error signing out: ", error);
@@ -173,6 +182,23 @@ export function AppSidebar() {
     }
     return 'U';
   }
+  
+  const renderRoleBadge = () => {
+      if (!userRole) return null;
+      const roleText = {
+          admin: "Admin",
+          teacher: "O'qituvchi",
+          parent: "Ota-ona"
+      }[userRole];
+      
+      const variant = {
+          admin: 'destructive',
+          teacher: 'secondary',
+          parent: 'outline'
+      }[userRole] as "destructive" | "secondary" | "outline";
+      
+      return <Badge variant={variant}>{roleText}</Badge>
+  }
 
   return (
     <Sidebar>
@@ -211,8 +237,10 @@ export function AppSidebar() {
                         <AvatarFallback>{getAvatarFallback()}</AvatarFallback>
                     </Avatar>
                     <div className={cn('flex-grow text-left', state === 'collapsed' && 'hidden')}>
-                        <p className="font-semibold text-sm">{user?.displayName || 'Admin User'}</p>
-                        <p className="text-xs text-muted-foreground">{user?.email}</p>
+                        <p className="font-semibold text-sm truncate">{user?.displayName || user?.email || 'Foydalanuvchi'}</p>
+                        <div className="flex items-center gap-2">
+                           {renderRoleBadge()}
+                        </div>
                     </div>
                     <ChevronDown className={cn("w-4 h-4", state === 'collapsed' && 'hidden')} />
                 </Button>
