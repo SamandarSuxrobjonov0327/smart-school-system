@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { BookOpen, Edit, School, User as UserIcon, Users } from "lucide-react";
+import { BookOpen, Edit, School, User as UserIcon, Users, XCircle } from "lucide-react";
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, Class, TimetableEntry, Student } from "@/lib/types";
@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
+import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 
 
 const timeSlots = [
@@ -24,6 +25,7 @@ const timeSlots = [
     "12:50", "13:45", "14:40", "15:35"
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export default function TeacherDashboardPage() {
     const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -33,8 +35,16 @@ export default function TeacherDashboardPage() {
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    
+    // For attendance
+    const [now, setNow] = useState<Date | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date } | null>(null);
 
     useEffect(() => {
+        // Set date on mount to avoid hydration mismatch
+        setNow(new Date());
+        const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
+
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             setUser(currentUser);
             if (currentUser) {
@@ -79,12 +89,42 @@ export default function TeacherDashboardPage() {
                 setIsLoading(false);
             }
         });
-        return () => unsubscribe();
+
+        return () => {
+             clearInterval(timer);
+             unsubscribe();
+        }
     }, []);
 
     const getTimetableEntry = (day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);
     };
+
+    const isCurrentLesson = (day: string, periodIndex: number) => {
+        if (!now) return false;
+
+        const dayName = daysOfWeek[now.getDay()];
+        if (day !== dayName) return false;
+
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+
+        const [startHour, startMinute] = timeSlots[periodIndex].split(':').map(Number);
+        
+        const lessonStartTime = new Date(now);
+        lessonStartTime.setHours(startHour, startMinute, 0, 0);
+
+        const lessonEndTime = new Date(lessonStartTime);
+        lessonEndTime.setMinutes(lessonStartTime.getMinutes() + 45); // Assuming 45 min lesson
+
+        return now >= lessonStartTime && now < lessonEndTime;
+    }
+    
+    const handleLessonClick = (entry: TimetableEntry, isActive: boolean) => {
+        if (isActive) {
+            setSelectedAttendance({ classId: entry.classId, date: new Date() });
+        }
+    }
 
     if (isLoading) {
         return (
@@ -178,7 +218,7 @@ export default function TeacherDashboardPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Haftalik dars jadvalim</CardTitle>
-                    <CardDescription>Sizning bu haftadagi darslaringiz.</CardDescription>
+                    <CardDescription>Sizning bu haftadagi darslaringiz. Davomat olish uchun aktiv dars ustiga bosing.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="border rounded-lg overflow-auto">
@@ -195,8 +235,16 @@ export default function TeacherDashboardPage() {
                                         <TableCell className="font-semibold">{slot}</TableCell>
                                         {days.map(day => {
                                             const entry = getTimetableEntry(day, i + 1);
+                                            const isActive = isCurrentLesson(day, i);
                                             return (
-                                                <TableCell key={day}>
+                                                <TableCell 
+                                                    key={day}
+                                                    className={cn(
+                                                        entry && isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20",
+                                                        entry && !isActive && "opacity-70"
+                                                    )}
+                                                    onClick={() => entry && handleLessonClick(entry, isActive)}
+                                                >
                                                     {entry ? (
                                                         <div className="flex items-center gap-2">
                                                             <BookOpen className="h-4 w-4 text-muted-foreground" />
@@ -208,7 +256,7 @@ export default function TeacherDashboardPage() {
                                                             </div>
                                                         </div>
                                                     ) : (
-                                                        <span className="text-muted-foreground">-</span>
+                                                        <span className="text-muted-foreground text-center block">-</span>
                                                     )}
                                                 </TableCell>
                                             )
@@ -220,6 +268,27 @@ export default function TeacherDashboardPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            {selectedAttendance && (
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                         <div>
+                            <CardTitle>Davomat varaqasi</CardTitle>
+                            <CardDescription>
+                                {allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.
+                            </CardDescription>
+                         </div>
+                         <Button variant="ghost" size="icon" onClick={() => setSelectedAttendance(null)}>
+                            <XCircle className="h-5 w-5"/>
+                         </Button>
+                    </CardHeader>
+                    <CardContent>
+                        <AttendanceSheet classId={selectedAttendance.classId} date={selectedAttendance.date} />
+                    </CardContent>
+                </Card>
+            )}
+
         </div>
     );
-}
+
+    
