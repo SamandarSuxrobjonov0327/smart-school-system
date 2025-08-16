@@ -118,7 +118,7 @@ export default function TeacherDashboardPage() {
                             });
 
                             let totalSalary = 0;
-                            let newMissedLessons: TimetableEntry[] = [];
+                            const newMissedLessons: TimetableEntry[] = [];
                             const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
 
                             for (const day of monthDays) {
@@ -129,6 +129,10 @@ export default function TeacherDashboardPage() {
                                 for (const lesson of teacherLessonsForDay) {
                                     const attendanceRecord = attendanceByDate[dateString];
                                     const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
+                                    const lessonTime = timeSlots[lesson.period - 1];
+                                    const [hour, minute] = lessonTime.split(':').map(Number);
+                                    const lessonDateTime = new Date(day);
+                                    lessonDateTime.setHours(hour, minute, 0, 0);
 
                                     if(wasSaved) {
                                         const studentIds = Object.keys(attendanceRecord.records);
@@ -140,25 +144,26 @@ export default function TeacherDashboardPage() {
                                             }
                                         }
                                         totalSalary += presentStudentCount * rate;
-                                    } else {
-                                        const lessonTime = timeSlots[lesson.period - 1];
-                                        const [hour, minute] = lessonTime.split(':').map(Number);
-                                        const lessonDateTime = new Date(day);
-                                        lessonDateTime.setHours(hour, minute, 0, 0);
-
-                                        if (isBefore(lessonDateTime, new Date()) && format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')) {
-                                            newMissedLessons.push(lesson);
-                                            
-                                            const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
-                                            if (!notifiedMissedLessons.includes(notificationId)) {
-                                                const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
-                                                createNotification({
-                                                    title: 'AI Tomonidan Belgilangan Davomat',
-                                                    description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi. Iltimos, tekshiring.`,
-                                                    type: 'alert'
-                                                });
-                                                setNotifiedMissedLessons(prev => [...prev, notificationId]);
-                                            }
+                                    } else if (isBefore(lessonDateTime, new Date())) {
+                                        // Lesson has passed and no attendance was saved
+                                        newMissedLessons.push(lesson);
+                                        
+                                        const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
+                                        if (!notifiedMissedLessons.includes(notificationId)) {
+                                            const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
+                                            createNotification({
+                                                title: 'O\'z vaqtida olinmagan davomat',
+                                                description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi.`,
+                                                type: 'alert',
+                                                metadata: {
+                                                    teacherId: teacher.id,
+                                                    classId: lesson.classId,
+                                                    date: dateString,
+                                                    period: lesson.period,
+                                                    subject: lesson.subject,
+                                                }
+                                            });
+                                            setNotifiedMissedLessons(prev => [...prev, notificationId]);
                                         }
                                     }
                                 }
@@ -195,23 +200,23 @@ export default function TeacherDashboardPage() {
 
     const isCurrentLesson = (day: string, periodIndex: number) => {
         if (!now) return false;
-
+    
         const dayName = daysOfWeek[now.getDay()];
         if (day !== dayName) return false;
-
+    
         const currentHour = now.getHours();
         const currentMinute = now.getMinutes();
-
+    
         const [startHour, startMinute] = timeSlots[periodIndex].split(':').map(Number);
         
         const lessonStartTime = new Date(now);
         lessonStartTime.setHours(startHour, startMinute, 0, 0);
-
+    
         const lessonEndTime = new Date(lessonStartTime);
         lessonEndTime.setMinutes(lessonStartTime.getMinutes() + 45); // Assuming 45 min lesson
-
+    
         return now >= lessonStartTime && now < lessonEndTime;
-    }
+    };
     
     const handleLessonClick = (entry: TimetableEntry, isActive: boolean) => {
         if (isActive) {

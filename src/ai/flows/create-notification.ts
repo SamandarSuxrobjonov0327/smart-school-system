@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -16,6 +16,13 @@ const CreateNotificationInputSchema = z.object({
   title: z.string().describe('The title of the notification.'),
   description: z.string().describe('The detailed description of the notification.'),
   type: z.enum(['alert', 'info', 'request']).describe('The type of the notification, which affects its presentation.'),
+  metadata: z.object({
+      teacherId: z.string().optional(),
+      classId: z.string().optional(),
+      date: z.string().optional(), // YYYY-MM-DD
+      period: z.number().optional(),
+      subject: z.string().optional(),
+  }).optional()
 });
 export type CreateNotificationInput = z.infer<typeof CreateNotificationInputSchema>;
 

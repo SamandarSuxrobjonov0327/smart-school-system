@@ -85,6 +85,13 @@ export type Notification = {
   createdAt: string | Timestamp;
   read: boolean;
   type: 'alert' | 'info' | 'request';
+  metadata?: {
+    teacherId?: string;
+    classId?: string;
+    date?: string; // YYYY-MM-DD
+    period?: number;
+    subject?: string;
+  };
 }
 
 export type KitchenMenu = {
@@ -115,4 +122,5 @@ export type Transaction = {
     paymentMethod: 'cash' | 'click' | 'transfer' | 'terminal';
     receivedBy: 'admin' | 'director';
     createdAt: Timestamp;
+    type?: 'student_payment' | 'manual_salary_calculation';
 }
