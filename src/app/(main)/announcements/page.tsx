@@ -44,6 +44,11 @@ export default function AnnouncementsPage() {
 
   const form = useForm<AnnouncementFormData>({
     resolver: zodResolver(announcementSchema),
+    defaultValues: {
+      title: "",
+      message: "",
+      audience: "",
+    },
   });
   const watchedAudience = form.watch("audience") as TargetAudience | undefined;
 
@@ -166,7 +171,7 @@ export default function AnnouncementsPage() {
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Qabul qiluvchi</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Auditoriyani tanlang..." />
@@ -304,3 +309,5 @@ export default function AnnouncementsPage() {
     </div>
   );
 }
+
+    
