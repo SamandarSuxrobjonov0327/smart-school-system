@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle } from "lucide-react";
-import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual } from 'date-fns';
+import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle } from "lucide-react";
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord } from "@/lib/types";
@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
 const timeSlots = [
@@ -45,6 +46,7 @@ export default function TeacherDashboardPage() {
     const [now, setNow] = useState<Date | null>(null);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
+    const [missedLessons, setMissedLessons] = useState<TimetableEntry[]>([]);
 
     const handleCloseAttendanceSheet = () => {
         setSelectedAttendance(null);
@@ -90,7 +92,7 @@ export default function TeacherDashboardPage() {
                         const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                         setTimetable(teacherTimetable);
                         
-                        // --- Salary Calculation ---
+                        // --- Salary & Missed Lessons Calculation ---
                         const today = new Date();
                         const startDate = startOfMonth(today);
                         const endDate = today; // up to today
@@ -101,50 +103,58 @@ export default function TeacherDashboardPage() {
                         setTeacherRate(rate);
 
                         if (rate > 0 && teacherTimetable.length > 0) {
-                            const attendanceQuery = query(
+                             const attendanceQuery = query(
                                 collection(db, "attendance"), 
                                 where("date", ">=", format(startDate, 'yyyy-MM-dd')),
                                 where("date", "<=", format(endDate, 'yyyy-MM-dd'))
                             );
                             const attendanceSnap = await getDocs(attendanceQuery);
-                            const attendanceByDate: Record<string, AttendanceRecord[]> = {};
+                            const attendanceByDate: Record<string, AttendanceRecord> = {};
                             attendanceSnap.docs.forEach(doc => {
                                 const data = doc.data() as AttendanceRecord;
-                                if (!attendanceByDate[data.date]) {
-                                    attendanceByDate[data.date] = [];
-                                }
-                                attendanceByDate[data.date].push(data);
+                                attendanceByDate[data.date] = data;
                             });
 
                             let totalSalary = 0;
+                            let newMissedLessons: TimetableEntry[] = [];
                             const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
 
                             for (const day of monthDays) {
                                 const dayName = dayMap[getDay(day)];
                                 const dateString = format(day, 'yyyy-MM-dd');
-                                const dayAttendanceRecords = attendanceByDate[dateString] || [];
                                 const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
 
                                 for (const lesson of teacherLessonsForDay) {
-                                    const attendanceRecord = dayAttendanceRecords.find(ar => ar.classId === lesson.classId);
-                                    if (!attendanceRecord) continue;
-                                    
-                                    const studentIds = Object.keys(attendanceRecord.records);
-                                    if (studentIds.length === 0) continue;
-                                    
-                                    let presentStudentCount = 0;
-                                    for (const studentId of studentIds) {
-                                        const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
-                                        if (status === 'present' || status === 'late') {
-                                            presentStudentCount++;
+                                    const attendanceRecord = attendanceByDate[dateString];
+                                    const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
+
+                                    if(wasSaved) {
+                                        const studentIds = Object.keys(attendanceRecord.records);
+                                        let presentStudentCount = 0;
+                                        for (const studentId of studentIds) {
+                                            const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
+                                            if (status === 'present' || status === 'late') {
+                                                presentStudentCount++;
+                                            }
+                                        }
+                                        totalSalary += presentStudentCount * rate;
+                                    } else {
+                                        // Check if lesson is in the past for today
+                                        const lessonTime = timeSlots[lesson.period - 1];
+                                        const [hour, minute] = lessonTime.split(':').map(Number);
+                                        const lessonDateTime = new Date(day);
+                                        lessonDateTime.setHours(hour, minute, 0, 0);
+
+                                        if (isBefore(lessonDateTime, new Date()) && format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')) {
+                                            newMissedLessons.push(lesson);
                                         }
                                     }
-                                    totalSalary += presentStudentCount * rate;
                                 }
                             }
                             setCurrentMonthSalary(totalSalary);
+                            setMissedLessons(newMissedLessons);
                         }
-                        // --- End Salary Calculation ---
+                        // --- End Calculation ---
 
 
                     } else {
@@ -172,10 +182,6 @@ export default function TeacherDashboardPage() {
     };
 
     const isCurrentLesson = (day: string, periodIndex: number) => {
-        if (process.env.NODE_ENV === 'development' && day === "Monday" && periodIndex === 0) {
-            return true;
-        }
-
         if (!now) return false;
 
         const dayName = daysOfWeek[now.getDay()];
@@ -316,6 +322,22 @@ export default function TeacherDashboardPage() {
                     <CardDescription>Sizning bu haftadagi darslaringiz. Davomat olish uchun aktiv dars ustiga bosing.</CardDescription>
                 </CardHeader>
                 <CardContent>
+                    {missedLessons.length > 0 && (
+                        <Alert variant="destructive" className="mb-4">
+                            <AlertTriangle className="h-4 w-4" />
+                            <AlertTitle>Diqqat!</AlertTitle>
+                            <AlertDescription>
+                                Siz quyidagi dars(lar) vaqtida davomatni saqlamaganingiz uchun ular uchun maosh hisoblanmadi:
+                                <ul className="list-disc pl-5 mt-2">
+                                    {missedLessons.map(lesson => (
+                                        <li key={`${lesson.day}-${lesson.period}`}>
+                                            {lesson.day}, {lesson.period}-soat: <strong>{capitalizeWords(lesson.subject)}</strong> ({allClasses.find(c=>c.id === lesson.classId)?.name})
+                                        </li>
+                                    ))}
+                                </ul>
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <div className="border rounded-lg overflow-auto">
                         <Table>
                             <TableHeader>
