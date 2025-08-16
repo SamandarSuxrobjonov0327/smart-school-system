@@ -191,7 +191,7 @@ export default function TeacherDashboardPage() {
                                 }
                             }
                             setCurrentMonthSalary(totalSalary);
-                            setMissedLessons(newMissedLessons);
+                            setMissedLessons(newMissedLessons.sort((a, b) => b.date.getTime() - a.date.getTime()));
                         }
                     } else {
                         setTeacherData(null);
