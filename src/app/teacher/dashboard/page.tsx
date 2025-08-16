@@ -27,6 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
 
 
 const timeSlots = [
@@ -90,7 +91,7 @@ export default function TeacherDashboardPage() {
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
                         setAllClasses(classesData);
 
-                        const studentsData = studentsSnap.docs.map(d => d.data() as Student);
+                        const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
                         setStudents(studentsData);
 
                         const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
@@ -287,6 +288,7 @@ export default function TeacherDashboardPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`} />
+            <BirthdayNotification />
 
             <div className="grid gap-6 lg:grid-cols-3">
                 <Card className="lg:col-span-1">
@@ -429,7 +431,7 @@ export default function TeacherDashboardPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                      <Badge variant="destructive">
-                                        {missedLessons.length} dars / -{totalMissedSalary.toLocaleString('uz-UZ')} so'm
+                                        {missedLessons.filter(l => !l.exceptionGranted).length} dars / -{totalMissedSalary.toLocaleString('uz-UZ')} so'm
                                      </Badge>
                                      <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                                 </div>
