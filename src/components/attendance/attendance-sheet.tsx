@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student } from "@/lib/types";
+import type { Student, Teacher, SalaryGrade } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -27,6 +27,7 @@ type AttendanceSheetProps = {
     classId: string;
     date: Date;
     activePeriod?: number; // Period is 1-based index
+    teacherRate?: number;
 };
 
 const timeSlots = [
@@ -35,7 +36,7 @@ const timeSlots = [
 ];
 const NUM_PERIODS = timeSlots.length;
 
-export function AttendanceSheet({ classId, date, activePeriod }: AttendanceSheetProps) {
+export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0 }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [savedAttendance, setSavedAttendance] = useState<HourlyAttendanceState>({});
@@ -203,6 +204,23 @@ export function AttendanceSheet({ classId, date, activePeriod }: AttendanceSheet
     }
 
     const periodsToRender = activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i);
+    
+    const lessonSalary = useMemo(() => {
+        if (!activePeriod || teacherRate === 0) return 0;
+        
+        const periodIndex = activePeriod - 1;
+        let presentCount = 0;
+        
+        students.forEach(student => {
+            const status = attendance[student.id]?.[periodIndex];
+            if (status === 'present' || status === 'late') {
+                presentCount++;
+            }
+        });
+        
+        return presentCount * teacherRate;
+
+    }, [attendance, activePeriod, students, teacherRate]);
 
 
     if (isLoading) {
@@ -292,8 +310,8 @@ export function AttendanceSheet({ classId, date, activePeriod }: AttendanceSheet
                     </TableBody>
                 </Table>
             </ScrollArea>
-             <div className="flex justify-end items-center mt-6">
-                 <div className="flex items-center gap-6 mr-auto pl-4">
+             <div className="flex justify-between items-center mt-6">
+                 <div className="flex items-center gap-6 pl-4">
                     <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500 ring-1 ring-green-500/30"></div>
                         <span className="text-sm text-muted-foreground">{t('status_present')}</span>
@@ -307,12 +325,23 @@ export function AttendanceSheet({ classId, date, activePeriod }: AttendanceSheet
                         <span className="text-sm text-muted-foreground">{t('status_late')}</span>
                     </div>
                 </div>
-                {isEditable(activePeriod ? activePeriod -1 : undefined) && (
-                    <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
-                        {isSubmitting ? t('saving_button') : t('save_attendance_button')}
-                    </Button>
-                )}
+
+                <div className="flex items-center gap-4">
+                    {activePeriod && teacherRate > 0 && (
+                        <div className="text-right">
+                           <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
+                           <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
+                        </div>
+                    )}
+                    {isEditable(activePeriod ? activePeriod -1 : undefined) && (
+                        <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
+                            {isSubmitting ? t('saving_button') : t('save_attendance_button')}
+                        </Button>
+                    )}
+                </div>
             </div>
         </div>
     );
 }
+
+    

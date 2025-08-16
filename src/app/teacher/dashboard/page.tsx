@@ -39,6 +39,7 @@ export default function TeacherDashboardPage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
+    const [teacherRate, setTeacherRate] = useState(0);
     
     // For attendance
     const [now, setNow] = useState<Date | null>(null);
@@ -91,6 +92,7 @@ export default function TeacherDashboardPage() {
                         const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
                         const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
                         const rate = teacherGrade?.rate || 0;
+                        setTeacherRate(rate);
 
                         if (rate > 0 && teacherTimetable.length > 0) {
                             const attendanceQuery = query(
@@ -164,7 +166,6 @@ export default function TeacherDashboardPage() {
     };
 
     const isCurrentLesson = (day: string, periodIndex: number) => {
-        // Temporary for testing: Make Monday's first lesson always active
         if (process.env.NODE_ENV === 'development' && day === "Monday" && periodIndex === 0) {
             return true;
         }
@@ -373,6 +374,7 @@ export default function TeacherDashboardPage() {
                             classId={selectedAttendance.classId} 
                             date={selectedAttendance.date}
                             activePeriod={selectedAttendance.period}
+                            teacherRate={teacherRate}
                          />
                     </CardContent>
                 </Card>
@@ -380,6 +382,6 @@ export default function TeacherDashboardPage() {
 
         </div>
     );
+}
 
     
-
