@@ -210,7 +210,7 @@ export function NotificationsPanel() {
                                         handleCalculateSalary(notification, () => {
                                             // This is a bit of a hack to close the dialog.
                                             // The best way would be to control the `open` state from here.
-                                            document.querySelector('[data-radix-alert-dialog-cancel]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                                            (document.querySelector('[data-radix-alert-dialog-cancel]') as HTMLElement)?.click();
                                         })
                                     }}
                                 >

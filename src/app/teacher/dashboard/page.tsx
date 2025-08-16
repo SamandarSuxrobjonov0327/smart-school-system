@@ -5,11 +5,12 @@ import { useEffect, useState, useRef } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle } from "lucide-react";
-import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse } from 'date-fns';
+import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle } from "lucide-react";
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow } from 'date-fns';
+import { uz } from 'date-fns/locale';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord } from "@/lib/types";
+import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord, Transaction } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -31,6 +32,7 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+type MissedLessonWithStatus = TimetableEntry & { date: Date, exceptionGranted: boolean };
 
 export default function TeacherDashboardPage() {
     const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -46,9 +48,8 @@ export default function TeacherDashboardPage() {
     const [now, setNow] = useState<Date | null>(null);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
-    const [missedLessons, setMissedLessons] = useState<TimetableEntry[]>([]);
+    const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
-    // Use a ref to track notified lessons to avoid useEffect dependency issues
     const notifiedLessonsRef = useRef<string[]>([]);
 
     const handleCloseAttendanceSheet = () => {
@@ -72,11 +73,12 @@ export default function TeacherDashboardPage() {
                         const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                         setTeacherData(teacher);
 
-                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap] = await Promise.all([
+                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap] = await Promise.all([
                             getDocs(collection(db, "classes")),
                             getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
                             getDocs(collection(db, "students")),
                             getDocs(collection(db, "salaryGrades")),
+                            getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation")))
                         ]);
                         
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
@@ -116,7 +118,7 @@ export default function TeacherDashboardPage() {
                             });
 
                             let totalSalary = 0;
-                            const newMissedLessons: TimetableEntry[] = [];
+                            const newMissedLessons: MissedLessonWithStatus[] = [];
                             const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
 
                             for (const day of monthDays) {
@@ -137,24 +139,31 @@ export default function TeacherDashboardPage() {
                                         let presentStudentCount = 0;
                                         for (const studentId of studentIds) {
                                             const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
-                                            if (status === 'present' || status === 'late') {
+                                            if (status === 'present' || 'late') {
                                                 presentStudentCount++;
                                             }
                                         }
                                         totalSalary += presentStudentCount * rate;
                                     } else if (isBefore(lessonDateTime, new Date())) {
+                                        const adminException = transactionsSnap.docs.some(tDoc => {
+                                            const tData = tDoc.data() as Transaction;
+                                            return tData.date === dateString &&
+                                                   tData.classId === lesson.classId &&
+                                                   tData.studentName.includes(lesson.subject) &&
+                                                   tData.studentName.includes(teacher.id)
+                                        });
+
                                         const isAlreadyMissed = newMissedLessons.some(ml => 
                                             ml.day === lesson.day && 
-                                            ml.period === lesson.period && 
-                                            ml.classId === lesson.classId &&
-                                            ml.subject === lesson.subject
+                                            ml.period === lesson.period &&
+                                            isEqual(ml.date, day)
                                         );
                                         if (!isAlreadyMissed) {
-                                            newMissedLessons.push(lesson);
+                                            newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException });
                                         }
                                         
                                         const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
-                                        if (!notifiedLessonsRef.current.includes(notificationId)) {
+                                        if (!notifiedLessonsRef.current.includes(notificationId) && !adminException) {
                                             const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
                                             createNotification({
                                                 title: 'O\'z vaqtida olinmagan davomat',
@@ -340,22 +349,6 @@ export default function TeacherDashboardPage() {
                     <CardDescription>Sizning bu haftadagi darslaringiz. Davomat olish uchun aktiv dars ustiga bosing.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {missedLessons.length > 0 && (
-                        <Alert variant="destructive" className="mb-4">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertTitle>Diqqat!</AlertTitle>
-                            <AlertDescription>
-                                Siz quyidagi dars(lar) vaqtida davomatni saqlamaganingiz uchun ular uchun maosh hisoblanmadi:
-                                <ul className="list-disc pl-5 mt-2">
-                                    {missedLessons.map(lesson => (
-                                        <li key={`${lesson.day}-${lesson.period}-${lesson.subject}-${lesson.classId}`}>
-                                            {lesson.day}, {lesson.period}-soat: <strong>{capitalizeWords(lesson.subject)}</strong> ({allClasses.find(c=>c.id === lesson.classId)?.name})
-                                        </li>
-                                    ))}
-                                </ul>
-                            </AlertDescription>
-                        </Alert>
-                    )}
                     <div className="border rounded-lg overflow-auto">
                         <Table>
                             <TableHeader>
@@ -373,7 +366,7 @@ export default function TeacherDashboardPage() {
                                             const isActive = isCurrentLesson(day, i);
                                             return (
                                                 <TableCell 
-                                                    key={day}
+                                                    key={`${day}-${i}`}
                                                     className={cn(
                                                         entry && isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20",
                                                         entry && !isActive && "opacity-70"
@@ -403,6 +396,42 @@ export default function TeacherDashboardPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            {missedLessons.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Maosh hisoblanmagan darslar</CardTitle>
+                        <CardDescription>Quyidagi darslar uchun o'z vaqtida davomat olinmagan.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-4">
+                            {missedLessons.map(lesson => (
+                                <div key={`${lesson.day}-${lesson.period}-${lesson.date.toISOString()}`} className="flex items-center justify-between p-3 border rounded-lg">
+                                    <div>
+                                        <p className="font-semibold">
+                                            {capitalizeWords(lesson.subject)} ({allClasses.find(c => c.id === lesson.classId)?.name})
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {format(lesson.date, 'dd MMMM, EEEE', { locale: uz })}, {lesson.period}-soat
+                                        </p>
+                                    </div>
+                                    {lesson.exceptionGranted ? (
+                                        <div className="flex items-center gap-2 text-xs text-green-600 bg-green-100 dark:bg-green-900/50 p-2 rounded-md">
+                                            <CheckCircle className="h-4 w-4" />
+                                            <span>Admin tomonidan istisno qilingan</span>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-md">
+                                            <AlertTriangle className="h-4 w-4" />
+                                            <span>Maosh hisoblanmadi</span>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
 
             {selectedAttendance && (
                 <Card>
