@@ -48,6 +48,8 @@ export type Student = {
   baseFee?: number; // Fee before discount
   discountType?: 'percentage' | 'amount' | null;
   discountValue?: number;
+  hasDormitory?: boolean;
+  dormitoryFee?: number;
 };
 
 export type Class = {

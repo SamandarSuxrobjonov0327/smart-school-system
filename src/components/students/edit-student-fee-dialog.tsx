@@ -30,12 +30,15 @@ import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
+import { Separator } from "../ui/separator";
 
 const feeSchema = z.object({
     baseFee: z.coerce.number().min(0, "To'lov manfiy bo'lishi mumkin emas."),
     hasDiscount: z.boolean(),
     discountPercentage: z.coerce.number().min(0).max(100).optional(),
     discountAmount: z.coerce.number().min(0).optional(),
+    hasDormitory: z.boolean(),
+    dormitoryFee: z.coerce.number().min(0).optional(),
 }).refine(data => {
     if (data.hasDiscount) {
         return (data.discountPercentage !== undefined && data.discountPercentage >= 0) || (data.discountAmount !== undefined && data.discountAmount >= 0);
@@ -66,6 +69,8 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       hasDiscount: !!student.discountType,
       discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
       discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
+      hasDormitory: student.hasDormitory ?? false,
+      dormitoryFee: student.dormitoryFee ?? 300000,
     },
   });
   
@@ -76,14 +81,18 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
             hasDiscount: !!student.discountType,
             discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
             discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
+            hasDormitory: student.hasDormitory ?? false,
+            dormitoryFee: student.dormitoryFee ?? 300000,
           });
       }
   }, [isOpen, student, form]);
 
   const watchHasDiscount = form.watch("hasDiscount");
+  const watchHasDormitory = form.watch("hasDormitory");
   const watchBaseFee = form.watch("baseFee");
   const watchDiscountPercentage = form.watch("discountPercentage");
   const watchDiscountAmount = form.watch("discountAmount");
+  const watchDormitoryFee = form.watch("dormitoryFee");
 
   useEffect(() => {
     if (!watchHasDiscount) {
@@ -124,22 +133,25 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       let discountValue = 0;
 
       if (data.hasDiscount) {
-        if (data.discountAmount !== undefined && data.discountAmount > 0) {
-            finalFee = data.baseFee - data.discountAmount;
+        const discountAmount = data.discountAmount ?? 0;
+        if (discountAmount > 0) {
+            finalFee -= discountAmount;
             discountType = 'amount';
-            discountValue = data.discountAmount;
-        } else if (data.discountPercentage !== undefined && data.discountPercentage > 0) {
-            finalFee = data.baseFee - (data.baseFee * data.discountPercentage / 100);
-            discountType = 'percentage';
-            discountValue = data.discountPercentage;
+            discountValue = discountAmount;
         }
       }
+      
+      const dormitoryFee = data.hasDormitory ? (data.dormitoryFee ?? 0) : 0;
+      finalFee += dormitoryFee;
+
 
       await updateDoc(studentRef, {
         baseFee: data.baseFee,
         monthlyFee: finalFee,
         discountType: discountType,
         discountValue: discountValue,
+        hasDormitory: data.hasDormitory,
+        dormitoryFee: data.hasDormitory ? data.dormitoryFee : null,
       });
       
       toast({
@@ -159,6 +171,17 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       setIsSubmitting(false);
     }
   };
+  
+  const calculateFinalFee = () => {
+    let finalFee = watchBaseFee || 0;
+    if(watchHasDiscount) {
+        finalFee -= watchDiscountAmount || 0;
+    }
+    if(watchHasDormitory) {
+        finalFee += watchDormitoryFee || 0;
+    }
+    return finalFee;
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -235,11 +258,47 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
                     />
                 </div>
             )}
+            
+            <Separator />
+
+             <FormField
+              control={form.control}
+              name="hasDormitory"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                   <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>Yotoqxonada qolish</FormLabel>
+                  </div>
+                </FormItem>
+              )}
+            />
+
+            {watchHasDormitory && (
+                 <FormField
+                    control={form.control}
+                    name="dormitoryFee"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Yotoqxona uchun to'lov</FormLabel>
+                        <FormControl>
+                            <Input type="number" placeholder="300000" {...field} value={field.value ?? ''} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
 
             <div className="mt-4 p-4 border rounded-lg bg-secondary">
                 <p className="text-sm text-muted-foreground">Yakuniy oylik to'lov</p>
                 <p className="text-xl font-bold">
-                    {(watchBaseFee - (watchHasDiscount ? (watchDiscountAmount || 0) : 0)).toLocaleString('uz-UZ')} so'm
+                    {calculateFinalFee().toLocaleString('uz-UZ')} so'm
                 </p>
             </div>
 
