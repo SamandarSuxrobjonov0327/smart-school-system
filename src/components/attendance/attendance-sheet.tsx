@@ -4,10 +4,9 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, Teacher, SalaryGrade } from "@/lib/types";
+import type { Student, Teacher, SalaryGrade, AttendanceRecord } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +28,7 @@ type AttendanceSheetProps = {
     activePeriod?: number; // Period is 1-based index
     teacherRate?: number;
     onSalaryUpdate?: (salary: number) => void;
+    onClose?: () => void;
 };
 
 const timeSlots = [
@@ -36,11 +36,12 @@ const timeSlots = [
     "12:50", "13:45", "14:40", "15:35"
 ];
 const NUM_PERIODS = timeSlots.length;
+const MAX_SAVES_PER_LESSON = 2;
 
-export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, onSalaryUpdate }: AttendanceSheetProps) {
+export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, onSalaryUpdate, onClose }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
-    const [savedAttendance, setSavedAttendance] = useState<HourlyAttendanceState>({});
+    const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [now, setNow] = useState<Date | null>(null);
@@ -50,6 +51,10 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     const { t } = useTranslation();
 
     const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
+    
+    const savesForCurrentPeriod = (activePeriod && saveCounts[activePeriod]) || 0;
+    const canSave = savesForCurrentPeriod < MAX_SAVES_PER_LESSON;
+
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -76,16 +81,16 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         try {
             const docSnap = await getDoc(attendanceDocRef);
             if (docSnap.exists()) {
-                const existingRecords = docSnap.data().records as HourlyAttendanceState;
-                setAttendance(existingRecords);
-                setSavedAttendance(existingRecords);
+                const data = docSnap.data() as AttendanceRecord;
+                setAttendance(data.records || {});
+                setSaveCounts(data.saveCounts || {});
             } else {
                 const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
                     initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
                 });
                 setAttendance(initialAttendance);
-                setSavedAttendance({});
+                setSaveCounts({});
             }
         } catch (error) {
             console.error("Error fetching attendance data: ", error);
@@ -154,27 +159,40 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
             toast({ variant: "destructive", title: "You must be logged in to save." });
             return;
         }
+        
+        if (!canSave && userRole === 'teacher') {
+            toast({ variant: "destructive", title: "Cheklovga yetildi", description: "Siz bu dars uchun davomatni 2 martadan ortiq saqlay olmaysiz." });
+            return;
+        }
 
         setIsSubmitting(true);
         const formattedDate = format(date, 'yyyy-MM-dd');
         const attendanceDocId = `${classId}_${formattedDate}`;
         const attendanceDocRef = doc(db, "attendance", attendanceDocId);
 
+        const newSaveCounts = { ...saveCounts };
+        if (activePeriod) {
+            newSaveCounts[activePeriod] = (newSaveCounts[activePeriod] || 0) + 1;
+        }
+
         try {
             await setDoc(attendanceDocRef, {
                 classId,
                 date: formattedDate,
                 records: attendance,
+                saveCounts: newSaveCounts,
                 lastUpdated: new Date().toISOString(),
                 updatedBy: currentUser.uid,
             }, { merge: true });
-
-            setSavedAttendance(attendance);
 
             toast({
                 title: "Success!",
                 description: "Attendance has been saved successfully.",
             });
+            
+            if (onClose) {
+                onClose();
+            }
 
         } catch (error) {
              console.error("Error saving attendance: ", error);
@@ -191,13 +209,13 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     const isEditable = (periodIndex?: number) => {
         if (userRole === 'admin') return true;
         
-        // Teacher can only edit if it is for a specific active period on the same day
+        // Teacher can only edit if it is for a specific active period on the same day, AND within the save limit
         if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
-             return (periodIndex !== undefined && periodIndex === activePeriod -1);
+             return (periodIndex !== undefined && periodIndex === activePeriod -1 && canSave);
         }
 
         // Teacher can edit full sheet only if it hasn't been saved yet for today
-        if (userRole === 'teacher' && isToday && Object.keys(savedAttendance).length === 0 && activePeriod === undefined) {
+        if (userRole === 'teacher' && isToday && Object.keys(saveCounts).length === 0 && activePeriod === undefined) {
             return true;
         }
         
@@ -267,6 +285,16 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                     <AlertTitle>Tahrirlash cheklangan</AlertTitle>
                     <AlertDescription>
                        Davomat saqlangan. O'zgartirish uchun adminga so'rov yuboring.
+                    </AlertDescription>
+                </Alert>
+            )}
+            
+            {activePeriod && !canSave && userRole === 'teacher' && (
+                 <Alert variant="destructive">
+                    <Terminal className="h-4 w-4" />
+                    <AlertTitle>Saqlash Cheklovi</AlertTitle>
+                    <AlertDescription>
+                       Siz bu dars uchun davomatni {MAX_SAVES_PER_LESSON} marta saqladingiz. Boshqa o'zgartirish kirita olmaysiz.
                     </AlertDescription>
                 </Alert>
             )}
@@ -350,5 +378,3 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         </div>
     );
 }
-
-    

@@ -384,6 +384,7 @@ export default function TeacherDashboardPage() {
                             activePeriod={selectedAttendance.period}
                             teacherRate={teacherRate}
                             onSalaryUpdate={setLiveLessonSalary}
+                            onClose={handleCloseAttendanceSheet}
                          />
                     </CardContent>
                 </Card>
@@ -392,5 +393,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    

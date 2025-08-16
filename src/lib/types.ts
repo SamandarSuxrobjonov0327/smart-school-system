@@ -64,6 +64,7 @@ export type AttendanceRecord = {
   classId: string;
   date: string; // YYYY-MM-DD
   records: Record<string, ('present' | 'absent' | 'late')[]>; // studentId -> status[]
+  saveCounts?: Record<number, number>; // period (1-based) -> count
   lastUpdated: string;
   updatedBy: string; // userId
 };
