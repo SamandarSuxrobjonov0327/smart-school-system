@@ -111,10 +111,10 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       form.setValue("discountPercentage", undefined);
       form.setValue("discountAmount", undefined);
     } else {
-        // Recalculate if discount is enabled
         const percentage = form.getValues("discountPercentage");
         if (percentage !== undefined) {
-             const amount = (watchBaseFee * percentage) / 100;
+             const baseFee = Number(form.getValues("baseFee")) || 0;
+             const amount = (baseFee * percentage) / 100;
              form.setValue("discountAmount", Math.round(amount));
         }
     }
@@ -122,9 +122,10 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
   const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const percentage = parseFloat(e.target.value);
+    const baseFee = Number(form.getValues("baseFee")) || 0;
     form.setValue("discountPercentage", isNaN(percentage) ? undefined : percentage);
-    if (!isNaN(percentage) && watchBaseFee > 0) {
-      const amount = (watchBaseFee * percentage) / 100;
+    if (!isNaN(percentage) && baseFee > 0) {
+      const amount = (baseFee * percentage) / 100;
       form.setValue("discountAmount", Math.round(amount));
     } else {
        form.setValue("discountAmount", undefined);
@@ -133,9 +134,10 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const amount = parseFloat(e.target.value);
+    const baseFee = Number(form.getValues("baseFee")) || 0;
     form.setValue("discountAmount", isNaN(amount) ? undefined : amount);
-    if (!isNaN(amount) && watchBaseFee > 0) {
-      const percentage = (amount / watchBaseFee) * 100;
+    if (!isNaN(amount) && baseFee > 0) {
+      const percentage = (amount / baseFee) * 100;
       form.setValue("discountPercentage", parseFloat(percentage.toFixed(2)));
     } else {
         form.setValue("discountPercentage", undefined);
@@ -147,17 +149,16 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     try {
       const studentRef = doc(db, "students", student.id);
       
-      let finalFee = data.baseFee || 0;
+      let finalFee = Number(data.baseFee) || 0;
       let discountType: 'percentage' | 'amount' | null = null;
       let discountValue = 0;
 
       if (data.hasDiscount) {
-        const discountAmount = data.discountAmount ?? 0;
-        const discountPercentage = data.discountPercentage ?? 0;
+        const discountAmount = Number(data.discountAmount) || 0;
+        const discountPercentage = Number(data.discountPercentage) || 0;
 
         if (discountAmount > 0) {
             finalFee -= discountAmount;
-            // Let's decide what to save. Storing both is also an option, but for now let's prefer percentage
             if (discountPercentage > 0) {
                 discountType = 'percentage';
                 discountValue = discountPercentage;
@@ -168,7 +169,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
         }
       }
       
-      const dormitoryFee = data.hasDormitory ? (data.dormitoryFee ?? 0) : 0;
+      const dormitoryFee = data.hasDormitory ? (Number(data.dormitoryFee) || 0) : 0;
       finalFee += dormitoryFee;
 
 
@@ -200,11 +201,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   };
   
   const calculateFinalFee = () => {
-    const baseFee = form.getValues("baseFee") || 0;
+    const baseFee = Number(form.getValues("baseFee")) || 0;
     const hasDiscount = form.getValues("hasDiscount");
-    const discountAmount = form.getValues("discountAmount") || 0;
+    const discountAmount = Number(form.getValues("discountAmount")) || 0;
     const hasDormitory = form.getValues("hasDormitory");
-    const dormitoryFee = form.getValues("dormitoryFee") || 0;
+    const dormitoryFee = Number(form.getValues("dormitoryFee")) || 0;
 
     let finalFee = baseFee;
     if(hasDiscount) {
