@@ -1,23 +1,222 @@
 
+"use client";
+
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import Link from "next/link";
+import { BookOpen, Edit, School, User as UserIcon, Users } from "lucide-react";
+
+import { db, auth } from "@/lib/firebase";
+import type { Teacher, Class, TimetableEntry, Student } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { capitalizeWords } from "@/lib/utils";
+
+
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:50", "13:45", "14:40", "15:35"
+];
+const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export default function TeacherDashboardPage() {
-  return (
-    <div className="flex flex-col gap-8">
-      <PageHeader title="O'qituvchi Kabineti" />
-      
-      <Card>
-        <CardHeader>
-          <CardTitle>Sahifa ishlab chiqilmoqda</CardTitle>
-          <CardDescription>
-            Bu bo'limda siz o'z profilingizni tahrirlashingiz, dars jadvallaringizni ko'rishingiz va sinfingizni boshqarishingiz mumkin bo'ladi.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p>Hozirda ushbu sahifa ishlab chiqish jarayonida. Tez orada to'liq funksionallik bilan ishga tushadi.</p>
-        </CardContent>
-      </Card>
-    </div>
-  );
+    const [user, setUser] = useState<FirebaseUser | null>(null);
+    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
+    const [myClass, setMyClass] = useState<Class | null>(null);
+    const [myClassStudentCount, setMyClassStudentCount] = useState(0);
+    const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            setUser(currentUser);
+            if (currentUser) {
+                setIsLoading(true);
+                try {
+                    const teacherDocRef = doc(db, "teachers", currentUser.uid);
+                    const teacherDocSnap = await getDoc(teacherDocRef);
+
+                    if (teacherDocSnap.exists()) {
+                        const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
+                        setTeacherData(teacher);
+
+                        const [classesSnap, timetableSnap, studentsSnap] = await Promise.all([
+                            getDocs(collection(db, "classes")),
+                            getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
+                            getDocs(collection(db, "students")),
+                        ]);
+                        
+                        const allClasses = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
+                        const teacherClass = allClasses.find(c => c.teacherId === teacher.id) || null;
+                        setMyClass(teacherClass);
+
+                        if(teacherClass) {
+                            const studentCount = studentsSnap.docs.filter(d => d.data().classId === teacherClass.id).length;
+                            setMyClassStudentCount(studentCount);
+                        }
+
+                        setTimetable(timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry)));
+
+                    } else {
+                        // Handle case where user is not in teachers collection
+                        setTeacherData(null);
+                    }
+                } catch (error) {
+                    console.error("Error fetching teacher data:", error);
+                } finally {
+                    setIsLoading(false);
+                }
+            } else {
+                setIsLoading(false);
+            }
+        });
+        return () => unsubscribe();
+    }, []);
+
+    const getTimetableEntry = (day: string, period: number) => {
+        return timetable.find(e => e.day === day && e.period === period);
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col gap-8">
+                <PageHeader title={<Skeleton className="h-8 w-48" />} />
+                <div className="grid gap-6 lg:grid-cols-3">
+                    <Skeleton className="h-48 lg:col-span-1" />
+                    <Skeleton className="h-48 lg:col-span-2" />
+                </div>
+                <Skeleton className="h-96 w-full" />
+            </div>
+        )
+    }
+
+    if (!teacherData) {
+        return (
+            <div className="flex flex-col gap-8">
+                <PageHeader title="Ruxsat yo'q" />
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Xatolik</CardTitle>
+                        <CardDescription>Siz o'qituvchi sifatida ro'yxatdan o'tmagansiz.</CardDescription>
+                    </CardHeader>
+                </Card>
+            </div>
+        )
+    }
+
+    return (
+        <div className="flex flex-col gap-8">
+            <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`} />
+
+            <div className="grid gap-6 lg:grid-cols-3">
+                <Card className="lg:col-span-1">
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle>Mening profilim</CardTitle>
+                        <Button variant="ghost" size="icon">
+                            <Edit className="h-4 w-4" />
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="flex flex-col items-center gap-4 text-center">
+                        <Avatar className="h-24 w-24 text-3xl">
+                            <AvatarImage src={teacherData.avatarUrl} alt={teacherData.firstName} />
+                            <AvatarFallback>{teacherData.firstName[0]}{teacherData.lastName[0]}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <h3 className="text-xl font-bold">{capitalizeWords(teacherData.firstName)} {capitalizeWords(teacherData.lastName)}</h3>
+                            <p className="text-muted-foreground">{teacherData.department}</p>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-1">
+                            {teacherData.subjects.map(s => <Badge key={s} variant="secondary">{capitalizeWords(s)}</Badge>)}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {myClass && (
+                    <Card className="lg:col-span-2">
+                        <CardHeader>
+                            <CardTitle>Mening sinfim</CardTitle>
+                             <CardDescription>Siz sinf rahbari sifatida biriktirilgan sinf ma'lumotlari.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                           <div className="flex items-center gap-4 p-4 rounded-lg border">
+                                <div className="p-3 bg-primary/10 rounded-lg">
+                                     <School className="h-8 w-8 text-primary" />
+                                </div>
+                                <div>
+                                    <p className="text-sm text-muted-foreground">Sinf nomi</p>
+                                    <p className="text-2xl font-bold font-headline">{myClass.name}</p>
+                                </div>
+                           </div>
+                           <div className="flex items-center gap-4 p-4 rounded-lg border">
+                                <div className="p-3 bg-secondary rounded-lg">
+                                     <Users className="h-8 w-8 text-secondary-foreground" />
+                                </div>
+                                <div>
+                                    <p className="text-sm text-muted-foreground">O'quvchilar soni</p>
+                                    <p className="text-2xl font-bold">{myClassStudentCount}</p>
+                                </div>
+                           </div>
+                        </CardContent>
+                         <CardFooter>
+                            <Button asChild>
+                                <Link href={`/classes/${myClass.id}`}>Sinfni to'liq ko'rish</Link>
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                )}
+            </div>
+            
+            <Card>
+                <CardHeader>
+                    <CardTitle>Haftalik dars jadvalim</CardTitle>
+                    <CardDescription>Sizning bu haftadagi darslaringiz.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="border rounded-lg overflow-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="min-w-[100px]">Vaqt</TableHead>
+                                    {days.map(day => <TableHead key={day}>{day}</TableHead>)}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {timeSlots.map((slot, i) => (
+                                    <TableRow key={slot}>
+                                        <TableCell className="font-semibold">{slot}</TableCell>
+                                        {days.map(day => {
+                                            const entry = getTimetableEntry(day, i + 1);
+                                            return (
+                                                <TableCell key={day}>
+                                                    {entry ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <BookOpen className="h-4 w-4 text-muted-foreground" />
+                                                            <div className="flex flex-col">
+                                                                <span className="font-medium">{entry.subject}</span>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {allClasses.find(c=>c.id === entry.classId)?.name}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">-</span>
+                                                    )}
+                                                </TableCell>
+                                            )
+                                        })}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
 }
