@@ -10,7 +10,7 @@ import { BookOpen, Edit, School, User as UserIcon, Users } from "lucide-react";
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, Class, TimetableEntry, Student } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ export default function TeacherDashboardPage() {
     const [user, setUser] = useState<FirebaseUser | null>(null);
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [myClass, setMyClass] = useState<Class | null>(null);
+    const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -52,8 +53,10 @@ export default function TeacherDashboardPage() {
                             getDocs(collection(db, "students")),
                         ]);
                         
-                        const allClasses = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
-                        const teacherClass = allClasses.find(c => c.teacherId === teacher.id) || null;
+                        const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
+                        setAllClasses(classesData);
+
+                        const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
                         setMyClass(teacherClass);
 
                         if(teacherClass) {
@@ -85,7 +88,7 @@ export default function TeacherDashboardPage() {
 
     if (isLoading) {
         return (
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-8 p-4 md:p-8">
                 <PageHeader title={<Skeleton className="h-8 w-48" />} />
                 <div className="grid gap-6 lg:grid-cols-3">
                     <Skeleton className="h-48 lg:col-span-1" />
@@ -98,7 +101,7 @@ export default function TeacherDashboardPage() {
 
     if (!teacherData) {
         return (
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-8 p-4 md:p-8">
                 <PageHeader title="Ruxsat yo'q" />
                 <Card>
                     <CardHeader>
