@@ -38,7 +38,7 @@ const feeSchema = z.object({
     discountPercentage: z.coerce.number().min(0).max(100).optional(),
     discountAmount: z.coerce.number().min(0).optional(),
     hasDormitory: z.boolean(),
-    dormitoryFee: z.coerce.number().min(0).optional(),
+    dormitoryFee: z.coerce.number().min(0),
 }).refine(data => {
     if (data.hasDiscount) {
         return (data.discountPercentage !== undefined && data.discountPercentage >= 0) || (data.discountAmount !== undefined && data.discountAmount >= 0);
@@ -129,14 +129,14 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       const studentRef = doc(db, "students", student.id);
       
       let finalFee = data.baseFee;
-      let discountType = null;
+      let discountType: 'percentage' | 'amount' | null = null;
       let discountValue = 0;
 
       if (data.hasDiscount) {
         const discountAmount = data.discountAmount ?? 0;
         if (discountAmount > 0) {
             finalFee -= discountAmount;
-            discountType = 'amount';
+            discountType = 'amount'; // For simplicity, always store as amount
             discountValue = discountAmount;
         }
       }
