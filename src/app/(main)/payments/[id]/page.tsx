@@ -72,7 +72,7 @@ export default function ClassPaymentsPage() {
 
                 return {
                     ...student,
-                    // Ensure all fields for EditStudentFeeDialog are present
+                    // Ensure all fields for EditStudentFeeDialog are present with defaults
                     baseFee: student.baseFee ?? student.monthlyFee ?? 0,
                     hasDormitory: student.hasDormitory ?? false,
                     dormitoryFee: student.dormitoryFee ?? 0,
@@ -251,3 +251,5 @@ export default function ClassPaymentsPage() {
         </div>
     )
 }
+
+    
