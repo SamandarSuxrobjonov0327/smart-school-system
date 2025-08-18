@@ -2,7 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { doc, deleteDoc } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
+import { format } from "date-fns";
 
 import {
   AlertDialog,
@@ -32,22 +33,26 @@ export function DeleteTeacherDialog({ teacherId, teacherName, onTeacherDeleted, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const handleDelete = async () => {
+  const handleDeactivate = async () => {
     setIsSubmitting(true);
     try {
-      await deleteDoc(doc(db, "teachers", teacherId));
+      const teacherRef = doc(db, "teachers", teacherId);
+      await updateDoc(teacherRef, {
+        status: 'inactive',
+        statusChangeDate: format(new Date(), 'yyyy-MM-dd')
+      });
       toast({
-        title: "Success!",
-        description: `Teacher ${teacherName} has been deleted.`,
+        title: "Muvaffaqiyatli!",
+        description: `O'qituvchi ${teacherName} holati "faol emas" deb o'zgartirildi.`,
       });
       onTeacherDeleted();
       setIsOpen(false);
     } catch (error) {
-      console.error("Error deleting teacher: ", error);
+      console.error("Error deactivating teacher: ", error);
       toast({
         variant: "destructive",
-        title: "Error!",
-        description: "There was a problem deleting the teacher.",
+        title: "Xatolik!",
+        description: "O'qituvchi holatini o'zgartirishda muammo yuz berdi.",
       });
     } finally {
       setIsSubmitting(false);
@@ -59,19 +64,19 @@ export function DeleteTeacherDialog({ teacherId, teacherName, onTeacherDeleted, 
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>Harakatni tasdiqlaysizmi?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the teacher record for <span className="font-semibold">{teacherName}</span> from the database.
+            Bu harakat o'qituvchini tizimdan o'chirmaydi, balki uning holatini "faol emas" deb o'zgartiradi. O'qituvchi <span className="font-semibold">{teacherName}</span> ro'yxatlarda qoladi, lekin unga dars berib bo'lmaydi.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isSubmitting}>Bekor qilish</AlertDialogCancel>
           <AlertDialogAction
             disabled={isSubmitting}
             className={cn(buttonVariants({ variant: "destructive" }))}
-            onClick={handleDelete}
+            onClick={handleDeactivate}
           >
-            {isSubmitting ? "Deleting..." : "Yes, delete"}
+            {isSubmitting ? "O'zgartirilmoqda..." : "Ha, holatini o'zgartirish"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

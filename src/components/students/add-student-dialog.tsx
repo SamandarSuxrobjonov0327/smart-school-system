@@ -160,6 +160,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         parentEmail: data.parentEmail,
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
+        status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
       });
       
       toast({

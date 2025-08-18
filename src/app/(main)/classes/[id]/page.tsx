@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ArrowLeft, MoreHorizontal, User, Download, FilePenLine } from "lucide-react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import * as XLSX from "xlsx";
+import { differenceInDays } from "date-fns";
 
 import { db, auth } from "@/lib/firebase";
 import type { Class, Student, Teacher } from "@/lib/types";
@@ -29,7 +30,7 @@ import { EditStudentDialog } from "@/components/students/edit-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
 import { TransferStudentDialog } from "@/components/students/transfer-student-dialog";
 import { AddFromWaitingListDialog } from "@/components/students/add-from-waiting-list-dialog";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
@@ -245,8 +246,18 @@ export default function ClassDetailsPage() {
                                         {t('no_students_found')}
                                     </TableCell>
                                 </TableRow>
-                            ) : students.map((student) => (
-                                <TableRow key={student.id}>
+                            ) : students.map((student) => {
+                                const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 30;
+                                const isInactive = student.status === 'inactive';
+                                
+                                return (
+                                <TableRow 
+                                    key={student.id} 
+                                    className={cn(
+                                        isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30',
+                                        isInactive && 'bg-red-100/50 hover:bg-red-100/70 dark:bg-red-900/20 dark:hover:bg-red-900/30 opacity-60'
+                                    )}
+                                >
                                     <TableCell>
                                         <div className="flex items-center gap-3">
                                             <Avatar>
@@ -261,7 +272,7 @@ export default function ClassDetailsPage() {
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button size="icon" variant="ghost">
+                                                <Button size="icon" variant="ghost" disabled={isInactive}>
                                                 <MoreHorizontal className="h-4 w-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>
@@ -295,7 +306,7 @@ export default function ClassDetailsPage() {
                                         </DropdownMenu>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )})}
                         </TableBody>
                     </Table>
                 </CardContent>

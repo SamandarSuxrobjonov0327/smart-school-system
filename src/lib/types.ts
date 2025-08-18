@@ -21,6 +21,8 @@ export type Teacher = {
   hireDate: string; // "yyyy-MM-dd"
   salaryGradeId: string;
   avatarUrl: string;
+  status: 'active' | 'inactive';
+  statusChangeDate?: string; // "yyyy-MM-dd"
 };
 
 export type SalaryGrade = {
@@ -50,6 +52,8 @@ export type Student = {
   discountValue?: number;
   hasDormitory?: boolean;
   dormitoryFee?: number;
+  status: 'active' | 'inactive' | 'waiting_list';
+  statusChangeDate?: string; // "yyyy-MM-dd"
 };
 
 export type Class = {

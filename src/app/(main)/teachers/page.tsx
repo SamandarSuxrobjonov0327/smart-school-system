@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
+import { differenceInDays } from "date-fns";
 
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,7 +28,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
 import { DeleteTeacherDialog } from "@/components/teachers/delete-teacher-dialog";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
 
@@ -91,6 +92,14 @@ export default function TeachersPage() {
         </div>
       );
     }
+    
+    const getStatusBadge = (status: Teacher['status']) => {
+        switch(status) {
+            case 'active': return <Badge variant="default" className="bg-green-500 hover:bg-green-600">Faol</Badge>
+            case 'inactive': return <Badge variant="destructive">Faol emas</Badge>
+        }
+    }
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -113,6 +122,7 @@ export default function TeachersPage() {
                         <TableHead>{t('table_header_department')}</TableHead>
                         <TableHead>{t('table_header_salary_grade')}</TableHead>
                         <TableHead>{t('table_header_hire_date')}</TableHead>
+                        <TableHead>Holati</TableHead>
                         <TableHead>
                             <span className="sr-only">{t('table_header_actions')}</span>
                         </TableHead>
@@ -135,14 +145,25 @@ export default function TeachersPage() {
                                 <TableCell><Skeleton className="h-6 w-[100px] rounded-full" /></TableCell>
                                 <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
                                 <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                                <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                                 <TableCell>
                                     <Skeleton className="h-8 w-8" />
                                 </TableCell>
                             </TableRow>
                         ))
                     ) : (
-                        teachers.map((teacher) => (
-                            <TableRow key={teacher.id}>
+                        teachers.map((teacher) => {
+                            const isNew = differenceInDays(new Date(), new Date(teacher.hireDate)) <= 30;
+                            const isInactive = teacher.status === 'inactive';
+
+                            return (
+                            <TableRow 
+                                key={teacher.id}
+                                className={cn(
+                                    isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30',
+                                    isInactive && 'bg-red-100/50 hover:bg-red-100/70 dark:bg-red-900/20 dark:hover:bg-red-900/30 opacity-60'
+                                )}
+                            >
                                 <TableCell>
                                     <div className="flex items-center gap-3">
                                         <Avatar>
@@ -160,10 +181,11 @@ export default function TeachersPage() {
                                 </TableCell>
                                 <TableCell>{getGradeName(teacher.salaryGradeId)}</TableCell>
                                 <TableCell>{new Date(teacher.hireDate).toLocaleDateString()}</TableCell>
+                                <TableCell>{getStatusBadge(teacher.status)}</TableCell>
                                 <TableCell>
                                     <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                                        <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isInactive}>
                                         <MoreHorizontal className="h-4 w-4" />
                                         <span className="sr-only">Toggle menu</span>
                                         </Button>
@@ -184,7 +206,7 @@ export default function TeachersPage() {
                                     </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        ))
+                        )})
                     )}
                 </TableBody>
             </Table>

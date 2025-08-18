@@ -120,6 +120,7 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
         department: data.department,
         salaryGradeId: data.salaryGradeId,
         avatarUrl: `https://placehold.co/100x100.png`,
+        status: 'active',
       });
       
       toast({
@@ -314,5 +315,4 @@ export function AddTeacherDialog({ salaryGrades, onTeacherAdded }: AddTeacherDia
     </Dialog>
   );
 }
-
     
