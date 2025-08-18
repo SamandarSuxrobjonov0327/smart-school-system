@@ -9,7 +9,7 @@ import * as z from "zod";
 import { Megaphone, Users, User, X } from "lucide-react";
 
 import { db } from "@/lib/firebase";
-import type { Teacher, Student } from "@/lib/types";
+import type { Teacher, Student, Class } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ export default function AnnouncementsPage() {
   const [isSending, setIsSending] = useState(false);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<Teacher[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Student[]>([]);
 
@@ -56,12 +57,14 @@ export default function AnnouncementsPage() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [teachersSnap, studentsSnap] = await Promise.all([
+      const [teachersSnap, studentsSnap, classesSnap] = await Promise.all([
         getDocs(query(collection(db, "teachers"))),
         getDocs(query(collection(db, "students"))),
+        getDocs(query(collection(db, "classes")))
       ]);
       setTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
       setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
+      setClasses(classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ variant: "destructive", title: "Ma'lumotlarni yuklashda xatolik!" });
@@ -97,10 +100,8 @@ export default function AnnouncementsPage() {
 
     switch(data.audience) {
         case 'all_teachers':
+        case 'all_parents': // Logic for parents is to notify all teachers
             targetUserIds = teachers.map(t => t.id);
-            break;
-        case 'all_parents':
-            targetUserIds = students.map(s => s.id);
             break;
         case 'specific_teachers':
             targetUserIds = selectedTeachers.map(t => t.id);
@@ -111,9 +112,13 @@ export default function AnnouncementsPage() {
             }
             break;
         case 'specific_parents':
-             targetUserIds = selectedStudents.map(s => s.id);
+             const studentClassIds = selectedStudents.map(s => s.classId);
+             const teacherIdsForClasses = classes
+                .filter(c => studentClassIds.includes(c.id))
+                .map(c => c.teacherId);
+             targetUserIds = [...new Set(teacherIdsForClasses)]; // Unique teacher IDs
              if (targetUserIds.length === 0) {
-                 toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
+                 toast({ variant: "destructive", title: "O'quvchi tanlanmagan yoki o'quvchining sinf rahbari topilmadi!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
                  return;
             }
@@ -313,5 +318,3 @@ export default function AnnouncementsPage() {
     </div>
   );
 }
-
-    
