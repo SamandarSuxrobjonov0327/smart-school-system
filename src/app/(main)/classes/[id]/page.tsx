@@ -90,11 +90,11 @@ export default function ClassDetailsPage() {
                     lastName: capitalizeWords(data.lastName),
                     // Ensure all fields for EditStudentFeeDialog are present with defaults
                     baseFee: data.baseFee ?? 0,
+                    monthlyFee: data.monthlyFee ?? 0,
                     hasDormitory: data.hasDormitory ?? false,
                     dormitoryFee: data.dormitoryFee ?? 0,
                     discountType: data.discountType ?? null,
                     discountValue: data.discountValue ?? 0,
-                    monthlyFee: data.monthlyFee ?? 0,
                 } as Student
             }).sort((a, b) => a.firstName.localeCompare(b.firstName));
             setStudents(studentsData);
