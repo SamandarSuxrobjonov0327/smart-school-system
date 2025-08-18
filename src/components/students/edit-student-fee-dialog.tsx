@@ -40,14 +40,13 @@ const feeSchema = z.object({
     discountAmount: z.coerce.number().min(0).optional(),
 }).refine(data => {
     if (data.hasDiscount) {
-        // When discount is enabled, at least one of the discount fields must be a valid number
         return (typeof data.discountPercentage === 'number' && data.discountPercentage >= 0) || 
                (typeof data.discountAmount === 'number' && data.discountAmount >= 0);
     }
     return true;
 }, {
     message: "Chegirma foiz yoki summa ko'rinishida ko'rsatilishi kerak.",
-    path: ["discountPercentage"],
+    path: ["discountAmount"], // Point error to amount field for better UX
 });
 
 
@@ -64,23 +63,24 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const getInitialFormValues = () => {
+  const getInitialFormValues = (): FeeFormData => {
     const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
     const hasDormitory = student.hasDormitory ?? false;
-    const dormitoryFee = student.dormitoryFee ?? 300000;
+    const dormitoryFee = student.dormitoryFee ?? 300000; // Default dormitory fee
     const hasDiscount = !!student.discountType;
-    let discountAmount, discountPercentage;
+    let discountAmount: number | undefined = undefined;
+    let discountPercentage: number | undefined = undefined;
 
-    if (student.discountType === 'amount') {
+    const totalForDiscount = baseFee + (hasDormitory ? dormitoryFee : 0);
+
+    if (student.discountType === 'amount' && typeof student.discountValue === 'number') {
         discountAmount = student.discountValue;
-        if (baseFee > 0) {
-          discountPercentage = parseFloat(( (student.discountValue || 0) / (baseFee + (hasDormitory ? dormitoryFee : 0)) ) * 100).toFixed(2);
+        if (totalForDiscount > 0) {
+            discountPercentage = parseFloat(((discountAmount / totalForDiscount) * 100).toFixed(2));
         }
-    } else if (student.discountType === 'percentage') {
+    } else if (student.discountType === 'percentage' && typeof student.discountValue === 'number') {
         discountPercentage = student.discountValue;
-        if (baseFee > 0) {
-           discountAmount = Math.round(((baseFee + (hasDormitory ? dormitoryFee : 0)) * (student.discountValue || 0)) / 100);
-        }
+        discountAmount = Math.round((totalForDiscount * discountPercentage) / 100);
     }
     
     return {
@@ -88,7 +88,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       hasDormitory,
       dormitoryFee,
       hasDiscount,
-      discountPercentage: discountPercentage ? parseFloat(discountPercentage as any) : undefined,
+      discountPercentage,
       discountAmount,
     };
   };
@@ -102,12 +102,10 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       if(isOpen) {
           form.reset(getInitialFormValues());
       }
-  }, [isOpen, student, form]);
+  }, [isOpen, student]);
 
   const watchHasDiscount = form.watch("hasDiscount");
   const watchHasDormitory = form.watch("hasDormitory");
-  const watchBaseFee = form.watch("baseFee");
-  const watchDormitoryFee = form.watch("dormitoryFee");
 
   useEffect(() => {
     if (!watchHasDiscount) {
@@ -118,11 +116,12 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
   const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const percentage = parseFloat(e.target.value);
+    form.setValue("discountPercentage", isNaN(percentage) ? undefined : percentage);
+    
     const baseFee = Number(form.getValues("baseFee")) || 0;
     const dormitoryFee = watchHasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
     const totalFee = baseFee + dormitoryFee;
-
-    form.setValue("discountPercentage", isNaN(percentage) ? undefined : percentage);
+    
     if (!isNaN(percentage) && totalFee > 0) {
       const amount = (totalFee * percentage) / 100;
       form.setValue("discountAmount", Math.round(amount));
@@ -133,11 +132,12 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const amount = parseFloat(e.target.value);
+    form.setValue("discountAmount", isNaN(amount) ? undefined : amount);
+    
     const baseFee = Number(form.getValues("baseFee")) || 0;
     const dormitoryFee = watchHasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
     const totalFee = baseFee + dormitoryFee;
     
-    form.setValue("discountAmount", isNaN(amount) ? undefined : amount);
     if (!isNaN(amount) && totalFee > 0) {
       const percentage = (amount / totalFee) * 100;
       form.setValue("discountPercentage", parseFloat(percentage.toFixed(2)));
@@ -151,38 +151,38 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     try {
       const studentRef = doc(db, "students", student.id);
       
-      const baseFee = Number(data.baseFee) || 0;
-      const dormitoryFee = data.hasDormitory ? (Number(data.dormitoryFee) || 0) : 0;
+      const baseFee = data.baseFee;
+      const dormitoryFee = data.hasDormitory ? (data.dormitoryFee || 0) : 0;
       const totalBeforeDiscount = baseFee + dormitoryFee;
       
-      let discountAmount = 0;
-      let discountType: 'percentage' | 'amount' | null = null;
-      let discountValue: number | null = null;
+      let finalDiscountAmount = 0;
+      let finalDiscountType: 'percentage' | 'amount' | null = null;
+      let finalDiscountValue: number | null = null;
 
       if (data.hasDiscount) {
-        discountAmount = Number(data.discountAmount) || 0;
-        if (discountAmount > 0) {
-            const discountPercentage = Number(data.discountPercentage) || 0;
-            // Prefer saving as percentage if it makes sense, otherwise as amount
-            if (discountPercentage > 0 && Math.round((totalBeforeDiscount * discountPercentage) / 100) === discountAmount) {
-                discountType = 'percentage';
-                discountValue = discountPercentage;
+        finalDiscountAmount = data.discountAmount || 0;
+        if (finalDiscountAmount > 0) {
+            // Prefer saving as a clean percentage if possible, otherwise as amount.
+            const percentageValue = data.discountPercentage || 0;
+            if (Math.round((totalBeforeDiscount * percentageValue) / 100) === finalDiscountAmount) {
+                finalDiscountType = 'percentage';
+                finalDiscountValue = percentageValue;
             } else {
-                discountType = 'amount';
-                discountValue = discountAmount;
+                finalDiscountType = 'amount';
+                finalDiscountValue = finalDiscountAmount;
             }
         }
       }
       
-      const finalFee = totalBeforeDiscount - discountAmount;
+      const finalMonthlyFee = totalBeforeDiscount - finalDiscountAmount;
 
       await updateDoc(studentRef, {
         baseFee: baseFee,
         hasDormitory: data.hasDormitory,
         dormitoryFee: data.hasDormitory ? dormitoryFee : null,
-        discountType: discountValue ? discountType : null,
-        discountValue: discountValue,
-        monthlyFee: finalFee >= 0 ? finalFee : 0,
+        discountType: finalDiscountType,
+        discountValue: finalDiscountValue,
+        monthlyFee: finalMonthlyFee >= 0 ? finalMonthlyFee : 0,
       });
       
       toast({
@@ -233,97 +233,94 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
                 <FormItem>
                   <FormLabel>Asosiy oylik to'lov (so'mda)</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder="2000000" {...field} />
+                    <Input type="number" placeholder="2000000" {...field} value={field.value || ''}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             
-            <FormField
-              control={form.control}
-              name="hasDormitory"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                   <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Yotoqxonada qolish</FormLabel>
-                  </div>
-                </FormItem>
-              )}
-            />
-
-            {watchHasDormitory && (
-                 <FormField
-                    control={form.control}
-                    name="dormitoryFee"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Yotoqxona uchun to'lov</FormLabel>
+             <div className="space-y-4 rounded-md border p-4">
+                <FormField
+                control={form.control}
+                name="hasDormitory"
+                render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between">
+                        <FormLabel>Yotoqxonada qolish</FormLabel>
                         <FormControl>
-                            <Input type="number" placeholder="300000" {...field} value={field.value ?? 0} />
+                            <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            />
                         </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
+                    </FormItem>
+                )}
                 />
-            )}
-            
-            <Separator />
-            
-            <FormField
-              control={form.control}
-              name="hasDiscount"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                   <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
+                {watchHasDormitory && (
+                    <FormField
+                        control={form.control}
+                        name="dormitoryFee"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Yotoqxona uchun to'lov</FormLabel>
+                            <FormControl>
+                                <Input type="number" placeholder="300000" {...field} value={field.value ?? ''} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
                     />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Chegirma qo'llash</FormLabel>
-                  </div>
-                </FormItem>
-              )}
-            />
+                )}
+            </div>
+            
+            <div className="space-y-4 rounded-md border p-4">
+                <FormField
+                control={form.control}
+                name="hasDiscount"
+                render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between">
+                        <FormLabel>Chegirma qo'llash</FormLabel>
+                        <FormControl>
+                            <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            />
+                        </FormControl>
+                    </FormItem>
+                )}
+                />
 
-            {watchHasDiscount && (
-                <div className="grid grid-cols-2 gap-4 p-4 border rounded-md">
-                     <FormField
-                        control={form.control}
-                        name="discountPercentage"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Chegirma foizi (%)</FormLabel>
-                            <FormControl>
-                                <Input type="number" placeholder="20" {...field} value={field.value ?? ''} onChange={handlePercentageChange} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
+                {watchHasDiscount && (
+                    <div className="grid grid-cols-2 gap-4 pt-2">
+                        <FormField
+                            control={form.control}
+                            name="discountPercentage"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Foiz (%)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="20" {...field} value={field.value ?? ''} onChange={handlePercentageChange} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        <FormField
+                            control={form.control}
+                            name="discountAmount"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Summasi</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="400000" {...field} value={field.value ?? ''} onChange={handleAmountChange} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
                         />
-                     <FormField
-                        control={form.control}
-                        name="discountAmount"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Chegirma summasi</FormLabel>
-                            <FormControl>
-                                <Input type="number" placeholder="400000" {...field} value={field.value ?? ''} onChange={handleAmountChange} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                </div>
-            )}
+                    </div>
+                )}
+            </div>
 
 
             <div className="mt-4 p-4 border rounded-lg bg-secondary">
@@ -345,5 +342,3 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     </Dialog>
   );
 }
-
-    
