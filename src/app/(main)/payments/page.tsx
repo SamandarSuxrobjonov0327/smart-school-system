@@ -43,7 +43,7 @@ export default function PaymentsPage() {
         const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
         
         const classSummaries = classes.map(c => {
-          const classStudents = students.filter(s => s.classId === c.id);
+          const classStudents = students.filter(s => s.classId === c.id && s.status === 'active');
           const studentCount = classStudents.length;
           
           const expectedTotal = classStudents.reduce((sum, student) => sum + (student.monthlyFee || 0), 0);

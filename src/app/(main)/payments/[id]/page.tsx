@@ -51,7 +51,7 @@ export default function ClassPaymentsPage() {
             const currentClassData = { id: classDocSnap.id, ...classDocSnap.data() } as Class;
             setClassData(currentClassData);
 
-            const studentsSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classId), where("status", "==", "active")));
+            const studentsSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classId)));
             
             const studentsData: StudentPaymentDetails[] = studentsSnap.docs.map(doc => {
                 const student = { id: doc.id, ...doc.data() } as Student;
