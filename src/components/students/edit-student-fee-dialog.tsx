@@ -66,7 +66,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const getInitialFormValues = (): FeeFormData => {
     const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
     const hasDormitory = student.hasDormitory ?? false;
-    const dormitoryFee = student.dormitoryFee ?? 300000; // Default dormitory fee
+    const dormitoryFee = student.dormitoryFee ?? 0;
     const hasDiscount = !!student.discountType;
     let discountAmount: number | undefined = undefined;
     let discountPercentage: number | undefined = undefined;
@@ -76,7 +76,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     if (student.discountType === 'amount' && typeof student.discountValue === 'number') {
         discountAmount = student.discountValue;
         if (totalForDiscount > 0) {
-            discountPercentage = parseFloat(((discountAmount / totalForDiscount) * 100).toFixed(2));
+            discountPercentage = parseFloat(((student.discountValue / totalForDiscount) * 100).toFixed(2));
         }
     } else if (student.discountType === 'percentage' && typeof student.discountValue === 'number') {
         discountPercentage = student.discountValue;
@@ -151,7 +151,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     try {
       const studentRef = doc(db, "students", student.id);
       
-      const baseFee = data.baseFee;
+      const baseFee = data.baseFee || 0;
       const dormitoryFee = data.hasDormitory ? (data.dormitoryFee || 0) : 0;
       const totalBeforeDiscount = baseFee + dormitoryFee;
       
@@ -162,15 +162,8 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       if (data.hasDiscount) {
         finalDiscountAmount = data.discountAmount || 0;
         if (finalDiscountAmount > 0) {
-            // Prefer saving as a clean percentage if possible, otherwise as amount.
-            const percentageValue = data.discountPercentage || 0;
-            if (Math.round((totalBeforeDiscount * percentageValue) / 100) === finalDiscountAmount) {
-                finalDiscountType = 'percentage';
-                finalDiscountValue = percentageValue;
-            } else {
-                finalDiscountType = 'amount';
-                finalDiscountValue = finalDiscountAmount;
-            }
+            finalDiscountType = 'amount';
+            finalDiscountValue = finalDiscountAmount;
         }
       }
       
