@@ -22,7 +22,6 @@ import { useTranslation } from "@/hooks/use-translation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MakePaymentDialog } from "@/components/payments/make-payment-dialog";
 import { PaymentHistoryDialog } from "@/components/payments/payment-history-dialog";
-import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
 type StudentPaymentDetails = Student & {
     paidAmount: number;
@@ -37,21 +36,12 @@ export default function ClassPaymentsPage() {
     const [classData, setClassData] = useState<Class | null>(null);
     const [students, setStudents] = useState<StudentPaymentDetails[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [userRole, setUserRole] = useState<'admin' | 'other' | null>(null);
     const { t } = useTranslation();
 
     const fetchData = useCallback(async (currentUser: FirebaseUser | null) => {
         if (!currentUser || typeof classId !== 'string') return;
         
         try {
-             // Fetch user role
-            if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
-                setUserRole('admin');
-            } else {
-                const idTokenResult = await currentUser.getIdTokenResult();
-                setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
-            }
-
             const classDocRef = doc(db, "classes", classId);
             const classDocSnap = await getDoc(classDocRef);
             if (!classDocSnap.exists()) {
@@ -72,14 +62,6 @@ export default function ClassPaymentsPage() {
 
                 return {
                     ...student,
-                    // Ensure all fields for EditStudentFeeDialog are present with defaults
-                    baseFee: student.baseFee ?? student.monthlyFee ?? 0,
-                    hasDormitory: student.hasDormitory ?? false,
-                    dormitoryFee: student.dormitoryFee ?? 0,
-                    discountType: student.discountType ?? null,
-                    discountValue: student.discountValue ?? 0,
-                    monthlyFee: monthlyRate,
-                    // Payment details fields
                     paidAmount,
                     remaining,
                     status,
@@ -102,7 +84,6 @@ export default function ClassPaymentsPage() {
                 fetchData(user);
             } else {
                 setIsLoading(false);
-                setUserRole(null);
             }
         });
 
@@ -228,17 +209,6 @@ export default function ClassPaymentsPage() {
                                                 <PaymentHistoryDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('payment_history_button')}</DropdownMenuItem>
                                                 </PaymentHistoryDialog>
-                                                {userRole === 'admin' && (
-                                                    <>
-                                                        <DropdownMenuSeparator />
-                                                        <EditStudentFeeDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
-                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                                                <FilePenLine className="mr-2 h-4 w-4" />
-                                                                To'lovni tahrirlash
-                                                            </DropdownMenuItem>
-                                                        </EditStudentFeeDialog>
-                                                    </>
-                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
@@ -251,5 +221,3 @@ export default function ClassPaymentsPage() {
         </div>
     )
 }
-
-    

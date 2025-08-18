@@ -40,12 +40,21 @@ export default function ClassDetailsPage() {
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [userRole, setUserRole] = useState<'admin' | 'other' | null>(null);
     const { t } = useTranslation();
 
     const fetchData = useCallback(async (currentUser: FirebaseUser | null) => {
         if (!currentUser || typeof classId !== 'string') return;
         
         try {
+            // Fetch user role
+            if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
+                setUserRole('admin');
+            } else {
+                const idTokenResult = await currentUser.getIdTokenResult();
+                setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
+            }
+
             const classDocRef = doc(db, "classes", classId);
             const [classDocSnap, allClassesSnapshot] = await Promise.all([
                 getDoc(classDocRef),
@@ -74,7 +83,19 @@ export default function ClassDetailsPage() {
             const studentsSnapshot = await getDocs(studentsQuery);
             const studentsData = studentsSnapshot.docs.map(doc => {
                 const data = doc.data();
-                return { id: doc.id, ...data, firstName: capitalizeWords(data.firstName), lastName: capitalizeWords(data.lastName) } as Student
+                return { 
+                    id: doc.id, 
+                    ...data, 
+                    firstName: capitalizeWords(data.firstName), 
+                    lastName: capitalizeWords(data.lastName),
+                    // Ensure all fields for EditStudentFeeDialog are present with defaults
+                    baseFee: data.baseFee ?? 0,
+                    hasDormitory: data.hasDormitory ?? false,
+                    dormitoryFee: data.dormitoryFee ?? 0,
+                    discountType: data.discountType ?? null,
+                    discountValue: data.discountValue ?? 0,
+                    monthlyFee: data.monthlyFee ?? 0,
+                } as Student
             }).sort((a, b) => a.firstName.localeCompare(b.firstName));
             setStudents(studentsData);
 
@@ -252,6 +273,17 @@ export default function ClassDetailsPage() {
                                                 <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={() => fetchData(auth.currentUser)}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boshqa sinfga o'tkazish</DropdownMenuItem>
                                                 </TransferStudentDialog>
+                                                {userRole === 'admin' && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <EditStudentFeeDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                                                <FilePenLine className="mr-2 h-4 w-4" />
+                                                                To'lovni tahrirlash
+                                                            </DropdownMenuItem>
+                                                        </EditStudentFeeDialog>
+                                                    </>
+                                                )}
                                                 <DropdownMenuSeparator />
                                                 <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={() => fetchData(auth.currentUser)}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
