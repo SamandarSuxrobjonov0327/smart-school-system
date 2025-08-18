@@ -223,7 +223,9 @@ export default function ClassDetailsPage() {
                                 {listDescription}
                             </CardDescription>
                         </div>
-                        <AddFromWaitingListDialog classId={classData.id} onStudentAdded={() => fetchData(auth.currentUser)} />
+                        {userRole === 'admin' && (
+                            <AddFromWaitingListDialog classId={classData.id} onStudentAdded={() => fetchData(auth.currentUser)} />
+                        )}
                      </div>
                 </CardHeader>
                 <CardContent>
@@ -267,14 +269,15 @@ export default function ClassDetailsPage() {
                                                 <ViewStudentDialog student={student}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_view')}</DropdownMenuItem>
                                                 </ViewStudentDialog>
-                                                <EditStudentDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
-                                                </EditStudentDialog>
-                                                <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={() => fetchData(auth.currentUser)}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boshqa sinfga o'tkazish</DropdownMenuItem>
-                                                </TransferStudentDialog>
+
                                                 {userRole === 'admin' && (
                                                     <>
+                                                        <EditStudentDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
+                                                        </EditStudentDialog>
+                                                        <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={() => fetchData(auth.currentUser)}>
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boshqa sinfga o'tkazish</DropdownMenuItem>
+                                                        </TransferStudentDialog>
                                                         <DropdownMenuSeparator />
                                                         <EditStudentFeeDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
                                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
@@ -282,12 +285,12 @@ export default function ClassDetailsPage() {
                                                                 To'lovni tahrirlash
                                                             </DropdownMenuItem>
                                                         </EditStudentFeeDialog>
+                                                        <DropdownMenuSeparator />
+                                                        <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={() => fetchData(auth.currentUser)}>
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
+                                                        </DeleteStudentDialog>
                                                     </>
                                                 )}
-                                                <DropdownMenuSeparator />
-                                                <DeleteStudentDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`} onStudentDeleted={() => fetchData(auth.currentUser)}>
-                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">{t('dropdown_delete')}</DropdownMenuItem>
-                                                </DeleteStudentDialog>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
