@@ -59,12 +59,16 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setCurrentUser(user);
             if (user) {
-                const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
-                if (teacherDoc.exists()) {
-                    setUserRole("teacher");
-                } else {
-                     setUserRole("admin");
-                }
+                 if (user.email === 'samandarsuhrobjonov@gmail.com') {
+                    setUserRole('admin');
+                 } else {
+                    const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
+                    if (teacherDoc.exists()) {
+                        setUserRole("teacher");
+                    } else {
+                        setUserRole("parent"); // Fallback for other logged-in users
+                    }
+                 }
             } else {
                 setUserRole(null);
             }
