@@ -149,7 +149,10 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     try {
       const studentRef = doc(db, "students", student.id);
       
-      let finalFee = Number(data.baseFee) || 0;
+      const baseFee = Number(data.baseFee) || 0;
+      const dormitoryFee = data.hasDormitory ? (Number(data.dormitoryFee) || 0) : 0;
+      let finalFee = baseFee + dormitoryFee;
+      
       let discountType: 'percentage' | 'amount' | null = null;
       let discountValue = 0;
 
@@ -168,10 +171,6 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
             }
         }
       }
-      
-      const dormitoryFee = data.hasDormitory ? (Number(data.dormitoryFee) || 0) : 0;
-      finalFee += dormitoryFee;
-
 
       await updateDoc(studentRef, {
         baseFee: data.baseFee,
@@ -208,11 +207,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     const dormitoryFee = Number(form.getValues("dormitoryFee")) || 0;
 
     let finalFee = baseFee;
-    if(hasDiscount) {
-        finalFee -= discountAmount;
-    }
     if(hasDormitory) {
         finalFee += dormitoryFee;
+    }
+    if(hasDiscount) {
+        finalFee -= discountAmount;
     }
     return finalFee;
   }
@@ -244,6 +243,43 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
                 </FormItem>
               )}
             />
+            
+            <FormField
+              control={form.control}
+              name="hasDormitory"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                   <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>Yotoqxonada qolish</FormLabel>
+                  </div>
+                </FormItem>
+              )}
+            />
+
+            {watchHasDormitory && (
+                 <FormField
+                    control={form.control}
+                    name="dormitoryFee"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Yotoqxona uchun to'lov</FormLabel>
+                        <FormControl>
+                            <Input type="number" placeholder="300000" {...field} value={field.value ?? 0} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
+            
+            <Separator />
+            
             <FormField
               control={form.control}
               name="hasDiscount"
@@ -292,42 +328,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
                     />
                 </div>
             )}
-            
-            <Separator />
 
-             <FormField
-              control={form.control}
-              name="hasDormitory"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                   <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Yotoqxonada qolish</FormLabel>
-                  </div>
-                </FormItem>
-              )}
-            />
-
-            {watchHasDormitory && (
-                 <FormField
-                    control={form.control}
-                    name="dormitoryFee"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Yotoqxona uchun to'lov</FormLabel>
-                        <FormControl>
-                            <Input type="number" placeholder="300000" {...field} value={field.value ?? 0} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            )}
 
             <div className="mt-4 p-4 border rounded-lg bg-secondary">
                 <p className="text-sm text-muted-foreground">Yakuniy oylik to'lov</p>
