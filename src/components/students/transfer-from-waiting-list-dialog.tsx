@@ -74,6 +74,7 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
         classId: data.newClassId,
         status: 'active', // Update status when moving from waiting list
         monthlyFee: data.monthlyFee,
+        baseFee: data.monthlyFee, // Set baseFee as well
       });
       
       const newClassName = classes.find(c => c.id === data.newClassId)?.name || "";

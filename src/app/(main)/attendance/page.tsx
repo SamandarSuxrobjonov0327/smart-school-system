@@ -35,7 +35,7 @@ export default function AttendancePage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
-  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+  const [selectedClassId, setSelectedClassId] = useState<string | undefined>();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
@@ -192,7 +192,7 @@ export default function AttendancePage() {
               <div className="grid gap-2 flex-1 w-full">
                 <label htmlFor="class-select" className="text-sm font-medium">{t('label_class')}</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
-                  <Select onValueChange={handleSelectClass} value={selectedClassId || undefined}>
+                  <Select onValueChange={handleSelectClass} value={selectedClassId}>
                     <SelectTrigger id="class-select">
                       <SelectValue placeholder={t('select_class_placeholder')} />
                     </SelectTrigger>

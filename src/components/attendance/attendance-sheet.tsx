@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, Teacher, SalaryGrade, AttendanceRecord } from "@/lib/types";
+import type { Student, AttendanceRecord } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -17,7 +17,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
-
+import { capitalizeWords } from "@/lib/utils";
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -59,8 +59,6 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setCurrentUser(user);
             if (user) {
-                // Determine user role. Simplified logic for now.
-                // In a real app, you'd use custom claims or a roles collection.
                 const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
                 if (teacherDoc.exists()) {
                     setUserRole("teacher");
@@ -79,17 +77,15 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         setIsLoading(true);
 
         try {
-            // Fetch students first
             const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
             const studentsSnapshot = await getDocs(studentsQuery);
             const studentsData = studentsSnapshot.docs
                 .map(doc => ({ id: doc.id, ...doc.data() } as Student))
-                .filter(s => s.status === 'active') // Filter active students on the client
+                .filter(s => s.status === 'active')
                 .sort((a,b) => a.firstName.localeCompare(b.firstName));
             
             setStudents(studentsData);
 
-            // Then fetch attendance data for these students
             const formattedDate = format(date, 'yyyy-MM-dd');
             const attendanceDocId = `${classId}_${formattedDate}`;
             const attendanceDocRef = doc(db, "attendance", attendanceDocId);
@@ -100,7 +96,6 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                 setAttendance(data.records || {});
                 setSaveCounts(data.saveCounts || {});
             } else {
-                // If no record exists, create a default "all present" state
                 const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
                     initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
@@ -131,7 +126,6 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
             const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
-            // If a single period is being managed, do not cascade the status
             if(!activePeriod) {
                 for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
                     studentStatuses[i] = status;
@@ -198,12 +192,10 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     const isEditable = (periodIndex?: number) => {
         if (userRole === 'admin') return true;
         
-        // Teacher can only edit if it is for a specific active period on the same day, AND within the save limit
         if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
              return (periodIndex !== undefined && periodIndex === activePeriod -1 && canSave);
         }
 
-        // Teacher can edit full sheet only if it hasn't been saved yet for today
         if (userRole === 'teacher' && isToday && Object.keys(saveCounts).length === 0 && activePeriod === undefined) {
             return true;
         }
@@ -309,10 +301,10 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                                         <Avatar className="w-8 h-8">
                                             <AvatarImage src={student.avatarUrl} alt={student.firstName} />
                                             <AvatarFallback>
-                                                {student.firstName?.charAt(0)}{student.lastName?.charAt(0)}
+                                                {capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}
                                             </AvatarFallback>
                                         </Avatar>
-                                        <span className="font-medium">{student.firstName} {student.lastName}</span>
+                                        <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
                                     </div>
                                 </TableCell>
                                 {periodsToRender.map((i) => (
