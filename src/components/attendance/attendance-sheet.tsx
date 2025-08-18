@@ -44,7 +44,6 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [now, setNow] = useState<Date | null>(null);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
     const { toast } = useToast();
@@ -60,11 +59,13 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setCurrentUser(user);
             if (user) {
+                // Determine user role. Simplified logic for now.
+                // In a real app, you'd use custom claims or a roles collection.
                 const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
                 if (teacherDoc.exists()) {
                     setUserRole("teacher");
                 } else {
-                    setUserRole("admin"); 
+                     setUserRole("admin");
                 }
             } else {
                 setUserRole(null);
@@ -73,18 +74,33 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         return () => unsubscribe();
     }, []);
 
-    const fetchAttendanceData = useCallback(async (classId: string, date: Date, studentsData: Student[]) => {
-        const formattedDate = format(date, 'yyyy-MM-dd');
-        const attendanceDocId = `${classId}_${formattedDate}`;
-        const attendanceDocRef = doc(db, "attendance", attendanceDocId);
+    const fetchAttendanceAndStudents = useCallback(async () => {
+        if (!classId || !date) return;
+        setIsLoading(true);
 
         try {
+            // Fetch students first
+            const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
+            const studentsSnapshot = await getDocs(studentsQuery);
+            const studentsData = studentsSnapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() } as Student))
+                .filter(s => s.status === 'active') // Filter active students on the client
+                .sort((a,b) => a.firstName.localeCompare(b.firstName));
+            
+            setStudents(studentsData);
+
+            // Then fetch attendance data for these students
+            const formattedDate = format(date, 'yyyy-MM-dd');
+            const attendanceDocId = `${classId}_${formattedDate}`;
+            const attendanceDocRef = doc(db, "attendance", attendanceDocId);
             const docSnap = await getDoc(attendanceDocRef);
+
             if (docSnap.exists()) {
                 const data = docSnap.data() as AttendanceRecord;
                 setAttendance(data.records || {});
                 setSaveCounts(data.saveCounts || {});
             } else {
+                // If no record exists, create a default "all present" state
                 const initialAttendance: HourlyAttendanceState = {};
                 studentsData.forEach(student => {
                     initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
@@ -92,52 +108,22 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                 setAttendance(initialAttendance);
                 setSaveCounts({});
             }
+
         } catch (error) {
-            console.error("Error fetching attendance data: ", error);
+            console.error("Error fetching data for attendance sheet: ", error);
             toast({
                 variant: "destructive",
                 title: "Error!",
-                description: "Could not load saved attendance records.",
+                description: "Could not load students or attendance records.",
             });
+        } finally {
+            setIsLoading(false);
         }
-    }, [toast]);
-
+    }, [classId, date, toast]);
 
     useEffect(() => {
-        setNow(new Date());
-
-        const fetchStudentsAndAttendance = async () => {
-            setIsLoading(true);
-            try {
-                const studentsQuery = query(
-                    collection(db, "students"),
-                    where("classId", "==", classId)
-                );
-                const studentsSnapshot = await getDocs(studentsQuery);
-                const studentsData = studentsSnapshot.docs
-                  .map(doc => ({ id: doc.id, ...doc.data() } as Student))
-                  .filter(s => s.status === 'active') // Filter active students on the client
-                  .sort((a,b) => a.firstName.localeCompare(b.firstName));
-                
-                setStudents(studentsData);
-                await fetchAttendanceData(classId, date, studentsData);
-
-            } catch (error) {
-                console.error("Error fetching students for attendance: ", error);
-                 toast({
-                    variant: "destructive",
-                    title: "Error!",
-                    description: "Could not load students for this class.",
-                });
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        if (classId && date) {
-            fetchStudentsAndAttendance();
-        }
-    }, [classId, date, toast, fetchAttendanceData]);
+        fetchAttendanceAndStudents();
+    }, [fetchAttendanceAndStudents]);
 
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {

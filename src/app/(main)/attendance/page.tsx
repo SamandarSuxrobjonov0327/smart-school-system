@@ -36,7 +36,7 @@ export default function AttendancePage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [showSheet, setShowSheet] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -212,7 +212,6 @@ export default function AttendancePage() {
                     id="date-picker"
                     variant={"outline"}
                     className="w-full md:w-[280px] justify-start text-left font-normal"
-                    disabled={!selectedDate}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {selectedDate ? format(selectedDate, "PPP") : <span>{t('pick_a_date')}</span>}
