@@ -40,11 +40,17 @@ const createNotificationFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-        await addDoc(collection(db, "notifications"), {
+        const notificationData: any = {
             ...input,
             read: false,
             createdAt: serverTimestamp(),
-        });
+        };
+
+        if (!input.userId) {
+            notificationData.userId = null;
+        }
+
+        await addDoc(collection(db, "notifications"), notificationData);
     } catch (error) {
         console.error("Error creating notification: ", error);
         // Optionally re-throw or handle the error as needed
