@@ -34,11 +34,11 @@ import { Separator } from "../ui/separator";
 
 const feeSchema = z.object({
     baseFee: z.coerce.number().min(0, "To'lov manfiy bo'lishi mumkin emas."),
+    hasDormitory: z.boolean(),
+    dormitoryFee: z.coerce.number().min(0),
     hasDiscount: z.boolean(),
     discountPercentage: z.coerce.number().min(0).max(100).optional(),
     discountAmount: z.coerce.number().min(0).optional(),
-    hasDormitory: z.boolean(),
-    dormitoryFee: z.coerce.number().min(0),
 }).refine(data => {
     if (data.hasDiscount) {
         return (data.discountPercentage !== undefined && data.discountPercentage >= 0) || (data.discountAmount !== undefined && data.discountAmount >= 0);
@@ -66,11 +66,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     resolver: zodResolver(feeSchema),
     defaultValues: {
       baseFee: student.baseFee ?? student.monthlyFee ?? 0,
+      hasDormitory: student.hasDormitory ?? false,
+      dormitoryFee: student.dormitoryFee ?? 300000,
       hasDiscount: !!student.discountType,
       discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
       discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
-      hasDormitory: student.hasDormitory ?? false,
-      dormitoryFee: student.dormitoryFee ?? 300000,
     },
   });
   
@@ -93,11 +93,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
           form.reset({
             baseFee: baseFee,
+            hasDormitory: student.hasDormitory ?? false,
+            dormitoryFee: student.dormitoryFee ?? 300000,
             hasDiscount: !!student.discountType,
             discountPercentage: discountPercentage,
             discountAmount: discountAmount,
-            hasDormitory: student.hasDormitory ?? false,
-            dormitoryFee: student.dormitoryFee ?? 300000,
           });
       }
   }, [isOpen, student, form]);
@@ -158,11 +158,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
       if (data.hasDiscount) {
         const discountAmount = Number(data.discountAmount) || 0;
-        const discountPercentage = Number(data.discountPercentage) || 0;
-
         if (discountAmount > 0) {
             finalFee -= discountAmount;
-            if (discountPercentage > 0) {
+            const discountPercentage = Number(data.discountPercentage) || 0;
+            // Prefer saving as percentage if it makes sense, otherwise as amount
+            if (discountPercentage > 0 && Math.round((baseFee * discountPercentage) / 100) === discountAmount) {
                 discountType = 'percentage';
                 discountValue = discountPercentage;
             } else {
@@ -174,11 +174,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
 
       await updateDoc(studentRef, {
         baseFee: data.baseFee,
-        monthlyFee: finalFee,
-        discountType: discountType,
-        discountValue: discountValue,
         hasDormitory: data.hasDormitory,
         dormitoryFee: data.hasDormitory ? data.dormitoryFee : null,
+        discountType: discountType,
+        discountValue: discountValue,
+        monthlyFee: finalFee,
       });
       
       toast({
@@ -201,18 +201,12 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   
   const calculateFinalFee = () => {
     const baseFee = Number(form.getValues("baseFee")) || 0;
-    const hasDiscount = form.getValues("hasDiscount");
-    const discountAmount = Number(form.getValues("discountAmount")) || 0;
     const hasDormitory = form.getValues("hasDormitory");
-    const dormitoryFee = Number(form.getValues("dormitoryFee")) || 0;
+    const dormitoryFee = hasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
+    const hasDiscount = form.getValues("hasDiscount");
+    const discountAmount = hasDiscount ? (Number(form.getValues("discountAmount")) || 0) : 0;
 
-    let finalFee = baseFee;
-    if(hasDormitory) {
-        finalFee += dormitoryFee;
-    }
-    if(hasDiscount) {
-        finalFee -= discountAmount;
-    }
+    let finalFee = baseFee + dormitoryFee - discountAmount;
     return finalFee;
   }
 
