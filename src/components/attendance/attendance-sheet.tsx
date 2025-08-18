@@ -192,7 +192,8 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         }
     };
 
-    const isEditable = (periodIndex?: number) => {
+    const isEditable = (periodIndex?: number, studentStatus?: string) => {
+        if (studentStatus === 'inactive') return false;
         if (userRole === 'admin') return true;
         
         if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
@@ -300,23 +301,30 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                         {students.length > 0 ? (
                             students.map(student => {
                                 const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 30;
+                                const isInactive = student.status === 'inactive';
 
                                 return (
                                 <TableRow 
-                                    key={student.id}
+                                    key={student.id} 
                                     className={cn(
-                                        isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30'
+                                        isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30',
+                                        isInactive && 'bg-red-100/50 hover:bg-red-100/70 dark:bg-red-900/20 dark:hover:bg-red-900/30 opacity-60'
                                     )}
                                 >
                                     <TableCell className="sticky left-0 bg-card z-10">
-                                        <div className="flex items-center gap-3">
-                                            <Avatar className="w-8 h-8">
+                                        <div className="flex items-start gap-3">
+                                            <Avatar className="w-8 h-8 mt-1">
                                                 <AvatarImage src={student.avatarUrl} alt={student.firstName} />
                                                 <AvatarFallback>
                                                     {capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}
                                                 </AvatarFallback>
                                             </Avatar>
-                                            <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                            <div>
+                                                <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                {isInactive && (
+                                                    <p className="text-xs text-muted-foreground">{student.phoneNumbers?.join(', ')}</p>
+                                                )}
+                                            </div>
                                         </div>
                                     </TableCell>
                                     {periodsToRender.map((i) => (
@@ -325,7 +333,7 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                                                 value={attendance[student.id]?.[i] || 'present'}
                                                 onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
                                                 className="flex justify-center gap-2"
-                                                disabled={!isEditable(i)}
+                                                disabled={!isEditable(i, student.status)}
                                             >
                                                 <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
                                                 <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
