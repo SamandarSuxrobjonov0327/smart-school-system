@@ -85,7 +85,6 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
             const studentsSnapshot = await getDocs(studentsQuery);
             const studentsData = studentsSnapshot.docs
                 .map(doc => ({ id: doc.id, ...doc.data() } as Student))
-                .filter(s => s.status === 'active')
                 .sort((a,b) => a.firstName.localeCompare(b.firstName));
             
             setStudents(studentsData);
@@ -331,7 +330,7 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
-                                    Ushbu sinfda faol o'quvchilar topilmadi.
+                                    Ushbu sinfda o'quvchilar topilmadi.
                                 </TableCell>
                             </TableRow>
                         )}
