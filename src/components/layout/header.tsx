@@ -27,7 +27,11 @@ export function Header() {
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
         if (user) {
-            const q = query(collection(db, "notifications"), where("read", "==", false));
+            const q = query(
+                collection(db, "notifications"), 
+                where("read", "==", false),
+                where("userId", "in", [user.uid, null])
+            );
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
                 setUnreadCount(snapshot.size);
             });
