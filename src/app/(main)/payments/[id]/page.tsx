@@ -25,7 +25,6 @@ import { PaymentHistoryDialog } from "@/components/payments/payment-history-dial
 import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
 type StudentPaymentDetails = Student & {
-    monthlyFee: number;
     paidAmount: number;
     remaining: number;
     status: 'paid' | 'unpaid' | 'partial';
@@ -44,9 +43,6 @@ export default function ClassPaymentsPage() {
     const fetchData = useCallback(async (currentUser: FirebaseUser | null) => {
         if (!currentUser || typeof classId !== 'string') return;
         
-        // Don't set loading to true on refetch to avoid flicker
-        // setIsLoading(true);
-
         try {
              // Fetch user role
             if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
@@ -76,7 +72,14 @@ export default function ClassPaymentsPage() {
 
                 return {
                     ...student,
+                    // Ensure all fields for EditStudentFeeDialog are present
+                    baseFee: student.baseFee ?? student.monthlyFee ?? 0,
+                    hasDormitory: student.hasDormitory ?? false,
+                    dormitoryFee: student.dormitoryFee ?? 0,
+                    discountType: student.discountType ?? null,
+                    discountValue: student.discountValue ?? 0,
                     monthlyFee: monthlyRate,
+                    // Payment details fields
                     paidAmount,
                     remaining,
                     status,
@@ -208,7 +211,7 @@ export default function ClassPaymentsPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell>{getStatusBadge(student.status)}</TableCell>
-                                    <TableCell className="text-right">{student.monthlyFee.toLocaleString('uz-UZ')} so'm</TableCell>
+                                    <TableCell className="text-right">{(student.monthlyFee ?? 0).toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right text-green-600">{student.paidAmount.toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right font-semibold text-destructive">{student.remaining.toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right">
