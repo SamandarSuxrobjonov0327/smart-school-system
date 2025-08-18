@@ -5,7 +5,7 @@ import Link from "next/link"
 import { School, Eye, EyeOff } from "lucide-react"
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, getAuth } from "firebase/auth";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -32,7 +32,7 @@ import { useTranslation } from "@/hooks/use-translation";
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('admin');
+  const [role, setRole] = useState('teacher');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -45,19 +45,24 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
 
       toast({
         title: t('toast_success_title'),
         description: t('toast_login_success_description'),
       });
+      
+      // Admin check
+      if (email === 'samandarsuhrobjonov@gmail.com') {
+          router.push('/dashboard');
+          return;
+      }
 
       if (role === 'parent') {
         router.push('/parent/dashboard');
       } else if (role === 'teacher') {
         router.push('/teacher/dashboard');
-      } else if (role === 'admin') {
-        router.push('/dashboard');
       }
 
     } catch (error: any) {
@@ -140,7 +145,6 @@ export default function LoginPage() {
                           <SelectValue placeholder={t('select_role_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="admin">{t('role_admin')}</SelectItem>
                           <SelectItem value="teacher">{t('role_teacher')}</SelectItem>
                           <SelectItem value="parent">{t('role_parent')}</SelectItem>
                       </SelectContent>
