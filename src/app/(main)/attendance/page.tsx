@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import type { Class, Teacher, TimetableEntry } from "@/lib/types";
@@ -36,9 +36,8 @@ export default function AttendancePage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string | undefined>();
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [isLoading, setIsLoading] = useState(true);
-  const [showSheet, setShowSheet] = useState(false);
   const [now, setNow] = useState(new Date());
   const { t } = useTranslation();
 
@@ -48,7 +47,7 @@ export default function AttendancePage() {
     const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
 
     const fetchData = async () => {
-      // Not setting loading to true here to avoid flicker, as auth check handles initial loading state
+      setIsLoading(true);
       try {
         const [classesSnapshot, teachersSnapshot, timetableSnapshot] = await Promise.all([
           getDocs(query(collection(db, "classes"), orderBy("name"))),
@@ -75,32 +74,16 @@ export default function AttendancePage() {
         }
     });
 
-
     return () => {
         clearInterval(timer);
         unsubscribe();
     }
   }, []);
   
-  const handleSelectClass = (classId: string) => {
-      setSelectedClassId(classId);
-      setShowSheet(false); // Hide sheet when class changes
-  }
-
-  const handleShowStudents = () => {
-    if (selectedClassId && selectedDate) {
-      setShowSheet(true);
-    }
-  };
-  
-  const getCurrentLessonInfo = (): CurrentLessonInfo => {
+  const currentLesson = useMemo((): CurrentLessonInfo => {
     if (!selectedClassId) return null;
 
     const dayName = daysOfWeek[now.getDay()];
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-
-    let currentPeriod = -1;
 
     for (let i = 0; i < timeSlots.length; i++) {
         const [hour, minute] = timeSlots[i].split(':').map(Number);
@@ -112,38 +95,32 @@ export default function AttendancePage() {
         nextSlotTime.setMinutes(slotTime.getMinutes() + 45); // Assuming 45 min lesson
 
         if (now >= slotTime && now < nextSlotTime) {
-            currentPeriod = i + 1;
-            break;
+            const currentPeriod = i + 1;
+            const lesson = timetable.find(entry => 
+              entry.classId === selectedClassId && 
+              entry.day === dayName && 
+              entry.period === currentPeriod
+            );
+
+            if (!lesson) continue;
+
+            const teacher = teachers.find(t => t.id === lesson.teacherId);
+            
+            return {
+                subject: lesson.subject,
+                teacherName: teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A'
+            }
         }
     }
-
-    if (currentPeriod === -1) return null; // No lesson right now
-
-    const lesson = timetable.find(entry => 
-      entry.classId === selectedClassId && 
-      entry.day === dayName && 
-      entry.period === currentPeriod
-    );
-
-    if (!lesson) return null;
-
-    const teacher = teachers.find(t => t.id === lesson.teacherId);
-    
-    return {
-        subject: lesson.subject,
-        teacherName: teacher ? `${teacher.firstName} ${teacher.lastName}` : 'N/A'
-    }
-  }
+    return null;
+  }, [selectedClassId, now, timetable, teachers]);
   
-  const getClassTeacher = () => {
+  const classTeacher = useMemo(() => {
       if (!selectedClassId) return null;
       const selectedClass = classes.find(c => c.id === selectedClassId);
       if (!selectedClass) return null;
       return teachers.find(t => t.id === selectedClass.teacherId);
-  }
-
-  const currentLesson = getCurrentLessonInfo();
-  const classTeacher = getClassTeacher();
+  }, [selectedClassId, classes, teachers]);
   
   const renderTeacherInfo = () => {
     if (isLoading) {
@@ -192,7 +169,7 @@ export default function AttendancePage() {
               <div className="grid gap-2 flex-1 w-full">
                 <label htmlFor="class-select" className="text-sm font-medium">{t('label_class')}</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
-                  <Select onValueChange={handleSelectClass} value={selectedClassId}>
+                  <Select onValueChange={setSelectedClassId} value={selectedClassId}>
                     <SelectTrigger id="class-select">
                       <SelectValue placeholder={t('select_class_placeholder')} />
                     </SelectTrigger>
@@ -212,6 +189,7 @@ export default function AttendancePage() {
                     id="date-picker"
                     variant={"outline"}
                     className="w-full md:w-[280px] justify-start text-left font-normal"
+                    disabled={!selectedDate}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {selectedDate ? format(selectedDate, "PPP") : <span>{t('pick_a_date')}</span>}
@@ -227,17 +205,14 @@ export default function AttendancePage() {
                 </PopoverContent>
               </Popover>
             </div>
-            <Button onClick={handleShowStudents} disabled={!selectedClassId || !selectedDate} className="w-full md:w-auto">
-              {t('show_students_button')}
-            </Button>
           </div>
-
-          {showSheet && selectedClassId && selectedDate && (
-            <AttendanceSheet classId={selectedClassId} date={selectedDate} />
-          )}
-
         </CardContent>
       </Card>
+      
+      {selectedClassId && selectedDate && (
+        <AttendanceSheet classId={selectedClassId} date={selectedDate} />
+      )}
     </div>
   );
 }
+
