@@ -29,25 +29,27 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { Checkbox } from "../ui/checkbox";
-import { Label } from "../ui/label";
 import { Separator } from "../ui/separator";
 
 const feeSchema = z.object({
     baseFee: z.coerce.number().min(0, "To'lov manfiy bo'lishi mumkin emas."),
     hasDormitory: z.boolean(),
-    dormitoryFee: z.coerce.number().min(0),
+    dormitoryFee: z.coerce.number().min(0).optional(),
     hasDiscount: z.boolean(),
     discountPercentage: z.coerce.number().min(0).max(100).optional(),
     discountAmount: z.coerce.number().min(0).optional(),
 }).refine(data => {
     if (data.hasDiscount) {
-        return (data.discountPercentage !== undefined && data.discountPercentage >= 0) || (data.discountAmount !== undefined && data.discountAmount >= 0);
+        // When discount is enabled, at least one of the discount fields must be a valid number
+        return (typeof data.discountPercentage === 'number' && data.discountPercentage >= 0) || 
+               (typeof data.discountAmount === 'number' && data.discountAmount >= 0);
     }
     return true;
 }, {
     message: "Chegirma foiz yoki summa ko'rinishida ko'rsatilishi kerak.",
     path: ["discountPercentage"],
 });
+
 
 type FeeFormData = z.infer<typeof feeSchema>;
 
@@ -62,70 +64,67 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
+  const getInitialFormValues = () => {
+    const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
+    const hasDormitory = student.hasDormitory ?? false;
+    const dormitoryFee = student.dormitoryFee ?? 300000;
+    const hasDiscount = !!student.discountType;
+    let discountAmount, discountPercentage;
+
+    if (student.discountType === 'amount') {
+        discountAmount = student.discountValue;
+        if (baseFee > 0) {
+          discountPercentage = parseFloat(( (student.discountValue || 0) / (baseFee + (hasDormitory ? dormitoryFee : 0)) ) * 100).toFixed(2);
+        }
+    } else if (student.discountType === 'percentage') {
+        discountPercentage = student.discountValue;
+        if (baseFee > 0) {
+           discountAmount = Math.round(((baseFee + (hasDormitory ? dormitoryFee : 0)) * (student.discountValue || 0)) / 100);
+        }
+    }
+    
+    return {
+      baseFee,
+      hasDormitory,
+      dormitoryFee,
+      hasDiscount,
+      discountPercentage: discountPercentage ? parseFloat(discountPercentage as any) : undefined,
+      discountAmount,
+    };
+  };
+
   const form = useForm<FeeFormData>({
     resolver: zodResolver(feeSchema),
-    defaultValues: {
-      baseFee: student.baseFee ?? student.monthlyFee ?? 0,
-      hasDormitory: student.hasDormitory ?? false,
-      dormitoryFee: student.dormitoryFee ?? 300000,
-      hasDiscount: !!student.discountType,
-      discountPercentage: student.discountType === 'percentage' ? student.discountValue : undefined,
-      discountAmount: student.discountType === 'amount' ? student.discountValue : undefined,
-    },
+    defaultValues: getInitialFormValues(),
   });
   
   useEffect(() => {
       if(isOpen) {
-          const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
-          let discountAmount, discountPercentage;
-
-          if (student.discountType === 'amount') {
-              discountAmount = student.discountValue;
-              if (baseFee > 0) {
-                discountPercentage = parseFloat((( (student.discountValue || 0) / baseFee) * 100).toFixed(2));
-              }
-          } else if (student.discountType === 'percentage') {
-              discountPercentage = student.discountValue;
-              if (baseFee > 0) {
-                 discountAmount = Math.round((baseFee * (student.discountValue || 0)) / 100);
-              }
-          }
-
-          form.reset({
-            baseFee: baseFee,
-            hasDormitory: student.hasDormitory ?? false,
-            dormitoryFee: student.dormitoryFee ?? 300000,
-            hasDiscount: !!student.discountType,
-            discountPercentage: discountPercentage,
-            discountAmount: discountAmount,
-          });
+          form.reset(getInitialFormValues());
       }
   }, [isOpen, student, form]);
 
   const watchHasDiscount = form.watch("hasDiscount");
   const watchHasDormitory = form.watch("hasDormitory");
   const watchBaseFee = form.watch("baseFee");
+  const watchDormitoryFee = form.watch("dormitoryFee");
 
   useEffect(() => {
     if (!watchHasDiscount) {
       form.setValue("discountPercentage", undefined);
       form.setValue("discountAmount", undefined);
-    } else {
-        const percentage = form.getValues("discountPercentage");
-        if (percentage !== undefined) {
-             const baseFee = Number(form.getValues("baseFee")) || 0;
-             const amount = (baseFee * percentage) / 100;
-             form.setValue("discountAmount", Math.round(amount));
-        }
     }
-  }, [watchHasDiscount, watchBaseFee, form]);
+  }, [watchHasDiscount, form]);
 
   const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const percentage = parseFloat(e.target.value);
     const baseFee = Number(form.getValues("baseFee")) || 0;
+    const dormitoryFee = watchHasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
+    const totalFee = baseFee + dormitoryFee;
+
     form.setValue("discountPercentage", isNaN(percentage) ? undefined : percentage);
-    if (!isNaN(percentage) && baseFee > 0) {
-      const amount = (baseFee * percentage) / 100;
+    if (!isNaN(percentage) && totalFee > 0) {
+      const amount = (totalFee * percentage) / 100;
       form.setValue("discountAmount", Math.round(amount));
     } else {
        form.setValue("discountAmount", undefined);
@@ -135,9 +134,12 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const amount = parseFloat(e.target.value);
     const baseFee = Number(form.getValues("baseFee")) || 0;
+    const dormitoryFee = watchHasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
+    const totalFee = baseFee + dormitoryFee;
+    
     form.setValue("discountAmount", isNaN(amount) ? undefined : amount);
-    if (!isNaN(amount) && baseFee > 0) {
-      const percentage = (amount / baseFee) * 100;
+    if (!isNaN(amount) && totalFee > 0) {
+      const percentage = (amount / totalFee) * 100;
       form.setValue("discountPercentage", parseFloat(percentage.toFixed(2)));
     } else {
         form.setValue("discountPercentage", undefined);
@@ -151,18 +153,18 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       
       const baseFee = Number(data.baseFee) || 0;
       const dormitoryFee = data.hasDormitory ? (Number(data.dormitoryFee) || 0) : 0;
-      let finalFee = baseFee + dormitoryFee;
+      const totalBeforeDiscount = baseFee + dormitoryFee;
       
+      let discountAmount = 0;
       let discountType: 'percentage' | 'amount' | null = null;
-      let discountValue = 0;
+      let discountValue: number | null = null;
 
       if (data.hasDiscount) {
-        const discountAmount = Number(data.discountAmount) || 0;
+        discountAmount = Number(data.discountAmount) || 0;
         if (discountAmount > 0) {
-            finalFee -= discountAmount;
             const discountPercentage = Number(data.discountPercentage) || 0;
             // Prefer saving as percentage if it makes sense, otherwise as amount
-            if (discountPercentage > 0 && Math.round((baseFee * discountPercentage) / 100) === discountAmount) {
+            if (discountPercentage > 0 && Math.round((totalBeforeDiscount * discountPercentage) / 100) === discountAmount) {
                 discountType = 'percentage';
                 discountValue = discountPercentage;
             } else {
@@ -171,14 +173,16 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
             }
         }
       }
+      
+      const finalFee = totalBeforeDiscount - discountAmount;
 
       await updateDoc(studentRef, {
-        baseFee: data.baseFee,
+        baseFee: baseFee,
         hasDormitory: data.hasDormitory,
-        dormitoryFee: data.hasDormitory ? data.dormitoryFee : null,
-        discountType: discountType,
+        dormitoryFee: data.hasDormitory ? dormitoryFee : null,
+        discountType: discountValue ? discountType : null,
         discountValue: discountValue,
-        monthlyFee: finalFee,
+        monthlyFee: finalFee >= 0 ? finalFee : 0,
       });
       
       toast({
@@ -201,13 +205,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   
   const calculateFinalFee = () => {
     const baseFee = Number(form.getValues("baseFee")) || 0;
-    const hasDormitory = form.getValues("hasDormitory");
-    const dormitoryFee = hasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
-    const hasDiscount = form.getValues("hasDiscount");
-    const discountAmount = hasDiscount ? (Number(form.getValues("discountAmount")) || 0) : 0;
+    const dormitoryFee = watchHasDormitory ? (Number(form.getValues("dormitoryFee")) || 0) : 0;
+    const discountAmount = watchHasDiscount ? (Number(form.getValues("discountAmount")) || 0) : 0;
 
-    let finalFee = baseFee + dormitoryFee - discountAmount;
-    return finalFee;
+    const finalFee = baseFee + dormitoryFee - discountAmount;
+    return finalFee >= 0 ? finalFee : 0;
   }
 
   return (
@@ -343,3 +345,5 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     </Dialog>
   );
 }
+
+    
