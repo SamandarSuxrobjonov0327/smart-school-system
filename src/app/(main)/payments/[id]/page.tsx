@@ -5,8 +5,8 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, MoreHorizontal, User } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
+import { ArrowLeft, MoreHorizontal, User, FilePenLine } from "lucide-react";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 
 import { db, auth } from "@/lib/firebase";
 import type { Class, Student, Teacher, SalaryGrade } from "@/lib/types";
@@ -19,9 +19,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MakePaymentDialog } from "@/components/payments/make-payment-dialog";
 import { PaymentHistoryDialog } from "@/components/payments/payment-history-dialog";
+import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
 type StudentPaymentDetails = Student & {
     monthlyFee: number;
@@ -37,13 +38,24 @@ export default function ClassPaymentsPage() {
     const [classData, setClassData] = useState<Class | null>(null);
     const [students, setStudents] = useState<StudentPaymentDetails[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [userRole, setUserRole] = useState<'admin' | 'other' | null>(null);
     const { t } = useTranslation();
 
-    const fetchData = useCallback(async () => {
-        if (typeof classId !== 'string') return;
-        setIsLoading(true);
+    const fetchData = useCallback(async (currentUser: FirebaseUser | null) => {
+        if (!currentUser || typeof classId !== 'string') return;
+        
+        // Don't set loading to true on refetch to avoid flicker
+        // setIsLoading(true);
 
         try {
+             // Fetch user role
+            if (currentUser.email === 'samandarsuhrobjonov@gmail.com') {
+                setUserRole('admin');
+            } else {
+                const idTokenResult = await currentUser.getIdTokenResult();
+                setUserRole(idTokenResult.claims.admin ? 'admin' : 'other');
+            }
+
             const classDocRef = doc(db, "classes", classId);
             const classDocSnap = await getDoc(classDocRef);
             if (!classDocSnap.exists()) {
@@ -84,34 +96,16 @@ export default function ClassPaymentsPage() {
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user) {
-                fetchData();
+                fetchData(user);
             } else {
                 setIsLoading(false);
+                setUserRole(null);
             }
         });
 
         return () => unsubscribe();
     }, [fetchData]);
     
-    const handlePaymentMade = (studentId: string, amount: number) => {
-        setStudents(prevStudents => 
-            prevStudents.map(student => {
-                if (student.id === studentId) {
-                    const newPaidAmount = student.paidAmount + amount;
-                    const newRemaining = student.monthlyFee - newPaidAmount;
-                    const newStatus: StudentPaymentDetails['status'] = newPaidAmount >= student.monthlyFee ? 'paid' : newPaidAmount > 0 ? 'partial' : 'unpaid';
-                    return {
-                        ...student,
-                        paidAmount: newPaidAmount,
-                        remaining: newRemaining,
-                        status: newStatus,
-                        balance: newPaidAmount
-                    };
-                }
-                return student;
-            })
-        );
-    }
     
     const getStatusBadge = (status: StudentPaymentDetails['status']) => {
         switch(status) {
@@ -225,12 +219,23 @@ export default function ClassPaymentsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
-                                                <MakePaymentDialog student={student} onPaymentMade={handlePaymentMade}>
+                                                <MakePaymentDialog student={student} onPaymentMade={() => fetchData(auth.currentUser)}>
                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('make_payment_button')}</DropdownMenuItem>
                                                 </MakePaymentDialog>
                                                 <PaymentHistoryDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`}>
                                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('payment_history_button')}</DropdownMenuItem>
                                                 </PaymentHistoryDialog>
+                                                {userRole === 'admin' && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <EditStudentFeeDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
+                                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                                                <FilePenLine className="mr-2 h-4 w-4" />
+                                                                To'lovni tahrirlash
+                                                            </DropdownMenuItem>
+                                                        </EditStudentFeeDialog>
+                                                    </>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
