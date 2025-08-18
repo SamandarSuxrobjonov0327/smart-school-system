@@ -7,6 +7,7 @@ import { notFound, useParams } from "next/navigation";
 import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
+import { format } from "date-fns";
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, SalaryGrade } from "@/lib/types";
@@ -121,6 +122,12 @@ export default function TeacherProfilePage() {
         return null;
     }
 
+    // Function to safely parse yyyy-MM-dd format without timezone issues
+    const parseDateString = (dateString: string) => {
+        const [year, month, day] = dateString.split('-').map(Number);
+        return new Date(year, month - 1, day);
+    }
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={t('teacher_profile_title')}>
@@ -165,8 +172,8 @@ export default function TeacherProfilePage() {
                         }
                     />
                    <DetailItem icon={Phone} label={t('detail_phone_number')} value={Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : teacher.phoneNumbers} />
-                   <DetailItem icon={Cake} label={t('detail_dob')} value={new Date(teacher.dateOfBirth).toLocaleDateString()} />
-                   <DetailItem icon={CalendarIcon} label={t('detail_hire_date')} value={new Date(teacher.hireDate).toLocaleDateString()} />
+                   <DetailItem icon={Cake} label={t('detail_dob')} value={format(parseDateString(teacher.dateOfBirth), 'dd MMMM yyyy')} />
+                   <DetailItem icon={CalendarIcon} label={t('detail_hire_date')} value={format(parseDateString(teacher.hireDate), 'dd MMMM yyyy')} />
                    <DetailItem icon={DollarSign} label={t('detail_salary_grade')} value={getGradeName(teacher.salaryGradeId)} />
                 </CardContent>
             </Card>
