@@ -1,22 +1,33 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
 import { onAuthStateChanged, User } from "firebase/auth";
+import { format } from 'date-fns';
+import { uz } from 'date-fns/locale';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Edit, Users } from "lucide-react";
+import { Edit, Users, BookOpen } from "lucide-react";
 import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditTimetableDialog } from "@/components/timetable/edit-timetable-dialog";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:50", "13:45", "14:40", "15:35"
+];
+const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 
 export default function TimetablePage() {
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
@@ -64,6 +75,30 @@ export default function TimetablePage() {
         });
         return () => unsubscribe();
     }, [fetchData]);
+    
+    const todayName = useMemo(() => daysOfWeek[new Date().getDay()], []);
+    
+    const dailySchedule = useMemo(() => {
+        if (isLoading) return [];
+        return timeSlots.map((slot, index) => {
+            const period = index + 1;
+            const lessons = timetable.filter(entry => entry.day === todayName && entry.period === period);
+            return {
+                time: slot,
+                period: period,
+                lessons: lessons.map(lesson => {
+                    const classInfo = classes.find(c => c.id === lesson.classId);
+                    const teacherInfo = teachers.find(t => t.id === lesson.teacherId);
+                    return {
+                        ...lesson,
+                        className: classInfo?.name || 'N/A',
+                        teacherName: teacherInfo ? `${teacherInfo.firstName} ${teacherInfo.lastName}` : 'N/A'
+                    }
+                })
+            }
+        });
+    }, [isLoading, timetable, classes, teachers, todayName]);
+
 
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
@@ -105,6 +140,57 @@ export default function TimetablePage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={t('timetable_title')} />
+      
+       <Card>
+        <CardHeader>
+          <CardTitle>Bugungi darslar jadvali</CardTitle>
+          <CardDescription>
+             Bugun: {capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+            {isLoading ? (
+                <div className="space-y-4">
+                    {Array.from({length: 4}).map((_, i) => <Skeleton key={i} className="h-20 w-full"/>)}
+                </div>
+            ) : (
+                 <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-[120px]">Vaqt / Soat</TableHead>
+                            <TableHead>Darslar</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {dailySchedule.map(slot => (
+                            <TableRow key={slot.period}>
+                                <TableCell>
+                                    <div className="font-medium">{slot.period}-soat</div>
+                                    <div className="text-sm text-muted-foreground">{slot.time}</div>
+                                </TableCell>
+                                <TableCell>
+                                    {slot.lessons.length === 0 ? (
+                                        <div className="text-muted-foreground">Dars yo'q</div>
+                                    ) : (
+                                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                                            {slot.lessons.map(lesson => (
+                                                <div key={lesson.id} className="p-2 border rounded-lg bg-secondary/50">
+                                                    <p className="font-semibold text-primary">{capitalizeWords(lesson.subject)}</p>
+                                                    <p className="text-sm font-medium">{capitalizeWords(lesson.className)}</p>
+                                                    <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.teacherName)}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </CardContent>
+      </Card>
+
 
       <Card>
         <CardHeader>
