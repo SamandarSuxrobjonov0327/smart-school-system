@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -16,6 +17,7 @@ const CreateNotificationInputSchema = z.object({
   title: z.string().describe('The title of the notification.'),
   description: z.string().describe('The detailed description of the notification.'),
   type: z.enum(['alert', 'info', 'request']).describe('The type of the notification, which affects its presentation.'),
+  userId: z.string().optional().describe("The ID of the user to whom this notification is targeted."),
   metadata: z.object({
       teacherId: z.string().optional(),
       classId: z.string().optional(),

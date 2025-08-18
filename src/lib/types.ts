@@ -89,6 +89,7 @@ export type Notification = {
   createdAt: string | Timestamp;
   read: boolean;
   type: 'alert' | 'info' | 'request';
+  userId?: string; // Target user ID for this notification
   metadata?: {
     teacherId?: string;
     classId?: string;

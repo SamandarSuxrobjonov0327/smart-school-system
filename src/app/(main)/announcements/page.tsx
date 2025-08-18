@@ -21,6 +21,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { createNotification } from "@/ai/flows/create-notification";
 
 type TargetAudience = "all_teachers" | "all_parents" | "specific_teachers" | "specific_parents";
 
@@ -92,42 +93,26 @@ export default function AnnouncementsPage() {
   const onSubmit = async (data: AnnouncementFormData) => {
     setIsSending(true);
 
-    let payload: {
-        title: string;
-        message: string;
-        targetRole: 'teacher' | 'parent' | 'all';
-        targetUserIds: string[];
-        createdAt: any;
-        sentBy: string;
-    } = {
-        title: data.title,
-        message: data.message,
-        targetRole: 'all',
-        targetUserIds: [],
-        createdAt: serverTimestamp(),
-        sentBy: "admin" // or auth.currentUser.uid
-    };
+    let targetUserIds: string[] = [];
 
     switch(data.audience) {
         case 'all_teachers':
-            payload.targetRole = 'teacher';
+            targetUserIds = teachers.map(t => t.id);
             break;
         case 'all_parents':
-            payload.targetRole = 'parent';
+            targetUserIds = students.map(s => s.id); // Assuming student id is used as parent's user id proxy
             break;
         case 'specific_teachers':
-            payload.targetRole = 'teacher';
-            payload.targetUserIds = selectedTeachers.map(t => t.id);
-            if (payload.targetUserIds.length === 0) {
+            targetUserIds = selectedTeachers.map(t => t.id);
+            if (targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'qituvchi tanlanmagan!", description: "Iltimos, kamida bitta o'qituvchi tanlang."});
                  setIsSending(false);
                  return;
             }
             break;
         case 'specific_parents':
-             payload.targetRole = 'parent';
-             payload.targetUserIds = selectedStudents.map(s => s.id); 
-             if (payload.targetUserIds.length === 0) {
+             targetUserIds = selectedStudents.map(s => s.id); // Assuming student id is used as parent's user id proxy
+             if (targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
                  return;
@@ -135,12 +120,27 @@ export default function AnnouncementsPage() {
             break;
     }
 
+    if (targetUserIds.length === 0) {
+        toast({ variant: "destructive", title: "Auditoriya bo'sh!", description: "Yuborish uchun hech kim topilmadi."});
+        setIsSending(false);
+        return;
+    }
+
     try {
-        await addDoc(collection(db, "announcements"), payload);
+        const notificationPromises = targetUserIds.map(userId => {
+            return createNotification({
+                title: data.title,
+                description: data.message,
+                type: 'info',
+                userId: userId,
+            });
+        });
+
+        await Promise.all(notificationPromises);
 
         toast({
-            title: "Xabar yuborildi!",
-            description: "Sizning e'loningiz tanlangan auditoriyaga muvaffaqiyatli yuborildi."
+            title: "E'lon yuborildi!",
+            description: `Sizning e'loningiz ${targetUserIds.length} nafar foydalanuvchiga muvaffaqiyatli yuborildi.`
         });
         form.reset();
         setSelectedTeachers([]);
@@ -313,5 +313,3 @@ export default function AnnouncementsPage() {
     </div>
   );
 }
-
-    

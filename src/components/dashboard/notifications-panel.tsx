@@ -46,20 +46,35 @@ export function NotificationsPanel() {
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (user) {
-        const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"));
-        const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-          const fetchedNotifications = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            createdAt: doc.data().createdAt?.toDate().toISOString() || new Date().toISOString()
-          } as Notification));
-          setNotifications(fetchedNotifications);
-          setIsLoading(false);
-        }, (error) => {
-          console.error("Error fetching notifications: ", error);
-          setIsLoading(false);
+        // Query for notifications targeted at the current user OR notifications without a specific user (system-wide)
+        const userNotificationsQuery = query(collection(db, "notifications"), where("userId", "==", user.uid));
+        const generalNotificationsQuery = query(collection(db, "notifications"), where("userId", "==", null));
+
+        const unsubscribeUser = onSnapshot(userNotificationsQuery, (snapshot) => {
+            const userNotifications = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate().toISOString() || new Date().toISOString() } as Notification));
+            setNotifications(prev => {
+                const otherNotifications = prev.filter(n => n.userId !== user.uid);
+                const all = [...userNotifications, ...otherNotifications].sort((a,b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())
+                return all;
+            });
+            setIsLoading(false);
         });
-        return () => unsubscribeSnapshot();
+
+         const unsubscribeGeneral = onSnapshot(generalNotificationsQuery, (snapshot) => {
+            const generalNotifications = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate().toISOString() || new Date().toISOString() } as Notification));
+            setNotifications(prev => {
+                const otherNotifications = prev.filter(n => n.userId === user.uid || n.userId === undefined);
+                 const all = [...generalNotifications, ...otherNotifications].sort((a,b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())
+                return all;
+            });
+            setIsLoading(false);
+        });
+
+        return () => {
+            unsubscribeUser();
+            unsubscribeGeneral();
+        }
+
       } else {
         setIsLoading(false);
         setNotifications([]);
