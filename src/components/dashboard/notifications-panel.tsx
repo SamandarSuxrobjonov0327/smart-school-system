@@ -46,19 +46,20 @@ export function NotificationsPanel() {
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // Correctly query for notifications targeted at the current user OR notifications that are general (userId is null)
         const notificationsQuery = query(
             collection(db, "notifications"),
-            where("userId", "in", [user.uid, null]),
-            orderBy("createdAt", "desc")
+            where("userId", "in", [user.uid, null])
         );
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
             const fetchedNotifications = snapshot.docs.map(doc => ({
                 id: doc.id,
                 ...doc.data(),
-                createdAt: doc.data().createdAt?.toDate()?.toISOString() || new Date().toISOString()
+                createdAt: doc.data().createdAt?.toDate() || new Date()
             } as Notification));
+            
+            fetchedNotifications.sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
+
             setNotifications(fetchedNotifications);
             setIsLoading(false);
         }, (error) => {
