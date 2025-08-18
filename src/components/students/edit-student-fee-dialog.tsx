@@ -40,6 +40,7 @@ const feeSchema = z.object({
     discountAmount: z.coerce.number().min(0).optional(),
 }).refine(data => {
     if (data.hasDiscount) {
+        // At least one of the discount fields must be a valid number if discount is enabled
         return (typeof data.discountPercentage === 'number' && data.discountPercentage >= 0) || 
                (typeof data.discountAmount === 'number' && data.discountAmount >= 0);
     }
@@ -64,33 +65,32 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   const { toast } = useToast();
 
   const getInitialFormValues = (): FeeFormData => {
-    const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
-    const hasDormitory = student.hasDormitory ?? false;
-    const dormitoryFee = student.dormitoryFee ?? 0;
-    const hasDiscount = !!student.discountType;
-    let discountAmount: number | undefined = undefined;
-    let discountPercentage: number | undefined = undefined;
+      const baseFee = student.baseFee ?? student.monthlyFee ?? 0;
+      const hasDormitory = student.hasDormitory ?? false;
+      const dormitoryFee = student.dormitoryFee ?? 0;
+      const hasDiscount = !!student.discountType;
+      
+      let discountAmount = 0;
+      let discountPercentage = 0;
 
-    const totalForDiscount = baseFee + (hasDormitory ? dormitoryFee : 0);
-
-    if (student.discountType === 'amount' && typeof student.discountValue === 'number') {
-        discountAmount = student.discountValue;
-        if (totalForDiscount > 0) {
-            discountPercentage = parseFloat(((student.discountValue / totalForDiscount) * 100).toFixed(2));
-        }
-    } else if (student.discountType === 'percentage' && typeof student.discountValue === 'number') {
-        discountPercentage = student.discountValue;
-        discountAmount = Math.round((totalForDiscount * discountPercentage) / 100);
-    }
-    
-    return {
-      baseFee,
-      hasDormitory,
-      dormitoryFee,
-      hasDiscount,
-      discountPercentage,
-      discountAmount,
-    };
+      if (hasDiscount) {
+          if (student.discountType === 'amount' && typeof student.discountValue === 'number') {
+              discountAmount = student.discountValue;
+          } else if (student.discountType === 'percentage' && typeof student.discountValue === 'number') {
+              discountPercentage = student.discountValue;
+              const totalForDiscount = baseFee + (hasDormitory ? dormitoryFee : 0);
+              discountAmount = Math.round((totalForDiscount * discountPercentage) / 100);
+          }
+      }
+      
+      return {
+          baseFee,
+          hasDormitory,
+          dormitoryFee,
+          hasDiscount,
+          discountPercentage: discountPercentage || undefined,
+          discountAmount: discountAmount || undefined,
+      };
   };
 
   const form = useForm<FeeFormData>({
@@ -102,6 +102,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       if(isOpen) {
           form.reset(getInitialFormValues());
       }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, student]);
 
   const watchHasDiscount = form.watch("hasDiscount");
@@ -159,24 +160,25 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
       let finalDiscountType: 'percentage' | 'amount' | null = null;
       let finalDiscountValue: number | null = null;
 
-      if (data.hasDiscount) {
-        finalDiscountAmount = data.discountAmount || 0;
-        if (finalDiscountAmount > 0) {
-            finalDiscountType = 'amount';
-            finalDiscountValue = finalDiscountAmount;
-        }
+      if (data.hasDiscount && data.discountAmount && data.discountAmount > 0) {
+        finalDiscountAmount = data.discountAmount;
+        // Prefer saving as a fixed amount for consistency
+        finalDiscountType = 'amount';
+        finalDiscountValue = finalDiscountAmount;
       }
       
       const finalMonthlyFee = totalBeforeDiscount - finalDiscountAmount;
 
-      await updateDoc(studentRef, {
-        baseFee: baseFee,
-        hasDormitory: data.hasDormitory,
-        dormitoryFee: data.hasDormitory ? dormitoryFee : null,
-        discountType: finalDiscountType,
-        discountValue: finalDiscountValue,
-        monthlyFee: finalMonthlyFee >= 0 ? finalMonthlyFee : 0,
-      });
+      const updateData = {
+          baseFee: baseFee,
+          hasDormitory: data.hasDormitory,
+          dormitoryFee: data.hasDormitory ? dormitoryFee : null,
+          discountType: finalDiscountType,
+          discountValue: finalDiscountValue,
+          monthlyFee: finalMonthlyFee >= 0 ? finalMonthlyFee : 0,
+      };
+
+      await updateDoc(studentRef, updateData);
       
       toast({
         title: "Muvaffaqiyatli!",
