@@ -28,6 +28,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
+import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 
 
 const timeSlots = [
@@ -58,6 +59,17 @@ export default function TeacherDashboardPage() {
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
     const notifiedLessonsRef = useRef<string[]>([]);
+    
+    const fetchTeacherData = async () => {
+        if (auth.currentUser) {
+            const teacherDocRef = doc(db, "teachers", auth.currentUser.uid);
+            const teacherDocSnap = await getDoc(teacherDocRef);
+            if (teacherDocSnap.exists()) {
+                setTeacherData({ id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher);
+            }
+        }
+    };
+
 
     const handleCloseAttendanceSheet = () => {
         setSelectedAttendance(null);
@@ -294,9 +306,11 @@ export default function TeacherDashboardPage() {
                 <Card className="lg:col-span-1">
                     <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Mening profilim</CardTitle>
-                        <Button variant="ghost" size="icon">
-                            <Edit className="h-4 w-4" />
-                        </Button>
+                         <EditMyProfileDialog teacher={teacherData} onProfileUpdated={fetchTeacherData}>
+                            <Button variant="ghost" size="icon">
+                                <Edit className="h-4 w-4" />
+                            </Button>
+                        </EditMyProfileDialog>
                     </CardHeader>
                     <CardContent className="flex flex-col items-center gap-4 text-center">
                         <Avatar className="h-24 w-24 text-3xl">
