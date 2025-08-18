@@ -100,7 +100,7 @@ export default function AnnouncementsPage() {
             targetUserIds = teachers.map(t => t.id);
             break;
         case 'all_parents':
-            targetUserIds = students.map(s => s.id); // Assuming student id is used as parent's user id proxy
+            targetUserIds = students.map(s => s.id);
             break;
         case 'specific_teachers':
             targetUserIds = selectedTeachers.map(t => t.id);
@@ -111,7 +111,7 @@ export default function AnnouncementsPage() {
             }
             break;
         case 'specific_parents':
-             targetUserIds = selectedStudents.map(s => s.id); // Assuming student id is used as parent's user id proxy
+             targetUserIds = selectedStudents.map(s => s.id);
              if (targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
@@ -313,3 +313,5 @@ export default function AnnouncementsPage() {
     </div>
   );
 }
+
+    
