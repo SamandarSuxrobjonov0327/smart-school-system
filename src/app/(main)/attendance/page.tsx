@@ -81,6 +81,11 @@ export default function AttendancePage() {
         unsubscribe();
     }
   }, []);
+  
+  const handleSelectClass = (classId: string) => {
+      setSelectedClassId(classId);
+      setShowSheet(false); // Hide sheet when class changes
+  }
 
   const handleShowStudents = () => {
     if (selectedClassId && selectedDate) {
@@ -187,7 +192,7 @@ export default function AttendancePage() {
               <div className="grid gap-2 flex-1 w-full">
                 <label htmlFor="class-select" className="text-sm font-medium">{t('label_class')}</label>
                 {isLoading ? <Skeleton className="h-10 w-full" /> :
-                  <Select onValueChange={setSelectedClassId} value={selectedClassId || undefined}>
+                  <Select onValueChange={handleSelectClass} value={selectedClassId || undefined}>
                     <SelectTrigger id="class-select">
                       <SelectValue placeholder={t('select_class_placeholder')} />
                     </SelectTrigger>
