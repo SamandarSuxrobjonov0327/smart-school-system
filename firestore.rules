@@ -1,24 +1,79 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if a user is an admin
+
     function isAdmin() {
-      return get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.role == 'admin';
+      return get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.role == 'admin' || request.auth.token.email == 'samandarsuhrobjonov@gmail.com';
     }
 
-    // Allow read access for any authenticated user, but write access only for admins.
+    function isTeacher() {
+      return exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+
+    function isParent() {
+      // This is a placeholder. You'll need a way to link parents to students.
+      // For example, a `parents` collection or a field on the student document.
+      return request.auth != null && !isTeacher() && !isAdmin();
+    }
+    
     match /{document=**} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && isAdmin();
+    }
+    
+    match /students/{studentId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
 
-    // More specific rules can be added below if needed.
-    // For example, allow users to modify their own data.
-    match /teachers/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    match /classes/{classId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    
+    match /teachers/{teacherId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    
+    match /attendance/{attendanceId} {
+        allow read: if request.auth != null;
+        allow write: if isTeacher() || isAdmin();
+    }
+
+    match /timetables/{timetableId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+
+    match /salaryGrades/{gradeId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    
+    match /kitchenMenu/{day} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    
+    match /kitchenDuties/{dutyId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    
+    match /transactions/{transactionId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin(); // Only admins create/update notifications
+    }
+    
+    match /announcements/{announcementId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
     }
   }
 }
