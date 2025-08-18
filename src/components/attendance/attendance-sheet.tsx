@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, differenceInDays } from 'date-fns';
 import { useTranslation } from "@/hooks/use-translation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -298,8 +298,16 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                     </TableHeader>
                     <TableBody>
                         {students.length > 0 ? (
-                            students.map(student => (
-                                <TableRow key={student.id}>
+                            students.map(student => {
+                                const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 30;
+
+                                return (
+                                <TableRow 
+                                    key={student.id}
+                                    className={cn(
+                                        isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30'
+                                    )}
+                                >
                                     <TableCell className="sticky left-0 bg-card z-10">
                                         <div className="flex items-center gap-3">
                                             <Avatar className="w-8 h-8">
@@ -326,7 +334,8 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                                         </TableCell>
                                     ))}
                                 </TableRow>
-                            ))
+                                )
+                            })
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
