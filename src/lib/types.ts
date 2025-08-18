@@ -34,9 +34,9 @@ export type SalaryGrade = {
 
 export type Student = {
   id: string;
+  classId: string;
   firstName: string;
   lastName: string;
-  classId: string;
   avatarUrl: string;
   dateOfBirth: string; // "dd.MM.yyyy"
   admissionDate: string; // "yyyy-MM-dd"

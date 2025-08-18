@@ -72,6 +72,7 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
       const studentRef = doc(db, "students", student.id);
       await updateDoc(studentRef, {
         classId: data.newClassId,
+        status: 'active', // Update status when moving from waiting list
         monthlyFee: data.monthlyFee,
       });
       
