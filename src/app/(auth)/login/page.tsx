@@ -32,7 +32,7 @@ import { useTranslation } from "@/hooks/use-translation";
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('teacher');
+  const [role, setRole] = useState('admin');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -56,8 +56,7 @@ export default function LoginPage() {
         router.push('/parent/dashboard');
       } else if (role === 'teacher') {
         router.push('/teacher/dashboard');
-      }
-       else {
+      } else if (role === 'admin') {
         router.push('/dashboard');
       }
 
@@ -141,6 +140,7 @@ export default function LoginPage() {
                           <SelectValue placeholder={t('select_role_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
+                          <SelectItem value="admin">{t('role_admin')}</SelectItem>
                           <SelectItem value="teacher">{t('role_teacher')}</SelectItem>
                           <SelectItem value="parent">{t('role_parent')}</SelectItem>
                       </SelectContent>

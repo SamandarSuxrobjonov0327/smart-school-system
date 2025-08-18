@@ -298,35 +298,43 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {students.map(student => (
-                            <TableRow key={student.id}>
-                                <TableCell className="sticky left-0 bg-card z-10">
-                                    <div className="flex items-center gap-3">
-                                        <Avatar className="w-8 h-8">
-                                            <AvatarImage src={student.avatarUrl} alt={student.firstName} />
-                                            <AvatarFallback>
-                                                {capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
-                                    </div>
-                                </TableCell>
-                                {periodsToRender.map((i) => (
-                                    <TableCell key={i}>
-                                         <RadioGroup
-                                            value={attendance[student.id]?.[i] || 'present'}
-                                            onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
-                                            className="flex justify-center gap-2"
-                                            disabled={!isEditable(i)}
-                                        >
-                                            <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
-                                            <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
-                                            <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
-                                        </RadioGroup>
+                        {students.length > 0 ? (
+                            students.map(student => (
+                                <TableRow key={student.id}>
+                                    <TableCell className="sticky left-0 bg-card z-10">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="w-8 h-8">
+                                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
+                                                <AvatarFallback>
+                                                    {capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                        </div>
                                     </TableCell>
-                                ))}
+                                    {periodsToRender.map((i) => (
+                                        <TableCell key={i}>
+                                            <RadioGroup
+                                                value={attendance[student.id]?.[i] || 'present'}
+                                                onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
+                                                className="flex justify-center gap-2"
+                                                disabled={!isEditable(i)}
+                                            >
+                                                <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
+                                                <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
+                                                <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
+                                            </RadioGroup>
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
+                                    Ushbu sinfda faol o'quvchilar topilmadi.
+                                </TableCell>
                             </TableRow>
-                        ))}
+                        )}
                     </TableBody>
                 </Table>
             </ScrollArea>
