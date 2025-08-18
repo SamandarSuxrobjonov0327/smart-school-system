@@ -111,11 +111,13 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
             try {
                 const studentsQuery = query(
                     collection(db, "students"),
-                    where("classId", "==", classId),
-                    where("status", "==", "active")
+                    where("classId", "==", classId)
                 );
                 const studentsSnapshot = await getDocs(studentsQuery);
-                const studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)).sort((a,b) => a.firstName.localeCompare(b.firstName));
+                const studentsData = studentsSnapshot.docs
+                  .map(doc => ({ id: doc.id, ...doc.data() } as Student))
+                  .filter(s => s.status === 'active') // Filter active students on the client
+                  .sort((a,b) => a.firstName.localeCompare(b.firstName));
                 
                 setStudents(studentsData);
                 await fetchAttendanceData(classId, date, studentsData);
