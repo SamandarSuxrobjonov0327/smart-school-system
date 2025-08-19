@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -43,6 +42,7 @@ import { Separator } from "../ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { DeleteGroupDialog } from "./delete-group-dialog";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { Badge } from "../ui/badge";
 
 const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
@@ -202,7 +202,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const groupStudentIds = new Set(watchedStudentIds);
     const groupMembers = allStudents.filter(s => groupStudentIds.has(s.id));
     
-    const baseAvailableStudents = allStudents.filter(s => s.isFlexSchedule && !groupStudentIds.has(s.id));
+    let baseAvailableStudents = allStudents.filter(s => !groupStudentIds.has(s.id));
     
     const filteredAvailableStudents = baseAvailableStudents.filter(s => {
          const classMatch = filterClassId === 'all' || s.classId === filterClassId;
@@ -296,13 +296,21 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                     {availableStudents.length > 0 ? availableStudents.map(student => (
                                         <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
                                             <div className="flex items-center gap-2">
-                                                <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
-                                                <div>
-                                                    <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                <Avatar className="h-8 w-8"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
+                                                <div className="flex-grow">
+                                                    <span className="text-sm font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
                                                     <p className="text-xs text-muted-foreground">{getClassName(student.classId)}</p>
+                                                    <div className="flex flex-wrap gap-1 mt-1">
+                                                        {(student.majorSubjects || []).map(subject => (
+                                                            <Badge key={subject} variant="default" className="text-[10px] px-1 py-0">{subject}</Badge>
+                                                        ))}
+                                                        {(student.compulsorySubjects || []).map(subject => (
+                                                            <Badge key={subject} variant="secondary" className="text-[10px] px-1 py-0">{subject}</Badge>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, false)}>
+                                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => handleStudentToggle(student.id, false)}>
                                                 <ArrowRight className="h-4 w-4 text-green-500" />
                                             </Button>
                                         </div>
@@ -317,13 +325,21 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                    {groupMembers.length > 0 ? groupMembers.map(student => (
                                        <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
                                            <div className="flex items-center gap-2">
-                                               <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
-                                                <div>
-                                                    <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                <Avatar className="h-8 w-8"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
+                                                <div className="flex-grow">
+                                                    <span className="text-sm font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
                                                     <p className="text-xs text-muted-foreground">{getClassName(student.classId)}</p>
+                                                    <div className="flex flex-wrap gap-1 mt-1">
+                                                        {(student.majorSubjects || []).map(subject => (
+                                                            <Badge key={subject} variant="default" className="text-[10px] px-1 py-0">{subject}</Badge>
+                                                        ))}
+                                                        {(student.compulsorySubjects || []).map(subject => (
+                                                            <Badge key={subject} variant="secondary" className="text-[10px] px-1 py-0">{subject}</Badge>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                            </div>
-                                           <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, true)}>
+                                           <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => handleStudentToggle(student.id, true)}>
                                                 <ArrowLeft className="h-4 w-4 text-destructive"/>
                                            </Button>
                                        </div>
