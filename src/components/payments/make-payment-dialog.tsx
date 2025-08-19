@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { doc, updateDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { doc, updateDoc, addDoc, collection, serverTimestamp, getDoc } from "firebase/firestore";
 import { format } from 'date-fns';
 
 import { Button } from "@/components/ui/button";
@@ -106,9 +106,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       });
 
       // Update student's balance
-      // If the student's balance wasn't updated for the current month, we might need to reset it.
-      // However, the main page handles the carry-over logic. Here we just add to the current balance.
-      const studentDoc = await doc(db, "students", student.id).get();
+      const studentDoc = await getDoc(doc(db, "students", student.id));
       const currentStudentData = studentDoc.data() as Student;
       let newBalance = currentStudentData.balance || 0;
       let newPreviousDebt = currentStudentData.previousDebt || 0;
