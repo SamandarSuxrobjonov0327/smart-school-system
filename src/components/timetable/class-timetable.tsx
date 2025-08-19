@@ -34,9 +34,9 @@ export function ClassTimetable({ classData, timetableEntries, teachers, rooms }:
         return teacher ? capitalizeWords(teacher.lastName) : 'N/A';
     }
 
-    const getRoomName = (roomId: string) => {
+    const getRoomInfo = (roomId: string) => {
         const room = rooms.find(r => r.id === roomId);
-        return room ? room.number : null;
+        return room ? `${room.number} - ${room.name}` : null;
     }
 
     return (
@@ -62,17 +62,17 @@ export function ClassTimetable({ classData, timetableEntries, teachers, rooms }:
                                     <TableCell className="font-medium">{slot}</TableCell>
                                     {days.map(day => {
                                         const entry = getEntry(day, index + 1);
-                                        const roomNumber = entry?.roomId ? getRoomName(entry.roomId) : null;
+                                        const roomInfo = entry?.roomId ? getRoomInfo(entry.roomId) : null;
                                         return (
                                             <TableCell key={day}>
                                                 {entry ? (
                                                     <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1">
                                                         <p className="font-bold">{capitalizeWords(entry.subject)}</p>
                                                         <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
-                                                        {roomNumber && (
+                                                        {roomInfo && (
                                                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                                                 <Home className="h-3 w-3"/>
-                                                                <span>{roomNumber}-xona</span>
+                                                                <span>{roomInfo}</span>
                                                             </div>
                                                         )}
                                                     </div>
