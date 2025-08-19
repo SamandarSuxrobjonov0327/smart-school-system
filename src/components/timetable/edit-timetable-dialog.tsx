@@ -151,30 +151,14 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
       return [...uniqueUsedSubjects, ...otherSubjects];
   }
 
-  const getAvailableRooms = (day: (typeof daysOfWeek)[number], period: number) => {
-    const bookedRooms = new Set<number>();
-
-    // Check against all timetable entries in the school, excluding the current class being edited
-    allTimetableEntries.forEach(entry => {
-        if (entry.classId !== classData.id && entry.day === day && entry.period === period && entry.roomId) {
-            bookedRooms.add(entry.roomId);
-        }
-    });
-
-    // Check within the currently edited form state for other potential conflicts
-    watchedSchedule.forEach((daySchedule, dayIndex) => {
-        daySchedule.forEach((entry, periodIndex) => {
-            const currentDay = daysOfWeek[dayIndex];
-            const currentPeriod = periodIndex + 1;
-            if (currentDay === day && currentPeriod === period && entry.roomId) {
-                 //This logic is complex if we check against the form state itself
-                 //For now, we rely on the allTimetableEntries state and assume user resolves conflicts within the form
-            }
-        });
-    });
-
-
-    return roomOptions.filter(room => !bookedRooms.has(room));
+ const isRoomBooked = (day: (typeof daysOfWeek)[number], period: number, roomId: number) => {
+    const conflict = allTimetableEntries.find(entry =>
+        entry.classId !== classData.id &&
+        entry.day === day &&
+        entry.period === period &&
+        entry.roomId === roomId
+    );
+    return !!conflict;
   };
 
 
@@ -211,8 +195,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                         ? teachers.filter(t => t.subjects && Array.isArray(t.subjects) && t.subjects.map(s => s.toLowerCase()).includes(selectedSubject.toLowerCase()))
                                         : [];
                                     const sortedSubjects = getSortedSubjectsForDay(dayIndex);
-                                    const availableRooms = getAvailableRooms(day, periodIndex + 1);
-
+                                    
                                     return (
                                     <TableCell key={`${day}-${periodIndex}`}>
                                         <div className="flex flex-col gap-2 min-w-[200px]">
@@ -287,10 +270,14 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                             </FormControl>
                                                             <SelectContent>
                                                                  <SelectItem value="none">- Xona yo'q -</SelectItem>
-                                                                {availableRooms.map(room => (
-                                                                    <SelectItem key={room} value={room.toString()}>{`Xona ${room}`}</SelectItem>
-                                                                ))}
-                                                                {availableRooms.length === 0 && roomOptions.length > 0 && <SelectItem value="no-rooms" disabled>Bo'sh xonalar yo'q</SelectItem>}
+                                                                {roomOptions.map(room => {
+                                                                    const isBooked = isRoomBooked(day, periodIndex + 1, room);
+                                                                    return (
+                                                                        <SelectItem key={room} value={room.toString()} disabled={isBooked}>
+                                                                            {`Xona ${room}`} {isBooked && '(Band)'}
+                                                                        </SelectItem>
+                                                                    )
+                                                                })}
                                                             </SelectContent>
                                                         </Select>
                                                     </FormItem>
