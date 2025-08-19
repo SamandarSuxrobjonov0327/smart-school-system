@@ -108,7 +108,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const watchedStudentIds = form.watch("studentIds") || [];
   
   const getClassName = (classId: string) => {
-    return allClasses.find(c => c.id === classId)?.name || "N/A";
+    const cls = allClasses.find(c => c.id === classId);
+    return cls ? cls.name : "N/A";
   }
 
   useEffect(() => {
@@ -199,16 +200,23 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const { availableStudents, groupMembers } = useMemo(() => {
     const groupMembers = allStudents.filter(s => watchedStudentIds.includes(s.id));
     
-    const availableStudents = allStudents
-        .filter(s => !watchedStudentIds.includes(s.id))
-        .filter(s => {
-             const classMatch = filterClassId === 'all' || s.classId === filterClassId;
-             const nameMatch = `${s.firstName} ${s.lastName}`.toLowerCase().includes(searchQuery.toLowerCase());
-             return classMatch && nameMatch;
-        });
+    let baseAvailableStudents = allStudents.filter(s => !watchedStudentIds.includes(s.id));
+
+    // Pre-filter based on the group's subject if it's a major
+    if (group.type === 'major') {
+      baseAvailableStudents = baseAvailableStudents.filter(s =>
+        s.majorSubjects?.includes(group.subject)
+      );
+    }
+    
+    const availableStudents = baseAvailableStudents.filter(s => {
+         const classMatch = filterClassId === 'all' || s.classId === filterClassId;
+         const nameMatch = `${s.firstName} ${s.lastName}`.toLowerCase().includes(searchQuery.toLowerCase());
+         return classMatch && nameMatch;
+    });
 
     return { availableStudents, groupMembers };
-  }, [allStudents, watchedStudentIds, searchQuery, filterClassId]);
+  }, [allStudents, watchedStudentIds, searchQuery, filterClassId, group]);
 
 
   return (
@@ -400,3 +408,4 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     </Dialog>
   );
 }
+
