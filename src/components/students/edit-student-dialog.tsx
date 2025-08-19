@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Checkbox } from "../ui/checkbox";
+import { Separator } from "../ui/separator";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -163,7 +164,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       }
 
 
-      await updateDoc(studentRef, updateData);
+      await updateDoc(studentRef, updateData as any);
       
       toast({
         title: "Muvaffaqiyatli!",
@@ -315,6 +316,8 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                                 )}
                             />
                             
+                            <Separator className="my-4" />
+
                             <FormField
                                 control={form.control}
                                 name="compulsorySubjects"

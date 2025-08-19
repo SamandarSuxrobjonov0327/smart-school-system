@@ -38,6 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import type { Class } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Checkbox } from "../ui/checkbox";
+import { Separator } from "../ui/separator";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -383,6 +384,8 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                 )}
                             />
                             
+                            <Separator className="my-4" />
+
                             <FormField
                                 control={form.control}
                                 name="compulsorySubjects"
