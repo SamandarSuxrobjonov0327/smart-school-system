@@ -106,7 +106,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   
   const watchedLessons = form.watch("lessons");
   const watchedStudentIds = form.watch("studentIds") || [];
-  const watchedGroupSubject = form.watch("subject");
   
   const getClassName = (classId: string) => {
     const cls = allClasses.find(c => c.id === classId);
@@ -203,19 +202,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const groupStudentIds = new Set(watchedStudentIds);
     const groupMembers = allStudents.filter(s => groupStudentIds.has(s.id));
     
-    let baseAvailableStudents = allStudents.filter(s => s.isFlexSchedule && !groupStudentIds.has(s.id));
-    
-    // New logic: Filter by the group's subject from both major and compulsory subjects
-    if (watchedGroupSubject) {
-        const subjectLower = watchedGroupSubject.toLowerCase();
-        baseAvailableStudents = baseAvailableStudents.filter(s => {
-            const studentSubjects = [
-                ...(s.majorSubjects || []), 
-                ...(s.compulsorySubjects || [])
-            ].map(sub => sub.toLowerCase());
-            return studentSubjects.includes(subjectLower);
-        });
-    }
+    const baseAvailableStudents = allStudents.filter(s => s.isFlexSchedule && !groupStudentIds.has(s.id));
     
     const filteredAvailableStudents = baseAvailableStudents.filter(s => {
          const classMatch = filterClassId === 'all' || s.classId === filterClassId;
@@ -224,7 +211,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     });
 
     return { availableStudents: filteredAvailableStudents, groupMembers };
-  }, [allStudents, watchedStudentIds, watchedGroupSubject, searchQuery, filterClassId]);
+  }, [allStudents, watchedStudentIds, searchQuery, filterClassId]);
 
 
   return (
