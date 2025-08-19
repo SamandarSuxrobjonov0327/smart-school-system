@@ -35,7 +35,7 @@ const sendMessageFlow = ai.defineFlow(
     }
     const url = `https://api.telegram.org/bot${token}/sendMessage`;
     try {
-      await fetch(url, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -46,6 +46,12 @@ const sendMessageFlow = ai.defineFlow(
           parse_mode: 'Markdown',
         }),
       });
+
+      if (!response.ok) {
+        const errorBody = await response.json();
+        console.error(`Failed to send message to chat ID ${chatId}. Status: ${response.status}`, errorBody);
+      }
+
     } catch (error) {
       console.error(`Failed to send message to chat ID ${chatId}:`, error);
     }

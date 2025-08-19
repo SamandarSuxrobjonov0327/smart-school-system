@@ -10,7 +10,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { collection, query, where, getDocs, doc, updateDoc, limit } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from '@/lib/firebase';
 import { sendMessage } from './send-message';
 import { capitalizeWords } from '@/lib/utils';
