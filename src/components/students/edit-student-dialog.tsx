@@ -31,6 +31,7 @@ import { db } from "@/lib/firebase";
 import type { Student } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -218,3 +219,5 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
     </Dialog>
   );
 }
+
+    
