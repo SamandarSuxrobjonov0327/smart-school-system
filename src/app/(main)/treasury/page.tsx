@@ -66,7 +66,7 @@ export default function TreasuryPage() {
   const fetchFinancials = useCallback(async () => {
         setIsLoading(true);
         try {
-            const allConfirmedQuery = query(collection(db, "transactions"), where("status", "==", "confirmed"));
+            const allConfirmedQuery = query(collection(db, "transactions"), where("status", "==", "confirmed"), where("type", "==", "student_payment"));
             
             const today = new Date();
             const monthStart = format(startOfMonth(today), 'yyyy-MM-dd');
@@ -79,7 +79,8 @@ export default function TreasuryPage() {
                 getDocs(query(
                     collection(db, "transactions"),
                     where("date", ">=", monthStart),
-                    where("date", "<=", monthEnd)
+                    where("date", "<=", monthEnd),
+                    where("type", "==", "student_payment")
                 )),
             ]);
 
@@ -146,7 +147,8 @@ export default function TreasuryPage() {
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
     const transactionsQuery = query(
         collection(db, "transactions"), 
-        where("date", "==", dateStr)
+        where("date", "==", dateStr),
+        where("type", "==", "student_payment")
     );
 
     const unsubscribeSnapshot = onSnapshot(transactionsQuery, (snapshot) => {
@@ -185,11 +187,12 @@ export default function TreasuryPage() {
           const batch = writeBatch(db);
           const currentMonthYear = format(new Date(), 'yyyy-MM');
 
-          const [studentsSnap, transactionsSnap, attendanceSnap, notificationsSnap] = await Promise.all([
+          const [studentsSnap, transactionsSnap, attendanceSnap, notificationsSnap, manualSalarySnap] = await Promise.all([
              getDocs(collection(db, "students")),
-             getDocs(collection(db, "transactions")),
+             getDocs(query(collection(db, "transactions"), where("type", "==", "student_payment"))),
              getDocs(collection(db, "attendance")),
              getDocs(collection(db, "notifications")),
+             getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"))),
           ]);
           
           // 1. Reset all students
@@ -202,17 +205,22 @@ export default function TreasuryPage() {
               });
           });
 
-          // 2. Delete all transactions
+          // 2. Delete all student payment transactions
           transactionsSnap.forEach(transactionDoc => {
               batch.delete(doc(db, "transactions", transactionDoc.id));
           });
           
-          // 3. Delete all attendance records
+          // 3. Delete all manual salary calculation transactions
+          manualSalarySnap.forEach(transactionDoc => {
+              batch.delete(doc(db, "transactions", transactionDoc.id));
+          });
+          
+          // 4. Delete all attendance records
           attendanceSnap.forEach(attendanceDoc => {
               batch.delete(doc(db, "attendance", attendanceDoc.id));
           });
 
-          // 4. Delete all notifications
+          // 5. Delete all notifications
           notificationsSnap.forEach(notificationDoc => {
               batch.delete(doc(db, "notifications", notificationDoc.id));
           });
