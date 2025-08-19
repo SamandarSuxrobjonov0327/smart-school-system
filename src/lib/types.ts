@@ -59,6 +59,16 @@ export type Student = {
   academicTrack?: 'abroad' | 'local' | null;
   majorSubjects?: string[];
   compulsorySubjects?: string[];
+
+  // For flexible schedule
+  isFlexSchedule?: boolean;
+  individualLessons?: Array<{
+    subject: string;
+    teacherId: string;
+    day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
+    startTime: string; // "HH:mm"
+    endTime: string; // "HH:mm"
+  }>;
 };
 
 export type Class = {
