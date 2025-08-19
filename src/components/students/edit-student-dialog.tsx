@@ -52,6 +52,7 @@ const studentSchema = z.object({
   academicTrack: z.enum(['local', 'abroad']).optional(),
   majorSubjects: z.array(z.string()).optional(),
   compulsorySubjects: z.array(z.string()).optional(),
+  isFlexSchedule: z.boolean().default(false).optional(),
 }).refine(data => {
     if (data.academicTrack) {
         return data.majorSubjects && data.majorSubjects.length > 0 && data.majorSubjects.length <= 2;
@@ -103,6 +104,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       academicTrack: student.academicTrack || undefined,
       majorSubjects: student.majorSubjects || [],
       compulsorySubjects: student.compulsorySubjects || [],
+      isFlexSchedule: student.isFlexSchedule || false,
     },
   });
   
@@ -157,6 +159,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
         updateData.academicTrack = data.academicTrack;
         updateData.majorSubjects = data.majorSubjects;
         updateData.compulsorySubjects = data.compulsorySubjects;
+        updateData.isFlexSchedule = data.isFlexSchedule;
       }
 
 
@@ -357,6 +360,28 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                                     </FormItem>
                                 )}
                             />
+                             <FormField
+                                control={form.control}
+                                name="isFlexSchedule"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4 mt-4">
+                                    <FormControl>
+                                        <Checkbox
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <div className="space-y-1 leading-none">
+                                        <FormLabel>
+                                            Moslashuvchan dars jadvali
+                                        </FormLabel>
+                                        <FormDescription>
+                                            Bu o'quvchi uchun alohida dars jadvali tuziladi.
+                                        </FormDescription>
+                                    </div>
+                                    </FormItem>
+                                )}
+                                />
                             </>
                         )}
                     </div>

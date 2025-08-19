@@ -56,6 +56,7 @@ const studentSchema = z.object({
   academicTrack: z.enum(['local', 'abroad']).optional(),
   majorSubjects: z.array(z.string()).optional(),
   compulsorySubjects: z.array(z.string()).optional(),
+  isFlexSchedule: z.boolean().default(false).optional(),
 }).refine(data => {
     // This is a simplified check. A full implementation would check the class level from the DB.
     // For now, we assume if academicTrack is set, it's a high school student.
@@ -111,6 +112,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
       address: "",
       majorSubjects: [],
       compulsorySubjects: [],
+      isFlexSchedule: false,
     },
   });
 
@@ -218,6 +220,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         studentData.academicTrack = data.academicTrack;
         studentData.majorSubjects = data.majorSubjects;
         studentData.compulsorySubjects = data.compulsorySubjects;
+        studentData.isFlexSchedule = data.isFlexSchedule;
       }
 
       await addDoc(collection(db, "students"), studentData);
@@ -428,6 +431,28 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                     </FormItem>
                                 )}
                             />
+                             <FormField
+                                control={form.control}
+                                name="isFlexSchedule"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4 mt-4">
+                                    <FormControl>
+                                        <Checkbox
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <div className="space-y-1 leading-none">
+                                        <FormLabel>
+                                            Moslashuvchan dars jadvali
+                                        </FormLabel>
+                                        <FormDescription>
+                                            Bu o'quvchi uchun alohida dars jadvali tuziladi.
+                                        </FormDescription>
+                                    </div>
+                                    </FormItem>
+                                )}
+                                />
                             </>
                         )}
                     </div>
