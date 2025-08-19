@@ -74,7 +74,7 @@ type EditStudentDialogProps = {
 
 const allMajors = {
     abroad: ["Matematika", "Ingliz tili", "Fizika", "Kimyo", "Biologiya"],
-    local: ["Matematika", "Fizika", "Kimyo", "Biologiya", "Tarix", "Ona tili"]
+    local: ["Matematika", "Ingliz tili", "Fizika", "Kimyo", "Biologiya", "Tarix", "Ona tili"]
 };
 
 const allCompulsory = {
