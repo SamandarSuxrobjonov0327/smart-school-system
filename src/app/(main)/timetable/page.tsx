@@ -102,7 +102,7 @@ export default function TimetablePage() {
                         ...lesson,
                         className: classInfo?.name || 'N/A',
                         teacherName: teacherInfo ? `${capitalizeWords(teacherInfo.firstName)} ${capitalizeWords(teacherInfo.lastName)}` : 'N/A',
-                        roomName: roomInfo ? `${roomInfo.number}` : null
+                        roomName: roomInfo ? `${roomInfo.number} - ${roomInfo.name}` : null
                     }
                 })
             }
@@ -197,7 +197,7 @@ export default function TimetablePage() {
                                                     {lesson.roomName && (
                                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
                                                             <Home className="h-3 w-3"/>
-                                                            <span>{lesson.roomName}-xona</span>
+                                                            <span>{lesson.roomName}</span>
                                                         </div>
                                                     )}
                                                 </div>
@@ -303,3 +303,5 @@ export default function TimetablePage() {
     </div>
   );
 }
+
+    
