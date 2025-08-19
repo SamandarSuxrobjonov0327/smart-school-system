@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, AttendanceRecord, StudentGroup, SchoolSettings } from "@/lib/types";
+import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, TimetableEntry, Class } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -18,6 +18,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { capitalizeWords, cn } from "@/lib/utils";
+import { sendMessage } from "@/ai/flows/send-message";
+
 
 type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
@@ -221,6 +223,40 @@ export function AttendanceSheet({
                 title: "Success!",
                 description: "Attendance has been saved successfully.",
             });
+
+            // Send notifications to parents
+            if (activePeriod) {
+                let subject = "dars";
+                if(classId) {
+                    const timetableQuery = query(collection(db, "timetables"), where("classId", "==", classId), where("day", "==", format(date, "EEEE")), where("period", "==", activePeriod));
+                    const timetableSnap = await getDocs(timetableQuery);
+                    if (!timetableSnap.empty) {
+                        subject = (timetableSnap.docs[0].data() as TimetableEntry).subject;
+                    }
+                } else if(groupId) {
+                    const groupSnap = await getDoc(doc(db, "studentGroups", groupId));
+                    if (groupSnap.exists()) {
+                        subject = (groupSnap.data() as StudentGroup).subject;
+                    }
+                }
+
+
+                for (const student of students) {
+                    if (student.telegramChatId) {
+                        const status = attendance[student.id]?.[activePeriod - 1];
+                        if (status) {
+                            const statusText = {
+                                present: "qatnashmoqda",
+                                absent: "qatnashmayapti",
+                                late: "kech qoldi"
+                            }[status];
+
+                            const message = `Hurmatli ota-ona, sizning farzandingiz ${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} ${activePeriod}-soat ${subject} darsida ${statusText} deb belgilandi.`;
+                            await sendMessage({ chatId: student.telegramChatId, text: message });
+                        }
+                    }
+                }
+            }
             
             if (onClose) {
                 onClose();

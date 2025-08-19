@@ -1,4 +1,5 @@
 
+
 import { Timestamp } from "firebase/firestore";
 
 export type User = {
@@ -51,6 +52,7 @@ export type Student = {
   phoneNumbers: string[];
   address?: string;
   parentEmail?: string;
+  telegramChatId?: string;
   balance?: number;
   monthlyFee?: number; // Final fee after discount
   baseFee?: number; // Fee before discount
