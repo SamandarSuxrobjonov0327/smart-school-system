@@ -70,6 +70,13 @@ type EditGroupDialogProps = {
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
 
+const timeToMinutes = (time: string): number => {
+    if (!time || !time.includes(':')) return 0;
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+}
+
+
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, children }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -151,14 +158,22 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   };
   
   const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number) => {
-    if (!startTime || !endTime) return false;
+    if (!startTime || !endTime || !roomId) return false;
+
+    const startMinutes = timeToMinutes(startTime);
+    const endMinutes = timeToMinutes(endTime);
 
     // Check against other lessons within the currently edited form
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
+      
+      const lessonStartMinutes = timeToMinutes(lesson.startTime);
+      const lessonEndMinutes = timeToMinutes(lesson.endTime);
+
       const isSameDay = lesson.day === day;
       const isSameRoom = lesson.roomId === roomId;
-      const isOverlapping = lesson.startTime < endTime && startTime < lesson.endTime;
+      const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
+      
       return isSameDay && isSameRoom && isOverlapping;
     });
 
@@ -166,11 +181,16 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     // Check against other student groups
     const groupConflict = allGroupSchedules.some(g => 
-        g.lessons.some(lesson => {
+        (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
+             
+            const lessonStartMinutes = timeToMinutes(lesson.startTime);
+            const lessonEndMinutes = timeToMinutes(lesson.endTime);
+
             const isSameDay = lesson.day === day;
             const isSameRoom = lesson.roomId === roomId;
-            const isOverlapping = lesson.startTime < endTime && startTime < lesson.endTime;
+            const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
+
             return isSameDay && isSameRoom && isOverlapping;
         })
     );
