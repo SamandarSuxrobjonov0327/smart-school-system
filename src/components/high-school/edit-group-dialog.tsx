@@ -15,7 +15,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
@@ -38,7 +37,7 @@ import {
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import type { StudentGroup, Teacher, Student } from "@/lib/types";
+import type { StudentGroup, Teacher, Student, TimetableEntry } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
@@ -67,9 +66,7 @@ type EditGroupDialogProps = {
   allTeachers: Teacher[];
   allStudents: Student[];
   allSubjects: string[];
-  onGroupUpdated: () => void;
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
 };
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
@@ -81,10 +78,17 @@ const timeToMinutes = (time: string): number => {
     return hours * 60 + minutes;
 }
 
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:50", "13:45", "14:40", "15:35"
+];
+const lessonDurationMinutes = 45;
 
-export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, isOpen, onOpenChange }: EditGroupDialogProps) {
+
+export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onClose }: EditGroupDialogProps) {
+  const [isOpen, setIsOpen] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [allTimetableEntries, setAllTimetableEntries] = useState<any[]>([]);
+  const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
@@ -108,33 +112,29 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const watchedStudentIds = form.watch("studentIds") || [];
 
   useEffect(() => {
-    if (isOpen) {
-        form.reset({
-            name: group.name,
-            subject: group.subject,
-            teacherId: group.teacherId,
-            studentIds: group.studentIds || [],
-            lessons: group.lessons || [],
-        });
-        
-        const fetchSchedules = async () => {
-            try {
-                const [timetableSnap, groupsSnap] = await Promise.all([
-                    getDocs(collection(db, "timetables")),
-                    getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
-                ]);
-                const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as any));
-                setAllTimetableEntries(otherTimetableEntries);
-                const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
-                setOtherGroupSchedules(otherGroups);
-            } catch (error) {
-                console.error("Error fetching other group schedules:", error);
-            }
+    const fetchSchedules = async () => {
+        try {
+            const [timetableSnap, groupsSnap] = await Promise.all([
+                getDocs(collection(db, "timetables")),
+                getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
+            ]);
+            const regularTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
+            setAllTimetableEntries(regularTimetableEntries);
+            const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
+            setOtherGroupSchedules(otherGroups);
+        } catch (error) {
+            console.error("Error fetching other group schedules:", error);
         }
-        fetchSchedules();
     }
-  }, [isOpen, group, form]);
+    fetchSchedules();
+  }, [group.id]);
 
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      onClose();
+    }
+    setIsOpen(open);
+  };
 
   const onSubmit = async (data: GroupFormData) => {
     setIsSubmitting(true);
@@ -152,8 +152,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
         title: "Muvaffaqiyatli!",
         description: `Guruh "${data.name}" ma'lumotlari yangilandi.`,
       });
-      onGroupUpdated();
-      onOpenChange(false);
+      handleOpenChange(false);
     } catch (error) {
       console.error("Error updating group: ", error);
       toast({
@@ -166,13 +165,14 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     }
   };
   
-  const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number) => {
+  const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number): boolean => {
     if (!startTime || !endTime || !roomId) return false;
 
     const startMinutes = timeToMinutes(startTime);
     const endMinutes = timeToMinutes(endTime);
     if (startMinutes >= endMinutes) return false;
 
+    // 1. Check against other lessons within the CURRENT form being edited
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       
@@ -181,9 +181,9 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
       return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
     });
-
     if (formConflict) return true;
 
+    // 2. Check against OTHER high school groups
     const otherGroupConflict = otherGroupSchedules.some(g => 
         (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
@@ -195,8 +195,19 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
         })
     );
+    if (otherGroupConflict) return true;
+    
+    // 3. Check against regular timetable entries
+    const regularTimetableConflict = allTimetableEntries.some(entry => {
+        const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
+        const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
 
-    if(otherGroupConflict) return true;
+        return entry.day === day &&
+               entry.roomId === roomId &&
+               startMinutes < periodEndMinutes &&
+               periodStartMinutes < endMinutes;
+    });
+    if (regularTimetableConflict) return true;
 
     return false;
   }
@@ -206,13 +217,13 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const newStudentIds = currentStudentIds.includes(studentId)
       ? currentStudentIds.filter(id => id !== studentId)
       : [...currentStudentIds, studentId];
-    form.setValue("studentIds", newStudentIds);
+    form.setValue("studentIds", newStudentIds, { shouldValidate: true, shouldDirty: true });
   };
   
   const selectedStudents = allStudents.filter(s => watchedStudentIds.includes(s.id));
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Guruhni tahrirlash: {capitalizeWords(group.name)}</DialogTitle>
@@ -325,9 +336,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                </div>
             </ScrollArea>
             <DialogFooter className="pt-6">
-              <DialogClose asChild>
-                <Button type="button" variant="ghost">Bekor qilish</Button>
-              </DialogClose>
+              <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>Bekor qilish</Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Saqlanmoqda..." : "O'zgarishlarni saqlash"}
               </Button>

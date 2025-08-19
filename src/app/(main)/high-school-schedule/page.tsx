@@ -62,9 +62,14 @@ export default function HighSchoolSchedulePage() {
     const getTeacherSubjects = () => {
         const subjects = new Set<string>();
         teachers.forEach(t => {
-            t.subjects.forEach(s => subjects.add(capitalizeWords(s)));
+            (t.subjects || []).forEach(s => subjects.add(capitalizeWords(s)));
         });
         return Array.from(subjects).sort();
+    }
+    
+    const handleCloseDialog = () => {
+        setEditingGroup(null);
+        fetchData();
     }
 
     return (
@@ -133,16 +138,7 @@ export default function HighSchoolSchedulePage() {
                     allTeachers={teachers} 
                     allStudents={students}
                     allSubjects={getTeacherSubjects()}
-                    onGroupUpdated={() => {
-                        fetchData();
-                        setEditingGroup(null);
-                    }}
-                    isOpen={!!editingGroup}
-                    onOpenChange={(open) => {
-                        if (!open) {
-                            setEditingGroup(null);
-                        }
-                    }}
+                    onClose={handleCloseDialog}
                 />
             )}
         </div>
