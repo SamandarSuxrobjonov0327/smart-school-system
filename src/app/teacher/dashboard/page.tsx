@@ -173,7 +173,10 @@ export default function TeacherDashboardPage() {
                                             }
                                         }
                                         totalSalary += presentStudentCount * rate;
-                                    } else if (isBefore(lessonDateTime, new Date())) {
+                                    } else if (isBefore(new Date(), lessonDateTime) && isBefore(lessonDateTime, endOfMonth(new Date()))) {
+                                        // This lesson is in the future this month, do nothing.
+                                    }
+                                    else if (isBefore(lessonDateTime, new Date())) {
                                         const adminException = transactionsSnap.docs.some(tDoc => {
                                             const tData = tDoc.data() as Transaction;
                                             return tData.date === dateString &&
@@ -315,8 +318,9 @@ export default function TeacherDashboardPage() {
             groupName: group.name,
             subject: group.subject,
             groupId: group.id,
+            groupType: group.type
         }))
-    );
+    ).sort((a,b) => days.indexOf(a.day) - days.indexOf(b.day) || a.startTime.localeCompare(b.startTime));
 
     return (
         <div className="flex flex-col gap-8">
@@ -469,8 +473,38 @@ export default function TeacherDashboardPage() {
                         <CardDescription>Sizning yuqori sinf guruhlari uchun darslaringiz.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {/* Placeholder for the high school timetable UI */}
-                        <p>Yuqori sinflar uchun dars jadvali shu yerda ko'rsatiladi.</p>
+                       <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Hafta kuni / Vaqti</TableHead>
+                                    <TableHead>Guruh / Fan</TableHead>
+                                    <TableHead>Xona</TableHead>
+                                    <TableHead>Turi</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {highSchoolTimetable.map((lesson, index) => (
+                                    <TableRow key={index}>
+                                        <TableCell>
+                                            <div className="font-medium">{lesson.day}</div>
+                                            <div className="text-sm text-muted-foreground">{lesson.startTime} - {lesson.endTime}</div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="font-medium">{lesson.groupName}</div>
+                                            <div className="text-sm text-muted-foreground">{lesson.subject}</div>
+                                        </TableCell>
+                                        <TableCell>
+                                            {lesson.roomId ? getRoomInfo(lesson.roomId) : '-'}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant={lesson.groupType === 'major' ? 'default' : 'secondary'}>
+                                                {lesson.groupType === 'major' ? 'Asosiy' : 'Majburiy'}
+                                            </Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </CardContent>
                 </Card>
             )}
