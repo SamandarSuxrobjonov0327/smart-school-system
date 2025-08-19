@@ -1,12 +1,12 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { doc, updateDoc, getDocs, collection, query, where } from "firebase/firestore";
-import { Trash, X } from "lucide-react";
+import { Trash, X, ArrowLeft, ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +43,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
 import { Badge } from "../ui/badge";
 import { Checkbox } from "../ui/checkbox";
+import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 
 const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
@@ -88,8 +89,9 @@ const lessonDurationMinutes = 45;
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onClose }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
+  const [otherTimetableEntries, setOtherTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const { toast } = useToast();
 
   const form = useForm<GroupFormData>({
@@ -119,7 +121,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                 getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
             ]);
             const regularTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
-            setAllTimetableEntries(regularTimetableEntries);
+            setOtherTimetableEntries(regularTimetableEntries);
             const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
             setOtherGroupSchedules(otherGroups);
         } catch (error) {
@@ -198,7 +200,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     if (otherGroupConflict) return true;
     
     // 3. Check against regular timetable entries
-    const regularTimetableConflict = allTimetableEntries.some(entry => {
+    const regularTimetableConflict = otherTimetableEntries.some(entry => {
         const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
         const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
 
@@ -212,15 +214,27 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     return false;
   }
   
-  const handleSelectStudent = (studentId: string) => {
+  const handleStudentToggle = (studentId: string, isInGroup: boolean) => {
     const currentStudentIds = form.getValues("studentIds") || [];
-    const newStudentIds = currentStudentIds.includes(studentId)
+    const newStudentIds = isInGroup
       ? currentStudentIds.filter(id => id !== studentId)
       : [...currentStudentIds, studentId];
     form.setValue("studentIds", newStudentIds, { shouldValidate: true, shouldDirty: true });
   };
   
-  const selectedStudents = allStudents.filter(s => watchedStudentIds.includes(s.id));
+  const { availableStudents, groupMembers } = useMemo(() => {
+    const groupMembers = allStudents.filter(s => watchedStudentIds.includes(s.id));
+    
+    const availableStudents = allStudents
+        .filter(s => !watchedStudentIds.includes(s.id))
+        .filter(s => {
+            const fullName = `${s.firstName} ${s.lastName}`.toLowerCase();
+            return fullName.includes(searchQuery.toLowerCase());
+        });
+
+    return { availableStudents, groupMembers };
+  }, [allStudents, watchedStudentIds, searchQuery]);
+
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -256,36 +270,46 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                  {/* Student Management */}
                  <div>
                     <h3 className="text-lg font-medium mb-4">O'quvchilarni boshqarish</h3>
-                     <Command className="rounded-lg border shadow-md">
-                        <CommandInput placeholder="O'quvchini qidirish..." />
-                        <CommandList>
-                            <CommandEmpty>O'quvchi topilmadi.</CommandEmpty>
-                            <CommandGroup className="max-h-48 overflow-y-auto">
-                                {allStudents.map((student) => (
-                                <CommandItem
-                                    key={student.id}
-                                    value={`${student.firstName} ${student.lastName}`}
-                                    onSelect={() => handleSelectStudent(student.id)}
-                                    className="cursor-pointer"
-                                >
-                                    <Checkbox 
-                                        className="mr-2"
-                                        checked={watchedStudentIds.includes(student.id)}
-                                    />
-                                    <span>{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
-                                </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                    <div className="pt-2 flex flex-wrap gap-1">
-                        <p className="text-sm w-full text-muted-foreground mb-1">Tanlangan o'quvchilar ({watchedStudentIds.length}):</p>
-                        {selectedStudents.map(s => (
-                            <Badge key={s.id} variant="secondary">
-                                {capitalizeWords(s.firstName)} {capitalizeWords(s.lastName)}
-                                <button type="button" onClick={() => handleSelectStudent(s.id)} className="ml-1 rounded-full p-0.5 hover:bg-destructive/20"><X className="h-3 w-3"/></button>
-                            </Badge>
-                        ))}
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Available Students Column */}
+                        <div className="border rounded-lg p-2">
+                           <h4 className="text-sm font-semibold mb-2 p-2">Mavjud o'quvchilar ({availableStudents.length})</h4>
+                           <Input placeholder="Qidirish..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="mb-2"/>
+                           <ScrollArea className="h-52">
+                                <div className="space-y-1">
+                                    {availableStudents.length > 0 ? availableStudents.map(student => (
+                                        <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
+                                            <div className="flex items-center gap-2">
+                                                <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
+                                                <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                            </div>
+                                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, false)}>
+                                                <ArrowRight className="h-4 w-4 text-green-500" />
+                                            </Button>
+                                        </div>
+                                    )) : <p className="text-xs text-center text-muted-foreground p-4">O'quvchi topilmadi.</p>}
+                                </div>
+                           </ScrollArea>
+                        </div>
+                        {/* Group Members Column */}
+                        <div className="border rounded-lg p-2">
+                           <h4 className="text-sm font-semibold mb-2 p-2">Guruh a'zolari ({groupMembers.length})</h4>
+                           <ScrollArea className="h-64">
+                               <div className="space-y-1">
+                                   {groupMembers.length > 0 ? groupMembers.map(student => (
+                                       <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
+                                           <div className="flex items-center gap-2">
+                                               <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
+                                               <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                           </div>
+                                           <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, true)}>
+                                                <ArrowLeft className="h-4 w-4 text-destructive"/>
+                                           </Button>
+                                       </div>
+                                   )) : <p className="text-xs text-center text-muted-foreground p-4">Guruhga o'quvchi qo'shilmagan.</p>}
+                               </div>
+                           </ScrollArea>
+                        </div>
                     </div>
                  </div>
 
