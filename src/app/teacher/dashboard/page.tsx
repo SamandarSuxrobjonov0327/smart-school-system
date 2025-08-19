@@ -463,7 +463,16 @@ export default function TeacherDashboardPage() {
             </Card>
 
             {highSchoolTimetable.length > 0 && (
-                <Button>Yuqori sinflar uchun davomat</Button>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Yuqori sinflar uchun dars jadvalim</CardTitle>
+                        <CardDescription>Sizning yuqori sinf guruhlari uchun darslaringiz.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {/* Placeholder for the high school timetable UI */}
+                        <p>Yuqori sinflar uchun dars jadvali shu yerda ko'rsatiladi.</p>
+                    </CardContent>
+                </Card>
             )}
 
             {missedLessons.length > 0 && (
