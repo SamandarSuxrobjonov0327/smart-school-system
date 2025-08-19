@@ -244,7 +244,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                                 form.setValue(`schedule.${dayIndex}.${periodIndex}.teacherId`, "");
                                                                 form.setValue(`schedule.${dayIndex}.${periodIndex}.roomId`, undefined);
                                                             }} 
-                                                            value={field.value || ""}
+                                                            value={field.value}
                                                         >
                                                             <FormControl>
                                                                 <SelectTrigger>
@@ -294,7 +294,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                     <FormItem>
                                                         <Select 
                                                             onValueChange={(value) => field.onChange(value === "none" ? undefined : value)}
-                                                            value={field.value?.toString() || ""}
+                                                            value={field.value ?? undefined}
                                                             disabled={!selectedSubject}
                                                         >
                                                             <FormControl>
@@ -340,3 +340,4 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
     </Dialog>
   );
 }
+
