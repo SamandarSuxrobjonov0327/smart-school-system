@@ -126,8 +126,10 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                         period: periodIndex + 1,
                         subject: entry.subject,
                         teacherId: entry.teacherId,
-                        roomId: entry.roomId || undefined,
                     };
+                    if (entry.roomId) {
+                        newEntry.roomId = entry.roomId;
+                    }
                     const docRef = doc(collection(db, "timetables"));
                     batch.set(docRef, newEntry);
                 }
@@ -340,4 +342,3 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
     </Dialog>
   );
 }
-
