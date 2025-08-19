@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, TimetableEntry, Class } from "@/lib/types";
+import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, TimetableEntry, Class, Teacher } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -227,6 +227,16 @@ export function AttendanceSheet({
             // Send notifications to parents
             if (activePeriod) {
                 let subject = "dars";
+                let teacherName = "O'qituvchi";
+
+                if (auth.currentUser) {
+                    const teacherDoc = await getDoc(doc(db, "teachers", auth.currentUser.uid));
+                    if (teacherDoc.exists()) {
+                        const teacher = teacherDoc.data() as Teacher;
+                        teacherName = `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)}`;
+                    }
+                }
+
                 if(classId) {
                     const timetableQuery = query(collection(db, "timetables"), where("classId", "==", classId), where("day", "==", format(date, "EEEE")), where("period", "==", activePeriod));
                     const timetableSnap = await getDocs(timetableQuery);
@@ -240,18 +250,17 @@ export function AttendanceSheet({
                     }
                 }
 
-
                 for (const student of students) {
                     if (student.telegramChatId) {
                         const status = attendance[student.id]?.[activePeriod - 1];
                         if (status) {
                             const statusText = {
                                 present: "qatnashmoqda",
-                                absent: "qatnashmayapti",
-                                late: "kech qoldi"
+                                absent: "qatnashmadi",
+                                late: "kechikdi"
                             }[status];
 
-                            const message = `Hurmatli ota-ona, sizning farzandingiz ${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} ${activePeriod}-soat ${subject} darsida ${statusText} deb belgilandi.`;
+                            const message = `Hurmatli ota-ona, sizning farzandingiz *${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}* bugun ${activePeriod}-soat *${capitalizeWords(subject)}* darsida *${statusText}* deb belgilandi.\n\n_O'qituvchi: ${teacherName}_`;
                             await sendMessage({ chatId: student.telegramChatId, text: message });
                         }
                     }
@@ -504,4 +513,3 @@ export function AttendanceSheet({
     );
 }
 
-    

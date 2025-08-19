@@ -6,7 +6,7 @@ import { collection, getDocs, addDoc, serverTimestamp, query } from "firebase/fi
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Megaphone, Users, User, X } from "lucide-react";
+import { Megaphone, Users, User, X, Bot } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
 
@@ -24,8 +24,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { createNotification } from "@/ai/flows/create-notification";
+import { sendMessage } from "@/ai/flows/send-message";
 
-type TargetAudience = "all_teachers" | "all_parents" | "specific_teachers" | "specific_parents";
+type TargetAudience = "all_teachers" | "all_parents_telegram" | "specific_teachers" | "specific_parents_telegram";
 
 const announcementSchema = z.object({
   title: z.string().min(1, "Sarlavha kiritilishi shart."),
@@ -110,10 +111,14 @@ export default function AnnouncementsPage() {
     setIsSending(true);
 
     let targetUserIds: string[] = [];
+    let isTelegramMessage = false;
+    let telegramChatIds: string[] = [];
+    
+    const messageTitle = `*${data.title}*`;
+    const telegramMessage = `${messageTitle}\n\n${data.message}`;
 
     switch(data.audience) {
         case 'all_teachers':
-        case 'all_parents': // Logic for parents is to notify all teachers
             targetUserIds = teachers.map(t => t.id);
             break;
         case 'specific_teachers':
@@ -124,42 +129,61 @@ export default function AnnouncementsPage() {
                  return;
             }
             break;
-        case 'specific_parents':
-             const studentClassIds = selectedStudents.map(s => s.classId);
-             const teacherIdsForClasses = classes
-                .filter(c => studentClassIds.includes(c.id))
-                .map(c => c.teacherId);
-             targetUserIds = [...new Set(teacherIdsForClasses)]; // Unique teacher IDs
-             if (targetUserIds.length === 0) {
-                 toast({ variant: "destructive", title: "O'quvchi tanlanmagan yoki o'quvchining sinf rahbari topilmadi!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
+        case 'all_parents_telegram':
+            isTelegramMessage = true;
+            telegramChatIds = students.map(s => s.telegramChatId).filter(id => !!id) as string[];
+            break;
+        case 'specific_parents_telegram':
+             isTelegramMessage = true;
+             telegramChatIds = selectedStudents.map(s => s.telegramChatId).filter(id => !!id) as string[];
+              if (selectedStudents.length === 0) {
+                 toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
                  return;
             }
             break;
     }
 
-    if (targetUserIds.length === 0) {
-        toast({ variant: "destructive", title: "Auditoriya bo'sh!", description: "Yuborish uchun hech kim topilmadi."});
-        setIsSending(false);
-        return;
-    }
-
     try {
-        const notificationPromises = targetUserIds.map(userId => {
-            return createNotification({
-                title: data.title,
-                description: data.message,
-                type: 'info',
-                userId: userId,
+        if (isTelegramMessage) {
+            const uniqueChatIds = [...new Set(telegramChatIds)];
+             if (uniqueChatIds.length === 0) {
+                toast({ variant: "destructive", title: "Qabul qiluvchilar topilmadi!", description: "Tanlangan o'quvchilar orasida Telegramga ulangan ota-onalar yo'q." });
+                setIsSending(false);
+                return;
+            }
+            const telegramPromises = uniqueChatIds.map(chatId => {
+                return sendMessage({ chatId, text: telegramMessage });
             });
-        });
+            await Promise.all(telegramPromises);
+             toast({
+                title: "E'lon Telegram orqali yuborildi!",
+                description: `Sizning e'loningiz ${uniqueChatIds.length} nafar ota-onaga muvaffaqiyatli yuborildi.`
+            });
 
-        await Promise.all(notificationPromises);
+        } else { // Notification to teachers
+            if (targetUserIds.length === 0) {
+                toast({ variant: "destructive", title: "Auditoriya bo'sh!", description: "Yuborish uchun hech kim topilmadi."});
+                setIsSending(false);
+                return;
+            }
+            const notificationPromises = targetUserIds.map(userId => {
+                return createNotification({
+                    title: data.title,
+                    description: data.message,
+                    type: 'info',
+                    userId: userId,
+                });
+            });
 
-        toast({
-            title: "E'lon yuborildi!",
-            description: `Sizning e'loningiz ${targetUserIds.length} nafar foydalanuvchiga muvaffaqiyatli yuborildi.`
-        });
+            await Promise.all(notificationPromises);
+
+            toast({
+                title: "E'lon yuborildi!",
+                description: `Sizning e'loningiz ${targetUserIds.length} nafar o'qituvchiga muvaffaqiyatli yuborildi.`
+            });
+        }
+        
         form.reset();
         setSelectedTeachers([]);
         setSelectedStudents([]);
@@ -200,10 +224,10 @@ export default function AnnouncementsPage() {
                                 </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    <SelectItem value="all_teachers">Barcha o'qituvchilarga</SelectItem>
-                                    <SelectItem value="all_parents">Barcha ota-onalarga</SelectItem>
-                                    <SelectItem value="specific_teachers">Tanlangan o'qituvchilarga</SelectItem>
-                                    <SelectItem value="specific_parents">Tanlangan o'quvchilarning ota-onalariga</SelectItem>
+                                    <SelectItem value="all_teachers">Barcha o'qituvchilarga (sayt orqali)</SelectItem>
+                                    <SelectItem value="specific_teachers">Tanlangan o'qituvchilarga (sayt orqali)</SelectItem>
+                                    <SelectItem value="all_parents_telegram">Barcha ota-onalarga (Telegram orqali)</SelectItem>
+                                    <SelectItem value="specific_parents_telegram">Tanlangan o'quvchilarning ota-onalariga (Telegram orqali)</SelectItem>
                                 </SelectContent>
                             </Select>
                             <FormMessage />
@@ -225,7 +249,7 @@ export default function AnnouncementsPage() {
                     />
                 </div>
                
-                {isLoading && (watchedAudience === 'specific_teachers' || watchedAudience === 'specific_parents') && (
+                {isLoading && (watchedAudience === 'specific_teachers' || watchedAudience === 'specific_parents_telegram') && (
                      <Skeleton className="h-48 w-full" />
                 )}
 
@@ -264,7 +288,7 @@ export default function AnnouncementsPage() {
                     </div>
                 )}
                 
-                 {!isLoading && watchedAudience === 'specific_parents' && (
+                 {!isLoading && watchedAudience === 'specific_parents_telegram' && (
                      <div>
                         <FormLabel>O'quvchilarni tanlang (xabar ularning ota-onasiga yuboriladi)</FormLabel>
                          <Command className="rounded-lg border shadow-md mt-2">
