@@ -273,9 +273,8 @@ export function AttendanceSheet({
             let currentDate = new Date(monthStart);
             while(currentDate <= monthEnd) {
                 const dayName = weekDaysInUz[getDay(currentDate)];
-                if(groupLessons.some(l => l.day === dayName)){
-                    totalLessonsInMonth++;
-                }
+                const lessonsOnThisDay = groupLessons.filter(l => l.day === dayName).length;
+                totalLessonsInMonth += lessonsOnThisDay;
                 currentDate.setDate(currentDate.getDate() + 1);
             }
 
@@ -461,7 +460,3 @@ export function AttendanceSheet({
         </div>
     );
 }
-
-    
-
-    
