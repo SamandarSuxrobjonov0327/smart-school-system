@@ -48,8 +48,6 @@ export default function TeacherDashboardPage() {
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [rooms, setRooms] = useState<Room[]>([]);
-    const [myClassStudentCount, setMyClassStudentCount] = useState(0);
-    const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [studentGroups, setStudentGroups] = useState<StudentGroup[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
@@ -118,7 +116,7 @@ export default function TeacherDashboardPage() {
 
                         if(teacherClass) {
                             const studentCount = studentsData.filter(s => s.classId === teacherClass.id).length;
-                            setMyClassStudentCount(studentCount);
+                            const myClassStudents = studentsData.filter(s => s.classId === teacherClass.id);
                         }
 
                         const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
@@ -288,15 +286,13 @@ export default function TeacherDashboardPage() {
         return now >= lessonStartTime && now < lessonEndTime;
     };
 
-    const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
-        if (isActive) {
-            setSelectedAttendance({ 
-                groupId: lesson.groupId, 
-                date: new Date(), 
-                period: 1, // Period is dummy here, but required
-                groupType: lesson.groupType
-            });
-        }
+    const handleHighSchoolLessonClick = (lesson: any) => {
+        setSelectedAttendance({ 
+            groupId: lesson.groupId, 
+            date: new Date(), 
+            period: 1, // Period is dummy here, but required
+            groupType: lesson.groupType
+        });
     };
     
      const totalMissedSalary = missedLessons
@@ -418,7 +414,7 @@ export default function TeacherDashboardPage() {
                                 </div>
                                 <div>
                                     <p className="text-sm text-muted-foreground">O'quvchilar soni</p>
-                                    <p className="text-2xl font-bold">{myClassStudentCount}</p>
+                                    <p className="text-2xl font-bold">{students.filter(s => s.classId === myClass.id).length}</p>
                                 </div>
                            </div>
                         </CardContent>
@@ -514,9 +510,10 @@ export default function TeacherDashboardPage() {
                                     return (
                                         <TableRow 
                                             key={index}
-                                            onClick={() => handleHighSchoolLessonClick(lesson, isActive)}
+                                            onClick={() => handleHighSchoolLessonClick(lesson)}
                                             className={cn(
-                                                isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
+                                                "cursor-pointer hover:bg-secondary",
+                                                isActive && "bg-primary/10 border-l-4 border-primary hover:bg-primary/20"
                                             )}
                                         >
                                             <TableCell>
@@ -629,3 +626,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
