@@ -3,15 +3,17 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { TimetableEntry, Class, Teacher } from "@/lib/types";
+import type { TimetableEntry, Class, Teacher, Room } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import { Home } from "lucide-react";
 
 type ClassTimetableProps = {
     classData: Class;
     timetableEntries: TimetableEntry[];
     teachers: Teacher[];
+    rooms: Room[];
 }
 
 const timeSlots = [
@@ -20,7 +22,7 @@ const timeSlots = [
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-export function ClassTimetable({ classData, timetableEntries, teachers }: ClassTimetableProps) {
+export function ClassTimetable({ classData, timetableEntries, teachers, rooms }: ClassTimetableProps) {
     const { t } = useTranslation();
 
     const getEntry = (day: string, period: number) => {
@@ -30,6 +32,11 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
         return teacher ? capitalizeWords(teacher.lastName) : 'N/A';
+    }
+
+    const getRoomName = (roomId: string) => {
+        const room = rooms.find(r => r.id === roomId);
+        return room ? room.number : null;
     }
 
     return (
@@ -55,12 +62,19 @@ export function ClassTimetable({ classData, timetableEntries, teachers }: ClassT
                                     <TableCell className="font-medium">{slot}</TableCell>
                                     {days.map(day => {
                                         const entry = getEntry(day, index + 1);
+                                        const roomNumber = entry?.roomId ? getRoomName(entry.roomId) : null;
                                         return (
                                             <TableCell key={day}>
                                                 {entry ? (
-                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground">
+                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1">
                                                         <p className="font-bold">{capitalizeWords(entry.subject)}</p>
                                                         <p className="text-xs text-muted-foreground">{getTeacherName(entry.teacherId)}</p>
+                                                        {roomNumber && (
+                                                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                                <Home className="h-3 w-3"/>
+                                                                <span>{roomNumber}-xona</span>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 ) : (
                                                     <div className="p-2 text-center text-muted-foreground">-</div>

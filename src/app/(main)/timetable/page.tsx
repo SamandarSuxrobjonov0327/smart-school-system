@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { TimetableEntry, Class, Teacher, Student } from "@/lib/types";
+import type { TimetableEntry, Class, Teacher, Student, Room } from "@/lib/types";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { format } from 'date-fns';
 import { uz } from 'date-fns/locale';
@@ -34,6 +34,7 @@ export default function TimetablePage() {
     const [classes, setClasses] = useState<Class[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
+    const [rooms, setRooms] = useState<Room[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -48,11 +49,12 @@ export default function TimetablePage() {
     const fetchData = useCallback(async () => {
         // Not setting isLoading to true here to avoid flicker
         try {
-          const [timetableSnapshot, classesSnapshot, teachersSnapshot, studentsSnapshot] = await Promise.all([
+          const [timetableSnapshot, classesSnapshot, teachersSnapshot, studentsSnapshot, roomsSnapshot] = await Promise.all([
             getDocs(collection(db, "timetables")),
             getDocs(collection(db, "classes")),
             getDocs(collection(db, "teachers")),
-            getDocs(collection(db, "students"))
+            getDocs(collection(db, "students")),
+            getDocs(collection(db, "rooms"))
           ]);
 
           setTimetable(timetableSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry)));
@@ -62,6 +64,7 @@ export default function TimetablePage() {
           }).sort((a, b) => a.name.localeCompare(b.name)));
           setTeachers(teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
           setStudents(studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
+          setRooms(roomsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Room)));
 
         } catch (error) {
           console.error("Error fetching timetable data: ", error);
@@ -149,7 +152,7 @@ export default function TimetablePage() {
        <Card>
         <CardHeader>
           <CardTitle>Bugungi darslar jadvali</CardTitle>
-          {todayName ? (
+           {todayName ? (
                 <CardDescription>
                     {`Bugun: ${capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.`}
                 </CardDescription>
@@ -283,6 +286,7 @@ export default function TimetablePage() {
                       classData={selectedClass}
                       timetableEntries={timetable.filter(e => e.classId === selectedClassId)}
                       teachers={teachers}
+                      rooms={rooms}
                   />
               </motion.div>
           )}
