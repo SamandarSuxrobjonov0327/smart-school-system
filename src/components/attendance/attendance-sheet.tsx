@@ -60,6 +60,7 @@ export function AttendanceSheet({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
+    const [calculationLog, setCalculationLog] = useState<string>("");
     const { toast } = useToast();
     const { t } = useTranslation();
 
@@ -258,7 +259,9 @@ export function AttendanceSheet({
         const presentCount = presentStudents.length;
 
         if (groupType === 'compulsory') {
-            return presentCount * teacherRate;
+             const salary = presentCount * teacherRate;
+             setCalculationLog(`Majburiy fan: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
+             return salary;
         }
 
         if (groupType === 'major' && groupLessons) {
@@ -276,14 +279,23 @@ export function AttendanceSheet({
                 currentDate.setDate(currentDate.getDate() + 1);
             }
 
-            if (totalLessonsInMonth === 0) return 0;
+            if (totalLessonsInMonth === 0) {
+                 setCalculationLog("Asosiy fan: Bu oyda darslar topilmadi.");
+                 return 0;
+            }
             
             const feePerLessonPerStudent = MAJOR_SUBJECT_FEE_PER_MONTH / totalLessonsInMonth;
-            return Math.round(feePerLessonPerStudent * presentCount);
+            const salary = Math.round(feePerLessonPerStudent * presentCount);
+            
+            setCalculationLog(`Asosiy fan: ${MAJOR_SUBJECT_FEE_PER_MONTH.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
+
+            return salary;
         }
 
         // Default for regular classes
-        return presentCount * teacherRate;
+        const salary = presentCount * teacherRate;
+        setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
+        return salary;
 
     }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date]);
 
@@ -436,6 +448,7 @@ export function AttendanceSheet({
                         <div className="text-right">
                            <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
                            <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
+                           {calculationLog && <p className="text-xs text-muted-foreground font-mono">{calculationLog}</p>}
                         </div>
                     )}
                     {isEditable(activePeriod ? activePeriod -1 : undefined) && (
@@ -448,3 +461,5 @@ export function AttendanceSheet({
         </div>
     );
 }
+
+    
