@@ -123,7 +123,6 @@ export default function TeacherDashboardPage() {
                         const today = new Date();
                         const startDate = startOfMonth(today);
                         const endDate = today;
-                        const dateString = format(day, 'yyyy-MM-dd');
                         
                         const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
                         const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
@@ -149,6 +148,7 @@ export default function TeacherDashboardPage() {
 
                             for (const day of monthDays) {
                                 const dayName = dayMap[getDay(day)];
+                                const dateString = format(day, 'yyyy-MM-dd');
                                 const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
 
                                 for (const lesson of teacherLessonsForDay) {
