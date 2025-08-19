@@ -169,10 +169,9 @@ export function AppSidebar() {
 
   const teacherMenuItems = [
       { href: "/teacher/dashboard", label: "sidebar_dashboard", icon: LayoutDashboard },
-      // Add more teacher-specific items here
   ];
 
-  const menuItems = userRole === 'admin' ? adminMenuItems : teacherMenuItems;
+  const menuItems = userRole === 'admin' ? adminMenuItems : userRole === 'teacher' ? teacherMenuItems : [];
 
   const isActive = (href: string) => {
     // Handle the case where the root path should also be active for /dashboard
