@@ -267,7 +267,9 @@ export default function TeacherDashboardPage() {
     };
     
     const handleLessonClick = (entry: TimetableEntry, isActive: boolean) => {
-        setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
+        if (isActive) {
+            setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
+        }
     }
     
     const isCurrentHighSchoolLesson = (day: string, startTime: string, endTime: string) => {
@@ -286,8 +288,7 @@ export default function TeacherDashboardPage() {
     };
 
     const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
-        // Test mode: allow clicking any lesson
-        if (isActive || true) {
+        if (isActive) {
             setSelectedAttendance({ 
                 groupId: lesson.groupId, 
                 date: new Date(), 
@@ -456,7 +457,8 @@ export default function TeacherDashboardPage() {
                                                     key={`${day}-${i}`}
                                                     className={cn(
                                                         entry && isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20",
-                                                        entry && !isActive && "opacity-70"
+                                                        entry && !isActive && "opacity-70",
+                                                        entry && isActive && "cursor-pointer"
                                                     )}
                                                     onClick={() => entry && handleLessonClick(entry, isActive)}
                                                 >
@@ -514,7 +516,7 @@ export default function TeacherDashboardPage() {
                                             key={index}
                                             onClick={() => handleHighSchoolLessonClick(lesson, isActive)}
                                             className={cn(
-                                                "cursor-pointer hover:bg-secondary",
+                                                isActive && "cursor-pointer hover:bg-secondary",
                                                 isActive && "bg-primary/10 border-l-4 border-primary hover:bg-primary/20"
                                             )}
                                         >
