@@ -74,6 +74,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
+  const [allGroupSchedules, setAllGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
   const form = useForm<GroupFormData>({
@@ -102,16 +103,19 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             lessons: group.lessons || [],
         });
         
-        const fetchAllTimetables = async () => {
+        const fetchSchedules = async () => {
             try {
-                const snapshot = await getDocs(collection(db, "timetables"));
-                const allEntries = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
-                setAllTimetableEntries(allEntries);
+                const [timetableSnap, groupsSnap] = await Promise.all([
+                    getDocs(collection(db, "timetables")),
+                    getDocs(query(collection(db, "studentGroups"), where("id", "!=", group.id)))
+                ]);
+                setAllTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
+                setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
             } catch (error) {
-                console.error("Error fetching all timetables for conflict check:", error);
+                console.error("Error fetching all schedules for conflict check:", error);
             }
         }
-        fetchAllTimetables();
+        fetchSchedules();
 
     }
   }, [isOpen, group, form]);
@@ -146,26 +150,34 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     }
   };
   
-  const isRoomBookedInForm = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number) => {
-    if (!watchedLessons) return false;
+  const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number) => {
+    if (!startTime || !endTime) return false;
 
-    return watchedLessons.some((lesson, index) => {
-      if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) {
-        return false;
-      }
-      
+    // Check against other lessons within the currently edited form
+    const formConflict = watchedLessons?.some((lesson, index) => {
+      if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       const isSameDay = lesson.day === day;
       const isSameRoom = lesson.roomId === roomId;
-      
-      // Time overlap check
-      const startA = lesson.startTime;
-      const endA = lesson.endTime;
-      const startB = startTime;
-      const endB = endTime;
-      const isOverlapping = startA < endB && startB < endA;
-
+      const isOverlapping = lesson.startTime < endTime && startTime < lesson.endTime;
       return isSameDay && isSameRoom && isOverlapping;
     });
+
+    if (formConflict) return true;
+
+    // Check against other student groups
+    const groupConflict = allGroupSchedules.some(g => 
+        g.lessons.some(lesson => {
+            if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
+            const isSameDay = lesson.day === day;
+            const isSameRoom = lesson.roomId === roomId;
+            const isOverlapping = lesson.startTime < endTime && startTime < lesson.endTime;
+            return isSameDay && isSameRoom && isOverlapping;
+        })
+    );
+
+    if(groupConflict) return true;
+
+    return false; // Regular timetable check can be added here if needed
   }
 
   return (
@@ -232,7 +244,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                 )}/>
                                 <FormField control={form.control} name={`lessons.${index}.roomId`} render={({field}) => (
                                     <FormItem><FormLabel>Xona</FormLabel><Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue placeholder="Xona..."/></SelectTrigger></FormControl><SelectContent>{roomOptions.map(r => {
-                                        const isBooked = currentLesson ? isRoomBookedInForm(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r, index) : false;
+                                        const isBooked = currentLesson ? isRoomBooked(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r, index) : false;
                                         return (
                                             <SelectItem key={r} value={r.toString()} disabled={isBooked}>
                                                 {r} {isBooked && '(Band)'}
