@@ -149,6 +149,7 @@ export function AppSidebar() {
         { href: "/classes", label: "sidebar_classes", icon: School },
         { href: "/attendance", label: "sidebar_attendance", icon: ClipboardCheck },
         { href: "/timetable", label: "sidebar_timetable", icon: CalendarDays },
+        { href: "/high-school-schedule", label: "Yuqori sinflar jadvali", icon: ClipboardList },
       ],
     },
     {
