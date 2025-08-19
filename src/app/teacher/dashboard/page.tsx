@@ -5,12 +5,12 @@ import { useEffect, useState, useRef } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown } from "lucide-react";
-import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow } from 'date-fns';
+import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown, Group } from "lucide-react";
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow, setHours, setMinutes } from 'date-fns';
 import { uz } from 'date-fns/locale';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord, Transaction, Room } from "@/lib/types";
+import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord, Transaction, Room, StudentGroup } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -50,6 +50,7 @@ export default function TeacherDashboardPage() {
     const [rooms, setRooms] = useState<Room[]>([]);
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
+    const [studentGroups, setStudentGroups] = useState<StudentGroup[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
     const [teacherRate, setTeacherRate] = useState(0);
@@ -93,18 +94,21 @@ export default function TeacherDashboardPage() {
                         const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                         setTeacherData(teacher);
 
-                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap, roomsSnap] = await Promise.all([
+                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap, roomsSnap, groupsSnap] = await Promise.all([
                             getDocs(collection(db, "classes")),
                             getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
                             getDocs(collection(db, "students")),
                             getDocs(collection(db, "salaryGrades")),
                             getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"))),
-                            getDocs(collection(db, "rooms"))
+                            getDocs(collection(db, "rooms")),
+                            getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id)))
                         ]);
                         
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
                         setAllClasses(classesData);
                         setRooms(roomsSnap.docs.map(d => ({id: d.id, ...d.data()} as Room)));
+                        setStudentGroups(groupsSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup)));
+
 
                         const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
                         setStudents(studentsData);
@@ -239,7 +243,7 @@ export default function TeacherDashboardPage() {
     const getTimetableEntry = (day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);
     };
-
+    
     const isCurrentLesson = (day: string, periodIndex: number) => {
         if (!now) return false;
     
@@ -304,6 +308,15 @@ export default function TeacherDashboardPage() {
     }
 
     const totalDisplayedSalary = currentMonthSalary + liveLessonSalary;
+    
+    const highSchoolTimetable = studentGroups.flatMap(group =>
+        (group.lessons || []).map(lesson => ({
+            ...lesson,
+            groupName: group.name,
+            subject: group.subject,
+            groupId: group.id,
+        }))
+    );
 
     return (
         <div className="flex flex-col gap-8">
@@ -449,6 +462,71 @@ export default function TeacherDashboardPage() {
                 </CardContent>
             </Card>
 
+             {highSchoolTimetable.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Yuqori sinflar uchun dars jadvalim</CardTitle>
+                        <CardDescription>Sizning bu haftadagi yuqori sinf guruhlari uchun darslaringiz.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="border rounded-lg overflow-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Hafta kuni</TableHead>
+                                        <TableHead>Vaqt</TableHead>
+                                        <TableHead>Guruh</TableHead>
+                                        <TableHead>Xona</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {days.map(day => (
+                                        highSchoolTimetable.filter(lesson => lesson.day === day).map((lesson, index) => {
+                                            const now = new Date();
+                                            const dayName = daysOfWeek[now.getDay()];
+                                            const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
+                                            const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
+                                            
+                                            const lessonStartTime = setMinutes(setHours(now, startHour), startMinute);
+                                            const lessonEndTime = setMinutes(setHours(now, endHour), endMinute);
+
+                                            const isActive = day === dayName && now >= lessonStartTime && now < lessonEndTime;
+
+                                            return (
+                                                <TableRow 
+                                                    key={`${day}-${lesson.groupId}-${index}`}
+                                                    className={cn(isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20")}
+                                                >
+                                                    <TableCell>{day}</TableCell>
+                                                    <TableCell>{lesson.startTime} - {lesson.endTime}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <Group className="h-4 w-4 text-muted-foreground" />
+                                                            <div>
+                                                                <p className="font-medium">{capitalizeWords(lesson.groupName)}</p>
+                                                                <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.subject)}</p>
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {lesson.roomId && (
+                                                            <div className="flex items-center gap-2">
+                                                                <Home className="h-4 w-4 text-muted-foreground"/>
+                                                                {getRoomInfo(lesson.roomId)}
+                                                            </div>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        })
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+
             {missedLessons.length > 0 && (
                 <Collapsible className="w-full">
                      <Card>
@@ -528,10 +606,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    
-
-    
-
-    
-
