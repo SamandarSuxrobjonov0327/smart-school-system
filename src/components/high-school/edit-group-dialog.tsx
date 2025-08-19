@@ -86,7 +86,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
-  const [allGroupSchedules, setAllGroupSchedules] = useState<StudentGroup[]>([]);
+  const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
   const form = useForm<GroupFormData>({
@@ -122,8 +122,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                     getDocs(query(collection(db, "studentGroups"), where("id", "!=", group.id)))
                 ]);
                 setAllTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
-                const otherGroups = groupsSnap.docs.filter(doc => doc.id !== group.id).map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
-                setAllGroupSchedules(otherGroups);
+                const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
+                setOtherGroupSchedules(otherGroups);
             } catch (error) {
                 console.error("Error fetching all schedules for conflict check:", error);
             }
@@ -169,52 +169,40 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const startMinutes = timeToMinutes(startTime);
     const endMinutes = timeToMinutes(endTime);
 
-    // Check against other lessons within the currently edited form
+    // 1. Check against other lessons within the currently edited form
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       
       const lessonStartMinutes = timeToMinutes(lesson.startTime);
       const lessonEndMinutes = timeToMinutes(lesson.endTime);
 
-      const isSameDay = lesson.day === day;
-      const isSameRoom = lesson.roomId === roomId;
-      const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
-      
-      return isSameDay && isSameRoom && isOverlapping;
+      return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
     });
 
     if (formConflict) return true;
 
-    // Check against other student groups
-    const groupConflict = allGroupSchedules.some(g => 
+    // 2. Check against other student groups in Firestore
+    const otherGroupConflict = otherGroupSchedules.some(g => 
         (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
              
             const lessonStartMinutes = timeToMinutes(lesson.startTime);
             const lessonEndMinutes = timeToMinutes(lesson.endTime);
 
-            const isSameDay = lesson.day === day;
-            const isSameRoom = lesson.roomId === roomId;
-            const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
-
-            return isSameDay && isSameRoom && isOverlapping;
+            return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
         })
     );
 
-    if(groupConflict) return true;
+    if(otherGroupConflict) return true;
 
-    // Check against regular timetable
+    // 3. Check against regular timetable entries in Firestore
     const regularTimetableConflict = allTimetableEntries.some(entry => {
         if (!entry.roomId || !entry.period) return false;
         
-        const lessonStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
-        const lessonEndMinutes = lessonStartMinutes + lessonDurationMinutes;
-
-        const isSameDay = entry.day === day;
-        const isSameRoom = entry.roomId === roomId;
-        const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
-
-        return isSameDay && isSameRoom && isOverlapping;
+        const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
+        const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
+        
+        return day === entry.day && roomId === entry.roomId && startMinutes < periodEndMinutes && periodStartMinutes < endMinutes;
     });
 
     return regularTimetableConflict;
@@ -318,3 +306,4 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     </Dialog>
   );
 }
+
