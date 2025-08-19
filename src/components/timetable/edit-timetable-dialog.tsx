@@ -232,7 +232,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                     
                                     return (
                                     <TableCell key={`${day}-${periodIndex}`}>
-                                        <div className="flex flex-col gap-2 min-w-[200px]">
+                                        <div className="flex flex-col gap-2">
                                             <FormField
                                                 control={form.control}
                                                 name={`schedule.${dayIndex}.${periodIndex}.subject`}
