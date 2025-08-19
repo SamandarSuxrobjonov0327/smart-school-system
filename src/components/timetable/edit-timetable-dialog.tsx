@@ -119,14 +119,14 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
 
         data.schedule.forEach((daySchedule, dayIndex) => {
             daySchedule.forEach((entry, periodIndex) => {
-                if (entry.subject && entry.teacherId && entry.roomId) {
+                if (entry.subject && entry.teacherId) {
                     const newEntry: Omit<TimetableEntry, 'id'> = {
                         classId: classData.id,
                         day: daysOfWeek[dayIndex],
                         period: periodIndex + 1,
                         subject: entry.subject,
                         teacherId: entry.teacherId,
-                        roomId: entry.roomId,
+                        roomId: entry.roomId || undefined,
                     };
                     const docRef = doc(collection(db, "timetables"));
                     batch.set(docRef, newEntry);
@@ -212,7 +212,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                 <Table>
                     <TableHeader className="sticky top-0 bg-background z-10">
                         <TableRow>
-                            <TableHead className="min-w-[120px]">Time / Period</TableHead>
+                            <TableHead className="w-[120px]">Time / Period</TableHead>
                             {daysOfWeek.map(day => <TableHead key={day}>{day}</TableHead>)}
                         </TableRow>
                     </TableHeader>
