@@ -122,7 +122,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             ]);
            
             setOtherGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
-            setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.name.localeCompare(b.name)));
+            setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.number.localeCompare(b.number)));
         } catch (error) {
             console.error("Error fetching other group schedules:", error);
         }
@@ -381,7 +381,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                         const isBooked = currentLesson ? isRoomBooked(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r.id, index) : false;
                                         return (
                                             <SelectItem key={r.id} value={r.id} disabled={isBooked}>
-                                                {r.name} {isBooked && '(Band)'}
+                                                {r.number} - {r.name} {isBooked && '(Band)'}
                                             </SelectItem>
                                         )
                                     })}</SelectContent></Select><FormMessage/></FormItem>

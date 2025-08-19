@@ -35,6 +35,7 @@ export type SalaryGrade = {
 export type Room = {
   id: string;
   name: string;
+  number: string;
 };
 
 export type Student = {

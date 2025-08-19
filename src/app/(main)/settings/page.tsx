@@ -39,7 +39,7 @@ export default function SettingsPage() {
     // Not setting loading to true here to avoid flicker on refetch.
     try {
         const gradesQuery = query(collection(db, "salaryGrades"), orderBy("level"));
-        const roomsQuery = query(collection(db, "rooms"), orderBy("name"));
+        const roomsQuery = query(collection(db, "rooms"), orderBy("number"));
 
         const [gradesSnapshot, roomsSnapshot] = await Promise.all([
             getDocs(gradesQuery),
@@ -149,6 +149,7 @@ export default function SettingsPage() {
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Raqami</TableHead>
                             <TableHead>Xona Nomi</TableHead>
                             <TableHead>
                                 <span className="sr-only">{t('table_header_actions')}</span>
@@ -159,19 +160,21 @@ export default function SettingsPage() {
                         {isLoading ? (
                             Array.from({ length: 4 }).map((_, i) => (
                                 <TableRow key={i}>
+                                    <TableCell><Skeleton className="h-5 w-12" /></TableCell>
                                     <TableCell><Skeleton className="h-5 w-full" /></TableCell>
                                     <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                                 </TableRow>
                             ))
                         ) : rooms.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={2} className="h-24 text-center">
+                                <TableCell colSpan={3} className="h-24 text-center">
                                     Xonalar topilmadi. Birinchisini qo'shing.
                                 </TableCell>
                             </TableRow>
                         ) : rooms.map((room) => (
                             <TableRow key={room.id}>
-                                <TableCell className="font-medium">{room.name}</TableCell>
+                                <TableCell className="font-medium">{room.number}</TableCell>
+                                <TableCell>{room.name}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -183,7 +186,7 @@ export default function SettingsPage() {
                                         <EditRoomDialog room={room} onRoomUpdated={fetchData}>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Tahrirlash</DropdownMenuItem>
                                         </EditRoomDialog>
-                                        <DeleteRoomDialog roomId={room.id} roomName={room.name} onRoomDeleted={fetchData}>
+                                        <DeleteRoomDialog roomId={room.id} roomName={`${room.number} - ${room.name}`} onRoomDeleted={fetchData}>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">O'chirish</DropdownMenuItem>
                                         </DeleteRoomDialog>
                                     </DropdownMenuContent>

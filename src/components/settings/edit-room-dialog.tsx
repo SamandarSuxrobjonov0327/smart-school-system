@@ -30,6 +30,7 @@ import { db } from "@/lib/firebase";
 import type { Room } from "@/lib/types";
 
 const roomSchema = z.object({
+  number: z.string().min(1, "Xona raqami kiritilishi shart"),
   name: z.string().min(1, "Xona nomi kiritilishi shart"),
 });
 
@@ -49,6 +50,7 @@ export function EditRoomDialog({ room, onRoomUpdated, children }: EditRoomDialog
   const form = useForm<RoomFormData>({
     resolver: zodResolver(roomSchema),
     defaultValues: {
+      number: room.number,
       name: room.name,
     },
   });
@@ -61,7 +63,7 @@ export function EditRoomDialog({ room, onRoomUpdated, children }: EditRoomDialog
       
       toast({
         title: "Muvaffaqiyatli!",
-        description: `Xona nomi "${data.name}" ga o'zgartirildi.`,
+        description: `Xona ma'lumotlari "${data.number} - ${data.name}" ga o'zgartirildi.`,
       });
       onRoomUpdated();
       setIsOpen(false);
@@ -70,7 +72,7 @@ export function EditRoomDialog({ room, onRoomUpdated, children }: EditRoomDialog
       toast({
         variant: "destructive",
         title: "Xatolik!",
-        description: "Xona nomini yangilashda xatolik yuz berdi.",
+        description: "Xona ma'lumotlarini yangilashda xatolik yuz berdi.",
       });
     } finally {
       setIsSubmitting(false);
@@ -86,11 +88,24 @@ export function EditRoomDialog({ room, onRoomUpdated, children }: EditRoomDialog
         <DialogHeader>
           <DialogTitle>Xonani tahrirlash</DialogTitle>
           <DialogDescription>
-            Xonaning nomini o'zgartiring.
+            Xonaning raqami va nomini o'zgartiring.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+             <FormField
+              control={form.control}
+              name="number"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Xona Raqami</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Masalan: 305" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
              <FormField
               control={form.control}
               name="name"
@@ -98,7 +113,7 @@ export function EditRoomDialog({ room, onRoomUpdated, children }: EditRoomDialog
                 <FormItem>
                   <FormLabel>Xona Nomi</FormLabel>
                   <FormControl>
-                    <Input placeholder="Masalan: 305-kabinet" {...field} />
+                    <Input placeholder="Masalan: Fizika xonasi" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

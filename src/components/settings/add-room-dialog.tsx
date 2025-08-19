@@ -30,6 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 
 const roomSchema = z.object({
+  number: z.string().min(1, "Xona raqami kiritilishi shart"),
   name: z.string().min(1, "Xona nomi kiritilishi shart"),
 });
 
@@ -47,6 +48,7 @@ export function AddRoomDialog({ onRoomAdded }: AddRoomDialogProps) {
   const form = useForm<RoomFormData>({
     resolver: zodResolver(roomSchema),
     defaultValues: {
+      number: "",
       name: "",
     },
   });
@@ -58,7 +60,7 @@ export function AddRoomDialog({ onRoomAdded }: AddRoomDialogProps) {
       
       toast({
         title: "Muvaffaqiyatli!",
-        description: `Yangi xona "${data.name}" tizimga qo'shildi.`,
+        description: `Yangi xona "${data.number} - ${data.name}" tizimga qo'shildi.`,
       });
       onRoomAdded();
       setIsOpen(false);
@@ -87,11 +89,24 @@ export function AddRoomDialog({ onRoomAdded }: AddRoomDialogProps) {
         <DialogHeader>
           <DialogTitle>Yangi xona qo'shish</DialogTitle>
           <DialogDescription>
-            Tizimga yangi xona nomini kiriting.
+            Tizimga yangi xona raqami va nomini kiriting.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+            <FormField
+              control={form.control}
+              name="number"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Xona Raqami</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Masalan: 305" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="name"
@@ -99,7 +114,7 @@ export function AddRoomDialog({ onRoomAdded }: AddRoomDialogProps) {
                 <FormItem>
                   <FormLabel>Xona Nomi</FormLabel>
                   <FormControl>
-                    <Input placeholder="Masalan: 305-kabinet yoki Fizika laboratoriyasi" {...field} />
+                    <Input placeholder="Masalan: Fizika laboratoriyasi" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

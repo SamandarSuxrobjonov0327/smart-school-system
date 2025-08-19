@@ -96,7 +96,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                 const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
                 setAllTimetableEntries(otherTimetableEntries);
                 setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
-                setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.name.localeCompare(b.name)));
+                setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.number.localeCompare(b.number)));
             } catch (error) {
                 console.error("Error fetching all schedules for conflict check:", error);
             }
@@ -308,7 +308,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                                     const isBooked = isRoomBooked(day, periodIndex + 1, room.id);
                                                                     return (
                                                                         <SelectItem key={room.id} value={room.id} disabled={isBooked}>
-                                                                            {room.name} {isBooked && '(Band)'}
+                                                                            {room.number} - {room.name} {isBooked && '(Band)'}
                                                                         </SelectItem>
                                                                     )
                                                                 })}
