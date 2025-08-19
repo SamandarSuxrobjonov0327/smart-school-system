@@ -2,10 +2,13 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import { collection, getDocs, orderBy, query, doc, getDoc, setDoc } from "firebase/firestore";
 import { PlusCircle, MoreHorizontal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -19,7 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db, auth } from "@/lib/firebase";
-import type { SalaryGrade, Room } from "@/lib/types";
+import type { SalaryGrade, Room, SchoolSettings } from "@/lib/types";
 import { AddGradeDialog } from "@/components/settings/add-grade-dialog";
 import { EditGradeDialog } from "@/components/settings/edit-grade-dialog";
 import { DeleteGradeDialog } from "@/components/settings/delete-grade-dialog";
@@ -27,15 +30,44 @@ import { useTranslation } from "@/hooks/use-translation";
 import { AddRoomDialog } from "@/components/settings/add-room-dialog";
 import { EditRoomDialog } from "@/components/settings/edit-room-dialog";
 import { DeleteRoomDialog } from "@/components/settings/delete-room-dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+
+const schoolSettingsSchema = z.object({
+  majorSubjectFee: z.coerce.number().min(0, "To'lov manfiy bo'lishi mumkin emas."),
+});
+type SchoolSettingsFormData = z.infer<typeof schoolSettingsSchema>;
 
 
 export default function SettingsPage() {
   const [grades, setGrades] = useState<SalaryGrade[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSettingsSubmitting, setIsSettingsSubmitting] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { t } = useTranslation();
+  const { toast } = useToast();
   const router = useRouter();
+
+  const settingsForm = useForm<SchoolSettingsFormData>({
+    resolver: zodResolver(schoolSettingsSchema),
+    defaultValues: {
+      majorSubjectFee: 0,
+    },
+  });
+
+  const fetchSettings = useCallback(async () => {
+    try {
+      const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
+      if (settingsDoc.exists()) {
+        const data = settingsDoc.data() as SchoolSettings;
+        settingsForm.reset({ majorSubjectFee: data.majorSubjectFee || 0 });
+      }
+    } catch (error) {
+       console.error("Error fetching school settings: ", error);
+    }
+  }, [settingsForm]);
 
   const fetchData = useCallback(async () => {
     // Not setting loading to true here to avoid flicker on refetch.
@@ -70,18 +102,70 @@ export default function SettingsPage() {
                 return;
             }
             fetchData();
+            fetchSettings();
         } else {
             router.push('/login');
             setIsLoading(false);
         }
     });
     return () => unsubscribe();
-  }, [fetchData, router]);
+  }, [fetchData, fetchSettings, router]);
+  
+  const onSettingsSubmit = async (data: SchoolSettingsFormData) => {
+    setIsSettingsSubmitting(true);
+    try {
+      await setDoc(doc(db, "schoolSettings", "main"), data, { merge: true });
+      toast({
+        title: "Muvaffaqiyatli!",
+        description: "Umumiy sozlamalar yangilandi.",
+      });
+    } catch (error) {
+       console.error("Error updating school settings: ", error);
+       toast({
+        variant: "destructive",
+        title: "Xatolik!",
+        description: "Sozlamalarni yangilashda xatolik yuz berdi.",
+      });
+    } finally {
+        setIsSettingsSubmitting(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={t('settings_title')} />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <Card>
+            <CardHeader>
+                <CardTitle>Umumiy sozlamalar</CardTitle>
+                <CardDescription>Maktab bo'yicha umumiy sozlamalar.</CardDescription>
+            </CardHeader>
+            <Form {...settingsForm}>
+                <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit)}>
+                    <CardContent className="space-y-4">
+                         <FormField
+                            control={settingsForm.control}
+                            name="majorSubjectFee"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Asosiy fanlar uchun oylik to'lov</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="250000" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                    </CardContent>
+                    <CardFooter className="border-t px-6 py-4">
+                       <Button type="submit" disabled={isSettingsSubmitting}>
+                         {isSettingsSubmitting ? "Saqlanmoqda..." : "Saqlash"}
+                       </Button>
+                    </CardFooter>
+                </form>
+            </Form>
+        </Card>
+        
         <Card>
             <CardHeader>
                 <CardTitle>{t('salary_grades_title')}</CardTitle>
@@ -212,3 +296,5 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+    

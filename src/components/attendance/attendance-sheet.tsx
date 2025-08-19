@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, AttendanceRecord, StudentGroup } from "@/lib/types";
+import type { Student, AttendanceRecord, StudentGroup, SchoolSettings } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -34,7 +34,7 @@ type AttendanceSheetProps = {
     groupLessons?: StudentGroup['lessons'];
 };
 
-const MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
+const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
     "12:50", "13:45", "14:40", "15:35"
@@ -61,6 +61,7 @@ export function AttendanceSheet({
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
     const [calculationLog, setCalculationLog] = useState<string>("");
+    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
 
@@ -108,6 +109,11 @@ export function AttendanceSheet({
 
         try {
             let studentsData: Student[] = [];
+            
+            const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
+            if (settingsDoc.exists()) {
+                setSchoolSettings(settingsDoc.data() as SchoolSettings);
+            }
 
             if (groupId) {
                 const groupDoc = await getDoc(doc(db, "studentGroups", groupId));
@@ -264,10 +270,11 @@ export function AttendanceSheet({
              return salary;
         }
 
-        if (groupType === 'major' && groupLessons) {
+        if (groupType === 'major' && groupLessons && groupLessons.length > 0) {
             const monthStart = startOfMonth(date);
             const monthEnd = endOfMonth(date);
             const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
 
             let totalLessonsInMonth = 0;
             let currentDate = new Date(monthStart);
@@ -283,10 +290,10 @@ export function AttendanceSheet({
                  return 0;
             }
             
-            const feePerLessonPerStudent = MAJOR_SUBJECT_FEE_PER_MONTH / totalLessonsInMonth;
+            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
             const salary = Math.round(feePerLessonPerStudent * presentCount);
             
-            setCalculationLog(`Asosiy fan: ${MAJOR_SUBJECT_FEE_PER_MONTH.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
+            setCalculationLog(`Asosiy fan: ${majorSubjectFee.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
 
             return salary;
         }
@@ -296,7 +303,7 @@ export function AttendanceSheet({
         setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
         return salary;
 
-    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date]);
+    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings]);
 
     useEffect(() => {
         if (onSalaryUpdate) {
@@ -460,3 +467,5 @@ export function AttendanceSheet({
         </div>
     );
 }
+
+    

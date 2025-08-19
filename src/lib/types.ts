@@ -182,3 +182,10 @@ export type Announcement = {
     createdAt: Timestamp;
     sentBy: string; // admin UID
 }
+
+export type SchoolSettings = {
+    id: 'main';
+    majorSubjectFee: number;
+}
+
+    
