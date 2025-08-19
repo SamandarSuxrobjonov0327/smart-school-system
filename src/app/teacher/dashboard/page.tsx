@@ -56,7 +56,7 @@ export default function TeacherDashboardPage() {
     const [teacherRate, setTeacherRate] = useState(0);
     
     const [now, setNow] = useState<Date | null>(null);
-    const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number } | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory' } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
@@ -288,10 +288,16 @@ export default function TeacherDashboardPage() {
         return now >= lessonStartTime && now < lessonEndTime;
     };
 
-    const handleHighSchoolLessonClick = (groupId: string | undefined, isActive: boolean) => {
-        if (groupId) {
-            setSelectedAttendance({ groupId: groupId, date: new Date(), period: 1 }); // Period is dummy here
-        }
+    const handleHighSchoolLessonClick = (lesson: any) => {
+        // Remove isActive check for testing purposes
+        // if (isActive) {
+            setSelectedAttendance({ 
+                groupId: lesson.groupId, 
+                date: new Date(), 
+                period: 1, // Period is dummy here, but required
+                groupType: lesson.groupType
+            });
+        // }
     };
     
      const totalMissedSalary = missedLessons
@@ -509,7 +515,7 @@ export default function TeacherDashboardPage() {
                                     return (
                                         <TableRow 
                                             key={index}
-                                            onClick={() => handleHighSchoolLessonClick(lesson.groupId, isActive)}
+                                            onClick={() => handleHighSchoolLessonClick(lesson)}
                                             className={cn(
                                                 (isActive || true) && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
                                             )}
@@ -614,6 +620,8 @@ export default function TeacherDashboardPage() {
                             teacherRate={teacherRate}
                             onSalaryUpdate={setLiveLessonSalary}
                             onClose={handleCloseAttendanceSheet}
+                            groupType={selectedAttendance.groupType}
+                            groupLessons={studentGroups.find(g => g.id === selectedAttendance.groupId)?.lessons}
                          />
                     </CardContent>
                 </Card>

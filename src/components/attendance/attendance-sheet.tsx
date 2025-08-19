@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { format, startOfDay, differenceInDays } from 'date-fns';
+import { format, startOfDay, differenceInDays, startOfMonth, endOfMonth, getDay } from 'date-fns';
 import { useTranslation } from "@/hooks/use-translation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
@@ -30,8 +30,11 @@ type AttendanceSheetProps = {
     teacherRate?: number;
     onSalaryUpdate?: (salary: number) => void;
     onClose?: () => void;
+    groupType?: 'major' | 'compulsory';
+    groupLessons?: StudentGroup['lessons'];
 };
 
+const MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
     "12:50", "13:45", "14:40", "15:35"
@@ -39,7 +42,17 @@ const timeSlots = [
 const NUM_PERIODS = timeSlots.length;
 const MAX_SAVES_PER_LESSON = 2;
 
-export function AttendanceSheet({ classId, groupId, date, activePeriod, teacherRate = 0, onSalaryUpdate, onClose }: AttendanceSheetProps) {
+export function AttendanceSheet({ 
+    classId, 
+    groupId, 
+    date, 
+    activePeriod, 
+    teacherRate = 0, 
+    onSalaryUpdate, 
+    onClose,
+    groupType,
+    groupLessons = []
+}: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
@@ -236,21 +249,47 @@ export function AttendanceSheet({ classId, groupId, date, activePeriod, teacherR
     const periodsToRender = activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i);
     
     const lessonSalary = useMemo(() => {
-        if (!activePeriod || teacherRate === 0) return 0;
-        
-        const periodIndex = activePeriod - 1;
-        let presentCount = 0;
-        
-        students.forEach(student => {
-            const status = attendance[student.id]?.[periodIndex];
-            if (status === 'present' || status === 'late') {
-                presentCount++;
-            }
+        if (!activePeriod || !students.length) return 0;
+
+        const presentStudents = students.filter(student => {
+            const status = attendance[student.id]?.[activePeriod - 1];
+            return status === 'present' || status === 'late';
         });
-        
+        const presentCount = presentStudents.length;
+
+        if (groupType === 'compulsory') {
+            return presentCount * teacherRate;
+        }
+
+        if (groupType === 'major') {
+            const monthStart = startOfMonth(date);
+            const monthEnd = endOfMonth(date);
+            const weekDays = [1, 2, 3, 4, 5]; // Monday to Friday
+
+            let totalLessonsInMonth = 0;
+            groupLessons.forEach(lesson => {
+                const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(lesson.day);
+                if(weekDays.includes(dayOfWeek)){
+                    let currentDate = monthStart;
+                    while(currentDate <= monthEnd) {
+                        if(getDay(currentDate) === dayOfWeek) {
+                            totalLessonsInMonth++;
+                        }
+                        currentDate.setDate(currentDate.getDate() + 1);
+                    }
+                }
+            });
+
+            if (totalLessonsInMonth === 0) return 0;
+            
+            const feePerLessonPerStudent = MAJOR_SUBJECT_FEE_PER_MONTH / totalLessonsInMonth;
+            return Math.round(feePerLessonPerStudent * presentCount);
+        }
+
+        // Default for regular classes
         return presentCount * teacherRate;
 
-    }, [attendance, activePeriod, students, teacherRate]);
+    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date]);
 
     useEffect(() => {
         if (onSalaryUpdate) {
