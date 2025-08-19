@@ -89,6 +89,7 @@ export type StudentGroup = {
         day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
         startTime: string; // HH:mm
         endTime: string; // HH:mm
+        roomId?: number;
     }>;
 }
 
@@ -109,6 +110,7 @@ export type TimetableEntry = {
   classId: string;
   subject: string;
   teacherId: string;
+  roomId?: number;
 };
 
 export type Notification = {

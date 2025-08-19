@@ -28,6 +28,7 @@ const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as c
 const timetableEntrySchema = z.object({
   subject: z.string().optional(),
   teacherId: z.string().optional(),
+  roomId: z.coerce.number().optional(),
 });
 
 const timetableFormSchema = z.object({
@@ -45,6 +46,8 @@ type EditTimetableDialogProps = {
   children: React.ReactNode;
 };
 
+const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
+
 export function EditTimetableDialog({ classData, timetableEntries, teachers, allSubjects, onTimetableUpdated, children }: EditTimetableDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,6 +60,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
         return {
           subject: entry?.subject || "",
           teacherId: entry?.teacherId || "",
+          roomId: entry?.roomId || undefined,
         };
       })
     );
@@ -91,13 +95,14 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
 
         data.schedule.forEach((daySchedule, dayIndex) => {
             daySchedule.forEach((entry, periodIndex) => {
-                if (entry.subject && entry.teacherId) {
+                if (entry.subject && entry.teacherId && entry.roomId) {
                     const newEntry: Omit<TimetableEntry, 'id'> = {
                         classId: classData.id,
                         day: daysOfWeek[dayIndex],
                         period: periodIndex + 1,
                         subject: entry.subject,
                         teacherId: entry.teacherId,
+                        roomId: entry.roomId,
                     };
                     const docRef = doc(collection(db, "timetables"));
                     batch.set(docRef, newEntry);
@@ -171,7 +176,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
 
                                     return (
                                     <TableCell key={`${day}-${periodIndex}`}>
-                                        <div className="flex flex-col gap-2">
+                                        <div className="flex flex-col gap-2 min-w-[200px]">
                                             <FormField
                                                 control={form.control}
                                                 name={`schedule.${dayIndex}.${periodIndex}.subject`}
@@ -180,8 +185,8 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                         <Select 
                                                             onValueChange={(value) => {
                                                                 field.onChange(value === "none" ? "" : value);
-                                                                // Reset teacher when subject changes
                                                                 form.setValue(`schedule.${dayIndex}.${periodIndex}.teacherId`, "");
+                                                                form.setValue(`schedule.${dayIndex}.${periodIndex}.roomId`, undefined);
                                                             }} 
                                                             value={field.value || ""}
                                                         >
@@ -220,6 +225,31 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                                     <SelectItem key={teacher.id} value={teacher.id}>
                                                                         {capitalizeWords(`${teacher.firstName} ${teacher.lastName}`)}
                                                                     </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </FormItem>
+                                                )}
+                                            />
+                                             <FormField
+                                                control={form.control}
+                                                name={`schedule.${dayIndex}.${periodIndex}.roomId`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <Select 
+                                                            onValueChange={(value) => field.onChange(value === "none" ? undefined : value)}
+                                                            value={field.value?.toString() || ""}
+                                                            disabled={!selectedSubject}
+                                                        >
+                                                            <FormControl>
+                                                                <SelectTrigger>
+                                                                    <SelectValue placeholder="Select Room" />
+                                                                </SelectTrigger>
+                                                            </FormControl>
+                                                            <SelectContent>
+                                                                 <SelectItem value="none">- Xona yo'q -</SelectItem>
+                                                                {roomOptions.map(room => (
+                                                                    <SelectItem key={room} value={room.toString()}>{`Xona ${room}`}</SelectItem>
                                                                 ))}
                                                             </SelectContent>
                                                         </Select>
