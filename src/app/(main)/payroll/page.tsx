@@ -4,7 +4,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval } from 'date-fns';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,17 +41,23 @@ export default function PayrollPage() {
     const [report, setReport] = useState<PayrollReport[] | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
+    const router = useRouter();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user) {
+                if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 setIsAllowed(true);
             } else {
+                router.push('/login');
                 setIsAllowed(false);
             }
         });
         return () => unsubscribe();
-    }, []);
+    }, [router]);
 
     const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
         const date = new Date(0, i);

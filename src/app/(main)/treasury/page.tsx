@@ -6,6 +6,7 @@ import { collection, getDocs, onSnapshot, query, where, writeBatch, doc } from "
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -60,6 +61,7 @@ export default function TreasuryPage() {
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
   const fetchFinancials = useCallback(async () => {
         setIsLoading(true);
@@ -123,15 +125,20 @@ export default function TreasuryPage() {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
         setCurrentUser(user);
         if (!user) {
+            router.push('/login');
             setIsLoading(false);
             setTransactions([]);
         } else {
+            if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                router.push('/teacher/dashboard');
+                return;
+            }
             fetchFinancials();
         }
     });
 
     return () => unsubscribeAuth();
-  }, [fetchFinancials]);
+  }, [fetchFinancials, router]);
 
    useEffect(() => {
     if (!currentUser) return;

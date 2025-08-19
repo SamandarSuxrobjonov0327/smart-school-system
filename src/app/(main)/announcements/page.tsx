@@ -7,8 +7,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Megaphone, Users, User, X } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Teacher, Student, Class } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,8 +43,8 @@ export default function AnnouncementsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<Teacher[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Student[]>([]);
-
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<AnnouncementFormData>({
     resolver: zodResolver(announcementSchema),
@@ -74,8 +76,19 @@ export default function AnnouncementsPage() {
   }, [toast]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+     const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                router.push('/teacher/dashboard');
+                return;
+            }
+            fetchData();
+        } else {
+            router.push('/login');
+        }
+    });
+    return () => unsubscribe();
+  }, [fetchData, router]);
   
   const handleSelectTeacher = (teacher: Teacher) => {
     setSelectedTeachers(prev => 

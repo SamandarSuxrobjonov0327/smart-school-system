@@ -8,6 +8,7 @@ import type { TimetableEntry, Class, Teacher, Student, Room } from "@/lib/types"
 import { onAuthStateChanged, User } from "firebase/auth";
 import { format } from 'date-fns';
 import { uz } from 'date-fns/locale';
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export default function TimetablePage() {
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
     const [todayName, setTodayName] = useState<string | null>(null);
     const { t } = useTranslation();
+    const router = useRouter();
 
     useEffect(() => {
         // Set date-dependent state only on the client
@@ -74,16 +76,21 @@ export default function TimetablePage() {
       }, []);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
+        const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
             setCurrentUser(user);
             if (user) {
+                if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 fetchData();
             } else {
+                router.push('/login');
                 setIsLoading(false);
             }
         });
         return () => unsubscribe();
-    }, [fetchData]);
+    }, [fetchData, router]);
     
     
     const dailySchedule = useMemo(() => {

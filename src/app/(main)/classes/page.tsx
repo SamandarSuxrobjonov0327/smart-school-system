@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { Users, MoreHorizontal, GraduationCap } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function ClassesPage() {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { t } = useTranslation();
+    const router = useRouter();
 
     const fetchData = async () => {
         // We don't set loading to true here to avoid flickering when refetching
@@ -64,15 +66,20 @@ export default function ClassesPage() {
 
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
+        const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
             if (user) {
+                if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 fetchData();
             } else {
+                router.push('/login');
                 setIsLoading(false);
             }
         });
         return () => unsubscribe();
-    }, []);
+    }, [router]);
 
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);

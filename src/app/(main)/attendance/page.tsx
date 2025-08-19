@@ -6,6 +6,7 @@ import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import type { Class, Teacher, TimetableEntry } from "@/lib/types";
 import { onAuthStateChanged } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +41,7 @@ export default function AttendancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [now, setNow] = useState(new Date());
   const { t } = useTranslation();
+  const router = useRouter();
 
   useEffect(() => {
     // Set date on client mount to avoid hydration mismatch
@@ -68,8 +70,13 @@ export default function AttendancePage() {
     
     const unsubscribe = onAuthStateChanged(auth, (user) => {
         if (user) {
+            if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                router.push('/teacher/dashboard');
+                return;
+            }
             fetchData();
         } else {
+            router.push('/login');
             setIsLoading(false);
         }
     });
@@ -78,7 +85,7 @@ export default function AttendancePage() {
         clearInterval(timer);
         unsubscribe();
     }
-  }, []);
+  }, [router]);
   
   const currentLesson = useMemo((): CurrentLessonInfo => {
     if (!selectedClassId) return null;
@@ -215,4 +222,3 @@ export default function AttendancePage() {
     </div>
   );
 }
-

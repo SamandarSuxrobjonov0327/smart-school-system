@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { doc, getDoc, collection, getDocs } from "firebase/firestore";
-import { notFound, useParams } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Cake, Phone, User as UserIcon, Calendar as CalendarIcon, DollarSign, Edit, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
@@ -42,6 +42,7 @@ export default function TeacherProfilePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const { t } = useTranslation();
+    const router = useRouter();
 
     const fetchData = useCallback(async () => {
         if (typeof id !== 'string') return;
@@ -72,14 +73,19 @@ export default function TeacherProfilePage() {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             setCurrentUser(user);
             if (user) {
+                 if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 fetchData();
             } else {
+                router.push('/login');
                 setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
-    }, [fetchData]);
+    }, [fetchData, router]);
 
     const getGradeName = (gradeId: string) => {
         const grade = salaryGrades.find(g => g.id === gradeId);

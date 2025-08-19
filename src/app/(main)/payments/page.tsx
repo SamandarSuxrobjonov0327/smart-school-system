@@ -3,10 +3,11 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { collection, getDocs, query, orderBy, writeBatch, doc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { Users, Banknote, Landmark, Wallet, Download } from "lucide-react";
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { useRouter } from "next/navigation";
 
 import { db, auth } from "@/lib/firebase";
 import type { Student, Class } from "@/lib/types";
@@ -33,6 +34,7 @@ export default function PaymentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useTranslation();
   const { toast } = useToast();
+  const router = useRouter();
 
   const handleCarryOverDebts = useCallback(async (students: Student[]) => {
     const currentMonthYear = format(new Date(), 'yyyy-MM');
@@ -143,15 +145,20 @@ export default function PaymentsPage() {
     }, [handleCarryOverDebts]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
       if (user) {
+        if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+            router.push('/teacher/dashboard');
+            return;
+        }
         fetchData();
       } else {
+        router.push('/login');
         setIsLoading(false);
       }
     });
     return () => unsubscribe();
-  }, [fetchData]);
+  }, [fetchData, router]);
 
   const overallSummary = useMemo(() => {
     return summaries.reduce((acc, current) => {

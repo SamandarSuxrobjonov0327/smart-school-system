@@ -3,8 +3,9 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { MoreHorizontal, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { db, auth } from "@/lib/firebase";
 import type { Class, Student } from "@/lib/types";
@@ -27,6 +28,7 @@ export default function AdmissionsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useTranslation();
+  const router = useRouter();
 
   const fetchData = useCallback(async () => {
     // No flicker on refetch
@@ -52,15 +54,20 @@ export default function AdmissionsPage() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
       if (user) {
+        if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+            router.push('/teacher/dashboard');
+            return;
+        }
         fetchData();
       } else {
+        router.push('/login');
         setIsLoading(false);
       }
     });
     return () => unsubscribe();
-  }, [fetchData]);
+  }, [fetchData, router]);
 
 
   return (

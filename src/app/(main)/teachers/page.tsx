@@ -6,6 +6,7 @@ import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { differenceInDays } from "date-fns";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -38,6 +39,7 @@ export default function TeachersPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const { t } = useTranslation();
+    const router = useRouter();
 
     const fetchData = async () => {
         // We keep isLoading true until we are sure we can fetch data
@@ -64,16 +66,19 @@ export default function TeachersPage() {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             setCurrentUser(user);
             if (user) {
+                if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 fetchData();
             } else {
-                // If no user, stop loading and maybe show a message.
-                // For now, it will just show the loading state.
+                router.push('/login');
                 setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
-    }, []);
+    }, [router]);
 
     const getGradeName = (gradeId: string) => {
         const grade = salaryGrades.find(g => g.id === gradeId);

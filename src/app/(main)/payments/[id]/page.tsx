@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
-import { notFound, useParams } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, MoreHorizontal, User, FilePenLine } from "lucide-react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
@@ -36,6 +36,7 @@ export default function ClassPaymentsPage() {
     const [students, setStudents] = useState<StudentPaymentDetails[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { t } = useTranslation();
+    const router = useRouter();
 
     const fetchData = useCallback(async (currentUser: FirebaseUser | null) => {
         if (!currentUser || typeof classId !== 'string') return;
@@ -80,16 +81,21 @@ export default function ClassPaymentsPage() {
     }, [classId]);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
+        const unsubscribe = onAuthStateChanged(auth, (user: FirebaseUser | null) => {
             if (user) {
+                if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                    router.push('/teacher/dashboard');
+                    return;
+                }
                 fetchData(user);
             } else {
+                router.push('/login');
                 setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
-    }, [fetchData]);
+    }, [fetchData, router]);
     
     
     const getStatusBadge = (status: StudentPaymentDetails['status']) => {

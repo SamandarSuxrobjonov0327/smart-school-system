@@ -6,6 +6,7 @@ import { collection, getDocs, query, where, getCountFromServer, onSnapshot } fro
 import { Users, ClipboardCheck, AlertTriangle } from "lucide-react";
 import { format } from 'date-fns';
 import { onAuthStateChanged, User } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { db, auth } from "@/lib/firebase";
 import type { Student, Teacher, AttendanceRecord, Notification } from "@/lib/types";
@@ -29,11 +30,17 @@ export default function DashboardPage() {
   const [attendancePercentage, setAttendancePercentage] = useState(0);
   const [pendingActions, setPendingActions] = useState(0);
   const { t } = useTranslation();
+  const router = useRouter();
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       if (user) {
+        if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+            router.push('/teacher/dashboard');
+            return;
+        }
+
         const fetchData = async () => {
           setIsLoading(true);
           try {
@@ -101,12 +108,13 @@ export default function DashboardPage() {
         return () => unsubscribeNotifications();
 
       } else {
+        router.push('/login');
         setIsLoading(false);
       }
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
 
   return (

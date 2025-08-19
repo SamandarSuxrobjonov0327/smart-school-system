@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { PlusCircle, MoreHorizontal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { t } = useTranslation();
+  const router = useRouter();
 
   const fetchData = useCallback(async () => {
     // Not setting loading to true here to avoid flicker on refetch.
@@ -63,13 +65,18 @@ export default function SettingsPage() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
         setCurrentUser(user);
         if (user) {
+            if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                router.push('/teacher/dashboard');
+                return;
+            }
             fetchData();
         } else {
+            router.push('/login');
             setIsLoading(false);
         }
     });
     return () => unsubscribe();
-  }, [fetchData]);
+  }, [fetchData, router]);
 
   return (
     <div className="flex flex-col gap-8">

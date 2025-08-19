@@ -5,7 +5,8 @@ import { useEffect, useState, useCallback } from "react";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { format } from "date-fns";
 import { UtensilsCrossed, Edit, Users } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { db, auth } from "@/lib/firebase";
 import type { AttendanceRecord, KitchenMenu, KitchenDuty, Teacher } from "@/lib/types";
@@ -31,6 +32,7 @@ export default function KitchenSchedulePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const { t } = useTranslation();
+  const router = useRouter();
 
   const fetchPresentStudents = useCallback(async () => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -101,17 +103,22 @@ export default function KitchenSchedulePage() {
         setIsLoading(false);
     }
     
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
         if (user) {
+            if (user.email !== 'samandarsuhrobjonov@gmail.com') {
+                router.push('/teacher/dashboard');
+                return;
+            }
             fetchAll();
         } else {
+            router.push('/login');
             setIsLoading(false);
             setIsDataLoading(false);
         }
     });
     
     return () => unsubscribe();
-  }, [fetchPresentStudents, fetchData]);
+  }, [fetchPresentStudents, fetchData, router]);
   
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
