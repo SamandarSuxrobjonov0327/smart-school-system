@@ -84,6 +84,7 @@ export type StudentGroup = {
     name: string;
     subject: string;
     teacherId: string;
+    type: 'major' | 'compulsory';
     studentIds: string[];
     lessons: Array<{
         day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';

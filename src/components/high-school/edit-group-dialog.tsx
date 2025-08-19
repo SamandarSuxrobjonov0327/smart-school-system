@@ -34,17 +34,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { StudentGroup, Teacher, Student, TimetableEntry, Class } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
-import { Badge } from "../ui/badge";
-import { Checkbox } from "../ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { DeleteGroupDialog } from "./delete-group-dialog";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
@@ -57,6 +55,7 @@ const groupSchema = z.object({
   name: z.string().min(1, "Guruh nomi kiritilishi shart"),
   subject: z.string().min(1, "Fan tanlanishi shart"),
   teacherId: z.string().min(1, "O'qituvchi tanlanishi shart"),
+  type: z.enum(['major', 'compulsory'], { required_error: "Guruh turini tanlang" }),
   studentIds: z.array(z.string()).optional(),
   lessons: z.array(lessonSchema).optional(),
 });
@@ -81,16 +80,8 @@ const timeToMinutes = (time: string): number => {
     return hours * 60 + minutes;
 }
 
-const lessonDurationMinutes = 45;
-const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:50", "13:45", "14:40", "15:35"
-];
-
-
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, allClasses, onClose }: EditGroupDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [otherTimetableEntries, setOtherTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterClassId, setFilterClassId] = useState("all");
@@ -102,6 +93,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
       name: group.name,
       subject: group.subject,
       teacherId: group.teacherId,
+      type: group.type,
       studentIds: group.studentIds || [],
       lessons: group.lessons || [],
     },
@@ -122,11 +114,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   useEffect(() => {
     const fetchSchedules = async () => {
         try {
-            const [timetableSnap, groupsSnap] = await Promise.all([
-                getDocs(collection(db, "timetables")),
-                getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
-            ]);
-            setOtherTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
+            const groupsSnap = await getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)));
             setOtherGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
         } catch (error) {
             console.error("Error fetching other group schedules:", error);
@@ -144,6 +132,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
           name: data.name,
           subject: data.subject,
           teacherId: data.teacherId,
+          type: data.type,
           studentIds: data.studentIds || [],
           lessons: data.lessons || [],
       });
@@ -172,7 +161,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const endMinutes = timeToMinutes(endTime);
     if (startMinutes >= endMinutes) return false;
 
-    // 1. Check against other lessons within the CURRENT form being edited
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       
@@ -184,7 +172,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     });
     if (formConflict) return true;
 
-    // 2. Check against OTHER high school groups
     const otherGroupConflict = otherGroupSchedules.some(g => 
         (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
@@ -198,18 +185,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     );
     if (otherGroupConflict) return true;
     
-    // 3. Check against regular timetable entries
-    const regularTimetableConflict = otherTimetableEntries.some(entry => {
-        const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
-        const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
-
-        return entry.day === day &&
-               entry.roomId === roomId &&
-               startMinutes < periodEndMinutes &&
-               periodStartMinutes < endMinutes;
-    });
-    if (regularTimetableConflict) return true;
-
     return false;
   }
   
@@ -249,10 +224,9 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <ScrollArea className="h-[65vh] p-1 pr-4">
                <div className="space-y-6">
-                {/* Basic Info */}
                  <div>
                     <h3 className="text-lg font-medium mb-4">Asosiy ma'lumotlar</h3>
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                        <FormField control={form.control} name="name" render={({ field }) => (
                             <FormItem><FormLabel>Guruh Nomi</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
@@ -262,16 +236,44 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                          <FormField control={form.control} name="teacherId" render={({ field }) => (
                             <FormItem><FormLabel>O'qituvchi</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{allTeachers.map(t=><SelectItem key={t.id} value={t.id}>{capitalizeWords(`${t.firstName} ${t.lastName}`)}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>
                         )}/>
+                        <FormField
+                            control={form.control}
+                            name="type"
+                            render={({ field }) => (
+                                <FormItem className="space-y-2">
+                                <FormLabel>Guruh turi</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                    onValueChange={field.onChange}
+                                    value={field.value}
+                                    className="flex space-x-4 items-center h-10"
+                                    >
+                                    <FormItem className="flex items-center space-x-2 space-y-0">
+                                        <FormControl>
+                                        <RadioGroupItem value="major" />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">Asosiy fan</FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-2 space-y-0">
+                                        <FormControl>
+                                        <RadioGroupItem value="compulsory" />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">Majburiy fan</FormLabel>
+                                    </FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
                      </div>
                  </div>
                  
                  <Separator/>
 
-                 {/* Student Management */}
                  <div>
                     <h3 className="text-lg font-medium mb-4">O'quvchilarni boshqarish</h3>
                     <div className="grid grid-cols-2 gap-4">
-                        {/* Available Students Column */}
                         <div className="border rounded-lg p-2">
                            <h4 className="text-sm font-semibold mb-2 p-2">Mavjud o'quvchilar ({availableStudents.length})</h4>
                             <div className="flex gap-2 mb-2">
@@ -305,7 +307,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                 </div>
                            </ScrollArea>
                         </div>
-                        {/* Group Members Column */}
                         <div className="border rounded-lg p-2">
                            <h4 className="text-sm font-semibold mb-2 p-2">Guruh a'zolari ({groupMembers.length})</h4>
                            <ScrollArea className="h-[270px]">
@@ -332,11 +333,10 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
                  <Separator/>
 
-                 {/* Schedule Management */}
                  <div>
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-lg font-medium">Dars jadvali</h3>
-                        <Button type="button" variant="outline" onClick={() => append({day: 'Monday', startTime: "09:00", endTime: "10:30", roomId: undefined })}>
+                        <Button type="button" variant="outline" onClick={() => append({day: 'Monday', startTime: "09:00", endTime: "09:45", roomId: undefined })}>
                             Yangi dars qo'shish
                         </Button>
                     </div>

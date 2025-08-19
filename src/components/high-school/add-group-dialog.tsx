@@ -37,11 +37,13 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { Teacher } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 const groupSchema = z.object({
   name: z.string().min(1, "Guruh nomi kiritilishi shart"),
   subject: z.string().min(1, "Fan tanlanishi shart"),
   teacherId: z.string().min(1, "O'qituvchi tanlanishi shart"),
+  type: z.enum(['major', 'compulsory'], { required_error: "Guruh turini tanlang" }),
 });
 
 type GroupFormData = z.infer<typeof groupSchema>;
@@ -73,6 +75,7 @@ export function AddGroupDialog({ teachers, allSubjects, onGroupAdded }: AddGroup
         name: data.name,
         subject: data.subject,
         teacherId: data.teacherId,
+        type: data.type,
         studentIds: [],
         lessons: []
       });
@@ -182,6 +185,36 @@ export function AddGroupDialog({ teachers, allSubjects, onGroupAdded }: AddGroup
                       )}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>Guruh turi</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="flex space-x-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="major" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Asosiy fan</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="compulsory" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Majburiy fan</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Users, BookOpen, Edit } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
 import { EditGroupDialog } from "@/components/high-school/edit-group-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function HighSchoolSchedulePage() {
     const [groups, setGroups] = useState<StudentGroup[]>([]);
@@ -23,6 +25,7 @@ export default function HighSchoolSchedulePage() {
     const [classes, setClasses] = useState<Class[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [editingGroup, setEditingGroup] = useState<StudentGroup | null>(null);
+    const [subjectFilter, setSubjectFilter] = useState<string>("all");
 
     const fetchData = useCallback(async () => {
         // No flicker on refetch
@@ -78,10 +81,30 @@ export default function HighSchoolSchedulePage() {
     
     const highSchoolClasses = classes.filter(c => c.level === 'high');
 
+    const allGroupSubjects = ["all", ...Array.from(new Set(groups.map(g => g.subject)))];
+
+    const filteredGroups = subjectFilter === "all" 
+        ? groups 
+        : groups.filter(g => g.subject === subjectFilter);
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="Yuqori sinflar dars jadvali">
-                <AddGroupDialog teachers={teachers} allSubjects={getTeacherSubjects()} onGroupAdded={fetchData} />
+                <div className="flex items-center gap-4">
+                     <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                        <SelectTrigger className="w-[180px]">
+                            <SelectValue placeholder="Fan bo'yicha filter" />
+                        </SelectTrigger>
+                        <SelectContent>
+                           {allGroupSubjects.map(subject => (
+                                <SelectItem key={subject} value={subject}>
+                                    {subject === 'all' ? "Barcha fanlar" : subject}
+                                </SelectItem>
+                           ))}
+                        </SelectContent>
+                    </Select>
+                    <AddGroupDialog teachers={teachers} allSubjects={getTeacherSubjects()} onGroupAdded={fetchData} />
+                </div>
             </PageHeader>
 
             {isLoading ? (
@@ -94,26 +117,37 @@ export default function HighSchoolSchedulePage() {
                         </Card>
                     ))}
                  </div>
-            ) : groups.length === 0 ? (
+            ) : filteredGroups.length === 0 ? (
                 <Card>
                     <CardHeader>
                         <CardTitle>O'quv guruhlari topilmadi</CardTitle>
                         <CardDescription>
-                            Hozircha moslashuvchan dars jadvali uchun tuzilgan guruhlar mavjud emas.
+                           {subjectFilter === 'all' 
+                                ? "Hozircha moslashuvchan dars jadvali uchun tuzilgan guruhlar mavjud emas."
+                                : `"${subjectFilter}" fani bo'yicha guruhlar topilmadi.`
+                           }
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex items-center justify-center h-48 border-2 border-dashed rounded-lg">
-                            <p className="text-muted-foreground">Birinchi guruhni yaratish uchun yuqoridagi tugmani bosing.</p>
+                            <p className="text-muted-foreground">
+                                {subjectFilter === 'all'
+                                    ? "Birinchi guruhni yaratish uchun yuqoridagi tugmani bosing."
+                                    : "Boshqa fanni tanlang yoki filterlarni tozalang."
+                                }
+                            </p>
                         </div>
                     </CardContent>
                 </Card>
             ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {groups.map(group => (
+                    {filteredGroups.map(group => (
                         <Card key={group.id} className="flex flex-col">
                             <CardHeader>
-                                <CardTitle className="font-headline">{capitalizeWords(group.name)}</CardTitle>
+                                <div className="flex justify-between items-start">
+                                    <CardTitle className="font-headline">{capitalizeWords(group.name)}</CardTitle>
+                                    {group.type && <Badge variant={group.type === 'major' ? 'default' : 'secondary'}>{group.type === 'major' ? 'Asosiy' : 'Majburiy'}</Badge>}
+                                </div>
                                 <CardDescription>{getTeacherName(group.teacherId)}</CardDescription>
                             </CardHeader>
                             <CardContent className="flex-grow space-y-4">
