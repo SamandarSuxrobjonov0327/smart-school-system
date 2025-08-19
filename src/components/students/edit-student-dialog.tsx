@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -44,6 +44,7 @@ const studentSchema = z.object({
   phone2: z.string().optional(),
   phone3: z.string().optional(),
   address: z.string().optional(),
+  status: z.enum(['active', 'inactive', 'waiting_list']),
 });
 
 type StudentFormData = z.infer<typeof studentSchema>;
@@ -73,6 +74,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       phone2: student.phoneNumbers?.[1] || "",
       phone3: student.phoneNumbers?.[2] || "",
       address: student.address || "",
+      status: student.status,
     },
   });
 
@@ -101,6 +103,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
         motherName: data.motherName,
         phoneNumbers: phoneNumbers,
         address: data.address,
+        status: data.status,
       });
       
       toast({
@@ -148,6 +151,28 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                  <FormField control={form.control} name="admissionDate" render={({ field }) => (
                     <FormItem><FormLabel>Qabul qilingan sana</FormLabel><FormControl><Input type="date" placeholder="yyyy-MM-dd" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
+                 <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Holati</FormLabel>
+                        <FormControl>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Holatni tanlang" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="active">Faol</SelectItem>
+                                <SelectItem value="inactive">Faol emas</SelectItem>
+                                <SelectItem value="waiting_list">Kutish zalida</SelectItem>
+                            </SelectContent>
+                            </Select>
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
 
                 <div className="md:col-span-2 border-t pt-4 mt-2">
                     <h4 className="text-sm font-medium mb-2">Ota-ona uchun kirish ma'lumotlari</h4>

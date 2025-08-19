@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -26,6 +26,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -35,6 +36,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import type { Class } from "@/lib/types";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { Checkbox } from "../ui/checkbox";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -49,13 +52,38 @@ const studentSchema = z.object({
   phone2: z.string().optional(),
   phone3: z.string().optional(),
   address: z.string().optional(),
+  // Fields for high school
+  academicTrack: z.enum(['local', 'abroad']).optional(),
+  majorSubjects: z.array(z.string()).optional(),
+  compulsorySubjects: z.array(z.string()).optional(),
+}).refine(data => {
+    // This is a simplified check. A full implementation would check the class level from the DB.
+    // For now, we assume if academicTrack is set, it's a high school student.
+    if (data.academicTrack) {
+        return data.majorSubjects && data.majorSubjects.length > 0 && data.majorSubjects.length <= 2;
+    }
+    return true;
+}, {
+    message: "Ikkita asosiy fanni tanlashingiz kerak.",
+    path: ["majorSubjects"],
 });
+
 
 type StudentFormData = z.infer<typeof studentSchema>;
 
 type AddStudentDialogProps = {
   classes: Class[];
   onStudentAdded: () => void;
+};
+
+const allMajors = {
+    abroad: ["Matematika", "Ingliz tili", "Fizika", "Kimyo", "Biologiya"],
+    local: ["Matematika", "Fizika", "Kimyo", "Biologiya", "Tarix", "Ona tili"]
+};
+
+const allCompulsory = {
+    abroad: ["Tarix", "Ona tili", "Ingliz tili"],
+    local: ["Ona tili", "Tarix", "Ingliz tili", "Matematika"]
 };
 
 export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogProps) {
@@ -81,8 +109,31 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
       phone2: "",
       phone3: "",
       address: "",
+      majorSubjects: [],
+      compulsorySubjects: [],
     },
   });
+
+  const watchedDestinationClassId = form.watch("destinationClassId");
+  const watchedAcademicTrack = form.watch("academicTrack");
+  const watchedMajorSubjects = form.watch("majorSubjects");
+
+  const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
+  const isHighSchool = selectedClass?.level === 'high';
+
+  useEffect(() => {
+    if (watchedAcademicTrack) {
+      form.setValue('majorSubjects', []); // Reset major subjects when track changes
+    }
+  }, [watchedAcademicTrack, form]);
+  
+  useEffect(() => {
+      if (watchedMajorSubjects && watchedAcademicTrack) {
+          const compulsory = allCompulsory[watchedAcademicTrack];
+          const finalCompulsory = compulsory.filter(s => !watchedMajorSubjects.includes(s));
+          form.setValue('compulsorySubjects', finalCompulsory);
+      }
+  }, [watchedMajorSubjects, watchedAcademicTrack, form]);
   
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
@@ -148,7 +199,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
     try {
       const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
 
-      await addDoc(collection(db, "students"), {
+      const studentData: any = {
         classId: data.destinationClassId,
         firstName: data.firstName,
         lastName: data.lastName,
@@ -161,7 +212,15 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
         status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
-      });
+      };
+
+      if (isHighSchool) {
+        studentData.academicTrack = data.academicTrack;
+        studentData.majorSubjects = data.majorSubjects;
+        studentData.compulsorySubjects = data.compulsorySubjects;
+      }
+
+      await addDoc(collection(db, "students"), studentData);
       
       toast({
         title: "Muvaffaqiyatli!",
@@ -199,44 +258,148 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         </DialogHeader>
         <Form {...form}>
             <ScrollArea className="max-h-[70vh] pr-6">
-              <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-                <FormField control={form.control} name="firstName" render={({ field }) => (
-                    <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="lastName" render={({ field }) => (
-                    <FormItem><FormLabel>Familiya</FormLabel><FormControl><Input placeholder="Valiyev" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
-                    <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
-                )} />
-                
-                <FormField
-                  control={form.control}
-                  name="destinationClassId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Qayerga joylashtirish</FormLabel>
-                       <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Tanlang..." />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="waiting_list">Kutish zali</SelectItem>
-                          {classes.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="firstName" render={({ field }) => (
+                        <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="lastName" render={({ field }) => (
+                        <FormItem><FormLabel>Familiya</FormLabel><FormControl><Input placeholder="Valiyev" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                        <FormItem><FormLabel>Tug'ilgan sana</FormLabel><FormControl><Input placeholder="kk.oo.yyyy" {...field} onChange={(e) => handleDateInputChange(e, field.onChange)} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    
+                    <FormField
+                      control={form.control}
+                      name="destinationClassId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Qayerga joylashtirish</FormLabel>
+                           <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Tanlang..." />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="waiting_list">Kutish zali</SelectItem>
+                              {classes.map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                </div>
 
-                <div className="md:col-span-2 border-t pt-4 mt-2">
+                {isHighSchool && (
+                    <div className="space-y-4 border-t pt-4">
+                        <h3 className="font-medium">Yuqori sinf ma'lumotlari</h3>
+                        <FormField
+                            control={form.control}
+                            name="academicTrack"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormLabel>O'qish yo'nalishi</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                    onValueChange={field.onChange}
+                                    defaultValue={field.value}
+                                    className="flex space-x-4"
+                                    >
+                                    <FormItem className="flex items-center space-x-2 space-y-0">
+                                        <FormControl><RadioGroupItem value="local" /></FormControl>
+                                        <FormLabel className="font-normal">O'zbekiston OTM</FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-2 space-y-0">
+                                        <FormControl><RadioGroupItem value="abroad" /></FormControl>
+                                        <FormLabel className="font-normal">Xorijiy OTM</FormLabel>
+                                    </FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        {watchedAcademicTrack && (
+                            <>
+                            <FormField
+                                control={form.control}
+                                name="majorSubjects"
+                                render={() => (
+                                    <FormItem>
+                                        <div className="mb-4">
+                                            <FormLabel className="text-base">Asosiy fanlar (2 ta tanlang)</FormLabel>
+                                            <FormDescription>
+                                                Tanlangan yo'nalish bo'yicha mavjud asosiy fanlar.
+                                            </FormDescription>
+                                        </div>
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                            {(allMajors[watchedAcademicTrack] || []).map((subject) => (
+                                            <FormField
+                                                key={subject}
+                                                control={form.control}
+                                                name="majorSubjects"
+                                                render={({ field }) => {
+                                                return (
+                                                    <FormItem
+                                                        key={subject}
+                                                        className="flex flex-row items-start space-x-3 space-y-0"
+                                                    >
+                                                        <FormControl>
+                                                        <Checkbox
+                                                            checked={field.value?.includes(subject)}
+                                                            disabled={!field.value?.includes(subject) && field.value?.length === 2}
+                                                            onCheckedChange={(checked) => {
+                                                                return checked
+                                                                ? field.onChange([...(field.value || []), subject])
+                                                                : field.onChange(
+                                                                    field.value?.filter(
+                                                                        (value) => value !== subject
+                                                                    )
+                                                                    )
+                                                            }}
+                                                        />
+                                                        </FormControl>
+                                                        <FormLabel className="font-normal">
+                                                            {subject}
+                                                        </FormLabel>
+                                                    </FormItem>
+                                                )
+                                                }}
+                                            />
+                                            ))}
+                                        </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            
+                            <FormField
+                                control={form.control}
+                                name="compulsorySubjects"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Majburiy fanlar (avtomatik)</FormLabel>
+                                        <div className="flex flex-wrap gap-2 rounded-md bg-muted p-2">
+                                            {field.value?.length ? field.value.map(s => <span key={s} className="px-2 py-1 bg-secondary rounded-md text-sm">{s}</span>) : <span className="text-sm text-muted-foreground">Asosiy fanlarni tanlang</span>}
+                                        </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            </>
+                        )}
+                    </div>
+                )}
+
+
+                <div className="border-t pt-4 mt-2">
                     <div className="flex justify-between items-center mb-2">
                         <h4 className="text-sm font-medium">Ota-ona uchun kirish ma'lumotlari</h4>
                         <Button type="button" variant="outline" size="sm" onClick={generateCredentials} disabled={isGenerating}>
@@ -244,51 +407,55 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                             {isGenerating ? "Tekshirilmoqda..." : "Avtomatik to'ldirish"}
                         </Button>
                     </div>
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="parentEmail" render={({ field }) => (
+                            <FormItem><FormLabel>Ota-onaning Emaili</FormLabel><FormControl><Input type="email" placeholder="parent@example.com" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                         <FormField control={form.control} name="parentPassword" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Ota-ona uchun vaqtinchalik parol</FormLabel>
+                                <div className="relative">
+                                    <FormControl>
+                                        <Input type={showPassword ? "text" : "password"} {...field} />
+                                    </FormControl>
+                                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => setShowPassword(!showPassword)}>
+                                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        <span className="sr-only">{showPassword ? "Parolni yashirish" : "Parolni ko'rsatish"}</span>
+                                    </Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                    </div>
                 </div>
-                 <FormField control={form.control} name="parentEmail" render={({ field }) => (
-                    <FormItem><FormLabel>Ota-onaning Emaili</FormLabel><FormControl><Input type="email" placeholder="parent@example.com" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                 <FormField control={form.control} name="parentPassword" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Ota-ona uchun vaqtinchalik parol</FormLabel>
-                        <div className="relative">
-                            <FormControl>
-                                <Input type={showPassword ? "text" : "password"} {...field} />
-                            </FormControl>
-                            <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => setShowPassword(!showPassword)}>
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                <span className="sr-only">{showPassword ? "Parolni yashirish" : "Parolni ko'rsatish"}</span>
-                            </Button>
-                        </div>
-                        <FormMessage />
-                    </FormItem>
-                )} />
 
-                 <div className="md:col-span-2 border-t pt-4 mt-2">
+                 <div className="border-t pt-4 mt-2">
                     <h4 className="text-sm font-medium mb-2">Bog'lanish ma'lumotlari</h4>
-                </div>
-                <FormField control={form.control} name="fatherName" render={({ field }) => (
-                    <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="motherName" render={({ field }) => (
-                    <FormItem><FormLabel>Onasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyeva Dilnoza" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="phone1" render={({ field }) => (
-                    <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="phone2" render={({ field }) => (
-                    <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                 <FormField control={form.control} name="phone3" render={({ field }) => (
-                    <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <div className="md:col-span-2">
-                    <FormField control={form.control} name="address" render={({ field }) => (
-                        <FormItem><FormLabel>Manzil</FormLabel><FormControl><Textarea placeholder="Toshkent sh., Yunusobod t., 19-kvartal, 25-uy, 3-xonadon" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="fatherName" render={({ field }) => (
+                            <FormItem><FormLabel>Otasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyev Anvar" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="motherName" render={({ field }) => (
+                            <FormItem><FormLabel>Onasining F.I.Sh.</FormLabel><FormControl><Input placeholder="Valiyeva Dilnoza" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="phone1" render={({ field }) => (
+                            <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="phone2" render={({ field }) => (
+                            <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                         <FormField control={form.control} name="phone3" render={({ field }) => (
+                            <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <div className="md:col-span-2">
+                            <FormField control={form.control} name="address" render={({ field }) => (
+                                <FormItem><FormLabel>Manzil</FormLabel><FormControl><Textarea placeholder="Toshkent sh., Yunusobod t., 19-kvartal, 25-uy, 3-xonadon" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </div>
+                    </div>
                 </div>
 
-                <div className="md:col-span-2 flex justify-end gap-2 pt-4">
+                <div className="flex justify-end gap-2 pt-4">
                     <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
                     <Button type="submit" disabled={isSubmitting}>
                       {isSubmitting ? "Qo'shilmoqda..." : "O'quvchini qo'shish"}
