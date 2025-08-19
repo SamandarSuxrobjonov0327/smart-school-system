@@ -132,7 +132,6 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
 
     if (watchedAcademicTrack === 'abroad') {
       form.setValue('majorSubjects', ['Ingliz tili', 'Matematika']);
-      form.setValue('compulsorySubjects', ['Ingliz tili', 'Matematika']);
     }
   }, [watchedAcademicTrack, form]);
   
@@ -143,7 +142,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
           form.setValue('compulsorySubjects', finalCompulsory);
       } else if (watchedAcademicTrack === 'abroad') {
           const baseCompulsory = ['Ingliz tili', 'Matematika'];
-          const optional = watchedOptionalCompulsory ? [watchedOptionalCompulsory] : [];
+          const optional = watchedOptionalCompulsory && watchedOptionalCompulsory !== 'none' ? [watchedOptionalCompulsory] : [];
           form.setValue('compulsorySubjects', [...baseCompulsory, ...optional]);
       }
   }, [watchedMajorSubjects, watchedAcademicTrack, watchedOptionalCompulsory, form]);
@@ -433,7 +432,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="">- Hech qaysi -</SelectItem>
+                                                        <SelectItem value="none">- Hech qaysi -</SelectItem>
                                                         {allCompulsory.abroad.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                                     </SelectContent>
                                                 </Select>
