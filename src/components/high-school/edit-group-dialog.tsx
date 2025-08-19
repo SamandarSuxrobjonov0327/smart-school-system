@@ -306,4 +306,3 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     </Dialog>
   );
 }
-
