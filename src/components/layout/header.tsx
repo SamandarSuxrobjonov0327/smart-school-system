@@ -2,7 +2,7 @@
 "use client";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,6 @@ export function Header() {
             const q = query(
                 collection(db, "notifications"), 
                 where("read", "==", false),
-                where("userId", "in", [user.uid, null])
             );
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
                 setUnreadCount(snapshot.size);

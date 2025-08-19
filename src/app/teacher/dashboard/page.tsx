@@ -142,7 +142,11 @@ export default function TeacherDashboardPage() {
                             const attendanceByDate: Record<string, AttendanceRecord> = {};
                             attendanceSnap.docs.forEach(doc => {
                                 const data = doc.data() as AttendanceRecord;
-                                attendanceByDate[data.date] = data;
+                                const idParts = doc.id.split('_');
+                                const docDate = idParts.pop();
+                                const docId = idParts.join('_');
+                                // Use a composite key including date for accuracy
+                                attendanceByDate[`${docId}_${data.date}`] = data;
                             });
 
                             let totalSalary = 0;
@@ -155,7 +159,8 @@ export default function TeacherDashboardPage() {
 
                                 for (const lesson of teacherLessonsForDay) {
                                     const dateString = format(day, 'yyyy-MM-dd');
-                                    const attendanceRecord = attendanceByDate[dateString];
+                                    const attendanceRecordKey = `${lesson.classId}_${dateString}`;
+                                    const attendanceRecord = attendanceByDate[attendanceRecordKey];
                                     const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
                                     const lessonTime = timeSlots[lesson.period - 1];
                                     const [hour, minute] = lessonTime.split(':').map(Number);
@@ -175,7 +180,10 @@ export default function TeacherDashboardPage() {
                                     } else if (isBefore(new Date(), lessonDateTime) && isBefore(lessonDateTime, endOfMonth(new Date()))) {
                                         // This lesson is in the future this month, do nothing.
                                     }
-                                    else if (isBefore(lessonDateTime, new Date())) {
+                                    else if (isBefore(new Date(), lessonDateTime)) {
+                                       // This is a future lesson.
+                                    }
+                                    else { // Lesson is in the past and was not saved
                                         const adminException = transactionsSnap.docs.some(tDoc => {
                                             const tData = tDoc.data() as Transaction;
                                             return tData.date === dateString &&
@@ -630,5 +638,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    

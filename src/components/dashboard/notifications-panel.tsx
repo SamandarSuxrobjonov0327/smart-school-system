@@ -48,7 +48,8 @@ export function NotificationsPanel() {
       if (user) {
         const notificationsQuery = query(
             collection(db, "notifications"),
-            where("userId", "in", [user.uid, null])
+            // No user based filtering for admin
+            // where("userId", "in", [user.uid, null])
         );
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
@@ -108,7 +109,7 @@ export function NotificationsPanel() {
           }
 
           const teacher = teacherSnap.data() as Teacher;
-          const salaryGrades = gradeSnap.docs.map(d => d.data() as SalaryGrade);
+          const salaryGrades = gradeSnap.docs.map(d => ({id: d.id, ...d.data()} as SalaryGrade));
           const teacherGrade = salaryGrades.find(g => g.id === teacher.salaryGradeId);
           const rate = teacherGrade?.rate || 0;
           const studentCount = studentsSnap.size;
@@ -211,7 +212,7 @@ export function NotificationsPanel() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                              <AlertDialogCancel disabled={isProcessing}>Yopish</AlertDialogCancel>
-                             {notification.metadata?.teacherId && (
+                             {notification.type === 'alert' && notification.metadata?.teacherId && (
                                 <AlertDialogAction
                                     disabled={isProcessing}
                                     onClick={(e) => {
