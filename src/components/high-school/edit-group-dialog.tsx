@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, getDocs, collection, query, where } from "firebase/firestore";
 import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import type { StudentGroup, Teacher, Student } from "@/lib/types";
+import type { StudentGroup, Teacher, Student, TimetableEntry } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
@@ -73,6 +73,7 @@ const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, children }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
   const { toast } = useToast();
 
   const form = useForm<GroupFormData>({
@@ -90,6 +91,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     name: "lessons",
   });
   
+  const watchedLessons = form.watch("lessons");
+
   useEffect(() => {
     if (isOpen) {
         form.reset({
@@ -98,6 +101,18 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             teacherId: group.teacherId,
             lessons: group.lessons || [],
         });
+        
+        const fetchAllTimetables = async () => {
+            try {
+                const snapshot = await getDocs(collection(db, "timetables"));
+                const allEntries = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
+                setAllTimetableEntries(allEntries);
+            } catch (error) {
+                console.error("Error fetching all timetables for conflict check:", error);
+            }
+        }
+        fetchAllTimetables();
+
     }
   }, [isOpen, group, form]);
 
@@ -130,6 +145,28 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
       setIsSubmitting(false);
     }
   };
+  
+  const isRoomBookedInForm = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number) => {
+    if (!watchedLessons) return false;
+
+    return watchedLessons.some((lesson, index) => {
+      if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) {
+        return false;
+      }
+      
+      const isSameDay = lesson.day === day;
+      const isSameRoom = lesson.roomId === roomId;
+      
+      // Time overlap check
+      const startA = lesson.startTime;
+      const endA = lesson.endTime;
+      const startB = startTime;
+      const endB = endTime;
+      const isOverlapping = startA < endB && startB < endA;
+
+      return isSameDay && isSameRoom && isOverlapping;
+    });
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -180,7 +217,9 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                         </Button>
                     </div>
                      <div className="space-y-4">
-                        {fields.map((field, index) => (
+                        {fields.map((field, index) => {
+                             const currentLesson = watchedLessons?.[index];
+                             return (
                              <div key={field.id} className="grid grid-cols-5 items-end gap-2 p-2 border rounded-lg">
                                 <FormField control={form.control} name={`lessons.${index}.day`} render={({field}) => (
                                     <FormItem><FormLabel>Hafta kuni</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{daysOfWeek.map(d=><SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>
@@ -192,13 +231,21 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                     <FormItem><FormLabel>Tugash vaqti</FormLabel><FormControl><Input type="time" {...field}/></FormControl><FormMessage/></FormItem>
                                 )}/>
                                 <FormField control={form.control} name={`lessons.${index}.roomId`} render={({field}) => (
-                                    <FormItem><FormLabel>Xona</FormLabel><Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue placeholder="Xona..."/></SelectTrigger></FormControl><SelectContent>{roomOptions.map(r=><SelectItem key={r} value={r.toString()}>{r}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>
+                                    <FormItem><FormLabel>Xona</FormLabel><Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue placeholder="Xona..."/></SelectTrigger></FormControl><SelectContent>{roomOptions.map(r => {
+                                        const isBooked = currentLesson ? isRoomBookedInForm(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r, index) : false;
+                                        return (
+                                            <SelectItem key={r} value={r.toString()} disabled={isBooked}>
+                                                {r} {isBooked && '(Band)'}
+                                            </SelectItem>
+                                        )
+                                    })}</SelectContent></Select><FormMessage/></FormItem>
                                 )}/>
                                 <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                                     <Trash className="h-4 w-4 text-destructive"/>
                                 </Button>
                              </div>
-                        ))}
+                             )
+                        })}
                         {fields.length === 0 && <p className="text-sm text-center text-muted-foreground py-4">Hozircha darslar qo'shilmagan.</p>}
                      </div>
                  </div>
