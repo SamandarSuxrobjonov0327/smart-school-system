@@ -69,6 +69,11 @@ type EditGroupDialogProps = {
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
+const timeSlots = [
+    "08:20", "09:15", "10:10", "11:05",
+    "12:50", "13:45", "14:40", "15:35"
+];
+const lessonDurationMinutes = 45;
 
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
@@ -117,7 +122,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                     getDocs(query(collection(db, "studentGroups"), where("id", "!=", group.id)))
                 ]);
                 setAllTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
-                setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
+                const otherGroups = groupsSnap.docs.filter(doc => doc.id !== group.id).map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
+                setAllGroupSchedules(otherGroups);
             } catch (error) {
                 console.error("Error fetching all schedules for conflict check:", error);
             }
@@ -197,7 +203,21 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     if(groupConflict) return true;
 
-    return false; // Regular timetable check can be added here if needed
+    // Check against regular timetable
+    const regularTimetableConflict = allTimetableEntries.some(entry => {
+        if (!entry.roomId || !entry.period) return false;
+        
+        const lessonStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
+        const lessonEndMinutes = lessonStartMinutes + lessonDurationMinutes;
+
+        const isSameDay = entry.day === day;
+        const isSameRoom = entry.roomId === roomId;
+        const isOverlapping = startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
+
+        return isSameDay && isSameRoom && isOverlapping;
+    });
+
+    return regularTimetableConflict;
   }
 
   return (

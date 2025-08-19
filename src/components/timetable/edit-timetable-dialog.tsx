@@ -9,7 +9,7 @@ import { z } from "zod";
 import { collection, doc, writeBatch, query, where, getDocs } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
-import type { Class, Teacher, TimetableEntry } from "@/lib/types";
+import type { Class, Teacher, TimetableEntry, StudentGroup } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
@@ -24,6 +24,7 @@ const timeSlots = [
     "12:50", "13:45", "14:40", "15:35"
 ];
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
+const lessonDurationMinutes = 45;
 
 const timetableEntrySchema = z.object({
   subject: z.string().optional(),
@@ -48,10 +49,17 @@ type EditTimetableDialogProps = {
 
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
 
+const timeToMinutes = (time: string): number => {
+    if (!time || !time.includes(':')) return 0;
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+}
+
 export function EditTimetableDialog({ classData, timetableEntries, teachers, allSubjects, onTimetableUpdated, children }: EditTimetableDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
+  const [allGroupSchedules, setAllGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
   const getInitialSchedule = React.useCallback(() => {
@@ -79,16 +87,20 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
   React.useEffect(() => {
     if(isOpen) {
         form.reset({ schedule: getInitialSchedule() });
-        const fetchAllTimetables = async () => {
+        const fetchAllSchedules = async () => {
              try {
-                const snapshot = await getDocs(collection(db, "timetables"));
-                const allEntries = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
-                setAllTimetableEntries(allEntries);
+                const [timetableSnap, groupsSnap] = await Promise.all([
+                    getDocs(query(collection(db, "timetables"), where("classId", "!=", classData.id))),
+                    getDocs(collection(db, "studentGroups"))
+                ]);
+                const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
+                setAllTimetableEntries(otherTimetableEntries);
+                setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
             } catch (error) {
-                console.error("Error fetching all timetables for conflict check:", error);
+                console.error("Error fetching all schedules for conflict check:", error);
             }
         }
-        fetchAllTimetables();
+        fetchAllSchedules();
     }
   }, [isOpen, timetableEntries, classData, form, getInitialSchedule]);
 
@@ -152,13 +164,34 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
   }
 
  const isRoomBooked = (day: (typeof daysOfWeek)[number], period: number, roomId: number) => {
-    const conflict = allTimetableEntries.find(entry =>
-        entry.classId !== classData.id &&
+    const periodStartMinutes = timeToMinutes(timeSlots[period - 1]);
+    const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
+
+    // Check against other regular timetable entries
+    const regularTimetableConflict = allTimetableEntries.some(entry =>
         entry.day === day &&
         entry.period === period &&
         entry.roomId === roomId
     );
-    return !!conflict;
+    if(regularTimetableConflict) return true;
+    
+    // Check against high school group schedules
+    const groupConflict = allGroupSchedules.some(g => 
+        (g.lessons || []).some(lesson => {
+            if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
+             
+            const lessonStartMinutes = timeToMinutes(lesson.startTime);
+            const lessonEndMinutes = timeToMinutes(lesson.endTime);
+
+            const isSameDay = lesson.day === day;
+            const isSameRoom = lesson.roomId === roomId;
+            const isOverlapping = periodStartMinutes < lessonEndMinutes && lessonStartMinutes < periodEndMinutes;
+
+            return isSameDay && isSameRoom && isOverlapping;
+        })
+    );
+
+    return groupConflict;
   };
 
 
