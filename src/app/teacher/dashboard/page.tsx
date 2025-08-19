@@ -46,6 +46,7 @@ export default function TeacherDashboardPage() {
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [myClass, setMyClass] = useState<Class | null>(null);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
+    const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [rooms, setRooms] = useState<Room[]>([]);
     const [studentGroups, setStudentGroups] = useState<StudentGroup[]>([]);
@@ -266,9 +267,7 @@ export default function TeacherDashboardPage() {
     };
     
     const handleLessonClick = (entry: TimetableEntry, isActive: boolean) => {
-        if (isActive) {
-            setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
-        }
+        setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
     }
     
     const isCurrentHighSchoolLesson = (day: string, startTime: string, endTime: string) => {
@@ -286,13 +285,16 @@ export default function TeacherDashboardPage() {
         return now >= lessonStartTime && now < lessonEndTime;
     };
 
-    const handleHighSchoolLessonClick = (lesson: any) => {
-        setSelectedAttendance({ 
-            groupId: lesson.groupId, 
-            date: new Date(), 
-            period: 1, // Period is dummy here, but required
-            groupType: lesson.groupType
-        });
+    const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
+        // Test mode: allow clicking any lesson
+        if (isActive || true) {
+            setSelectedAttendance({ 
+                groupId: lesson.groupId, 
+                date: new Date(), 
+                period: 1, // Period is dummy here, but required
+                groupType: lesson.groupType
+            });
+        }
     };
     
      const totalMissedSalary = missedLessons
@@ -510,7 +512,7 @@ export default function TeacherDashboardPage() {
                                     return (
                                         <TableRow 
                                             key={index}
-                                            onClick={() => handleHighSchoolLessonClick(lesson)}
+                                            onClick={() => handleHighSchoolLessonClick(lesson, isActive)}
                                             className={cn(
                                                 "cursor-pointer hover:bg-secondary",
                                                 isActive && "bg-primary/10 border-l-4 border-primary hover:bg-primary/20"
