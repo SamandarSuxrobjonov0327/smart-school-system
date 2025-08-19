@@ -47,12 +47,8 @@ async function getTeachers(): Promise<Teacher[]> {
 
 function CollapsibleMenu({ item, pathname }: { item: any, pathname: string }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
   const { t } = useTranslation();
-
-  useEffect(() => {
-    setIsOpen(true);
-  }, []);
   
   const handleLinkClick = () => {
     if (isMobile) {
@@ -63,7 +59,7 @@ function CollapsibleMenu({ item, pathname }: { item: any, pathname: string }) {
   if (!item.isCollapsible || !item.items) return null;
 
   return (
-    <Collapsible defaultOpen={false} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
+    <Collapsible defaultOpen={true} key={item.label} open={isOpen} onOpenChange={setIsOpen} className="w-full">
       <CollapsibleTrigger asChild>
         <div className={cn('flex items-center justify-between w-full text-xs font-headline uppercase text-muted-foreground px-4 py-2 cursor-pointer', state === 'collapsed' ? 'hidden' : '')}>
           {t(item.label)}
