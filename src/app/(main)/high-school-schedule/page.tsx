@@ -12,8 +12,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddGroupDialog } from "@/components/high-school/add-group-dialog";
 import { Button } from "@/components/ui/button";
-import { Users, BookOpen } from "lucide-react";
+import { Users, BookOpen, Edit } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
+import { EditGroupDialog } from "@/components/high-school/edit-group-dialog";
 
 export default function HighSchoolSchedulePage() {
     const [groups, setGroups] = useState<StudentGroup[]>([]);
@@ -114,7 +115,18 @@ export default function HighSchoolSchedulePage() {
                                 </div>
                             </CardContent>
                              <CardFooter>
-                                <Button className="w-full">Guruhni boshqarish</Button>
+                                <EditGroupDialog 
+                                    group={group} 
+                                    allTeachers={teachers} 
+                                    allStudents={students}
+                                    allSubjects={getTeacherSubjects()}
+                                    onGroupUpdated={fetchData}
+                                >
+                                    <Button className="w-full">
+                                        <Edit className="mr-2 h-4 w-4"/>
+                                        Guruhni boshqarish
+                                    </Button>
+                                </EditGroupDialog>
                             </CardFooter>
                         </Card>
                     ))}
