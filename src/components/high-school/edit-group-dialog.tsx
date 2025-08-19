@@ -68,12 +68,12 @@ type EditGroupDialogProps = {
   allStudents: Student[];
   allSubjects: string[];
   onGroupUpdated: () => void;
-  children: React.ReactNode;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
-const lessonDurationMinutes = 45;
 
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
@@ -82,8 +82,7 @@ const timeToMinutes = (time: string): number => {
 }
 
 
-export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, children }: EditGroupDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, isOpen, onOpenChange }: EditGroupDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<any[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
@@ -154,7 +153,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
         description: `Guruh "${data.name}" ma'lumotlari yangilandi.`,
       });
       onGroupUpdated();
-      setIsOpen(false);
+      onOpenChange(false);
     } catch (error) {
       console.error("Error updating group: ", error);
       toast({
@@ -213,8 +212,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   const selectedStudents = allStudents.filter(s => watchedStudentIds.includes(s.id));
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Guruhni tahrirlash: {capitalizeWords(group.name)}</DialogTitle>
@@ -340,4 +338,3 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     </Dialog>
   );
 }
-

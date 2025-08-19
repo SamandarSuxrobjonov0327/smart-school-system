@@ -21,6 +21,7 @@ export default function HighSchoolSchedulePage() {
     const [students, setStudents] = useState<Student[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [editingGroup, setEditingGroup] = useState<StudentGroup | null>(null);
 
     const fetchData = useCallback(async () => {
         // No flicker on refetch
@@ -115,22 +116,34 @@ export default function HighSchoolSchedulePage() {
                                 </div>
                             </CardContent>
                              <CardFooter>
-                                <EditGroupDialog 
-                                    group={group} 
-                                    allTeachers={teachers} 
-                                    allStudents={students}
-                                    allSubjects={getTeacherSubjects()}
-                                    onGroupUpdated={fetchData}
-                                >
-                                    <Button className="w-full">
-                                        <Edit className="mr-2 h-4 w-4"/>
-                                        Guruhni boshqarish
-                                    </Button>
-                                </EditGroupDialog>
+                                <Button className="w-full" onClick={() => setEditingGroup(group)}>
+                                    <Edit className="mr-2 h-4 w-4"/>
+                                    Guruhni boshqarish
+                                </Button>
                             </CardFooter>
                         </Card>
                     ))}
                 </div>
+            )}
+            
+            {editingGroup && (
+                 <EditGroupDialog 
+                    key={editingGroup.id}
+                    group={editingGroup} 
+                    allTeachers={teachers} 
+                    allStudents={students}
+                    allSubjects={getTeacherSubjects()}
+                    onGroupUpdated={() => {
+                        fetchData();
+                        setEditingGroup(null);
+                    }}
+                    isOpen={!!editingGroup}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setEditingGroup(null);
+                        }
+                    }}
+                />
             )}
         </div>
     )
