@@ -179,13 +179,13 @@ export default function TreasuryPage() {
     }
   };
   
-  const handleResetAllPayments = async () => {
+  const handleResetAllData = async () => {
       setIsResetting(true);
       try {
           const batch = writeBatch(db);
           const currentMonthYear = format(new Date(), 'yyyy-MM');
 
-          // Reset all students
+          // 1. Reset all students
           const studentsSnap = await getDocs(collection(db, "students"));
           studentsSnap.forEach(studentDoc => {
               const studentRef = doc(db, "students", studentDoc.id);
@@ -196,23 +196,29 @@ export default function TreasuryPage() {
               });
           });
 
-          // Delete all transactions
+          // 2. Delete all transactions
           const transactionsSnap = await getDocs(collection(db, "transactions"));
           transactionsSnap.forEach(transactionDoc => {
               batch.delete(doc(db, "transactions", transactionDoc.id));
+          });
+          
+          // 3. Delete all attendance records
+          const attendanceSnap = await getDocs(collection(db, "attendance"));
+          attendanceSnap.forEach(attendanceDoc => {
+              batch.delete(doc(db, "attendance", attendanceDoc.id));
           });
           
           await batch.commit();
 
           toast({
               title: "Tizim tozalandi!",
-              description: "Barcha o'quvchilarning balansi nollashtirildi va barcha tranzaksiyalar o'chirildi."
+              description: "Barcha o'quvchilarning balansi, tranzaksiyalar va davomat ma'lumotlari o'chirildi."
           });
           
           fetchFinancials();
           
       } catch (error) {
-           console.error("Error resetting payment data:", error);
+           console.error("Error resetting data:", error);
            toast({
                variant: "destructive",
                title: "Xatolik!",
@@ -231,19 +237,19 @@ export default function TreasuryPage() {
           <AlertDialogTrigger asChild>
             <Button variant="destructive" disabled={isResetting}>
               <Trash2 className="mr-2 h-4 w-4" />
-              Barcha To'lovlarni Tozalash
+              Barcha Ma'lumotlarni Tozalash
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Haqiqatan ham o'chirmoqchimisiz?</AlertDialogTitle>
               <AlertDialogDescription>
-                Bu harakatni qaytarib bo'lmaydi. Bu barcha o'quvchilarning balansini va eski qarzlarini nollashtiradi hamda BARCHA to'lov tranzaksiyalarini tizimdan butunlay o'chirib yuboradi. Ertangi kundan boshlab toza ma'lumot kiritish uchun bu harakatni bajaring.
+                Bu harakatni qaytarib bo'lmaydi. Bu barcha o'quvchilarning balansini nollashtiradi, barcha to'lov tranzaksiyalarini va barcha davomat yozuvlarini tizimdan butunlay o'chirib yuboradi.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
-              <AlertDialogAction onClick={handleResetAllPayments} disabled={isResetting}>
+              <AlertDialogAction onClick={handleResetAllData} disabled={isResetting}>
                 {isResetting ? "Tozalanmoqda..." : "Ha, o'chirish"}
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -371,3 +377,5 @@ export default function TreasuryPage() {
     </div>
   );
 }
+
+    
