@@ -37,7 +37,12 @@ export default function TimetablePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+    const [todayName, setTodayName] = useState<string | null>(null);
     const { t } = useTranslation();
+
+    useEffect(() => {
+        setTodayName(daysOfWeek[new Date().getDay()]);
+    }, []);
 
     const fetchData = useCallback(async () => {
         // Not setting isLoading to true here to avoid flicker
@@ -76,10 +81,9 @@ export default function TimetablePage() {
         return () => unsubscribe();
     }, [fetchData]);
     
-    const todayName = useMemo(() => daysOfWeek[new Date().getDay()], []);
     
     const dailySchedule = useMemo(() => {
-        if (isLoading) return [];
+        if (isLoading || !todayName) return [];
         return timeSlots.map((slot, index) => {
             const period = index + 1;
             const lessons = timetable.filter(entry => entry.day === todayName && entry.period === period);
@@ -144,8 +148,12 @@ export default function TimetablePage() {
        <Card>
         <CardHeader>
           <CardTitle>Bugungi darslar jadvali</CardTitle>
-          <CardDescription>
-             Bugun: {capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.
+           <CardDescription>
+            {todayName ? (
+              `Bugun: ${capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.`
+            ) : (
+              <Skeleton className="h-4 w-64" />
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
