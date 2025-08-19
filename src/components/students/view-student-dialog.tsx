@@ -23,7 +23,7 @@ type ViewStudentDialogProps = {
 const DetailItem = ({ label, value }: { label: string, value: React.ReactNode }) => (
     <div>
         <p className="text-sm text-muted-foreground">{label}</p>
-        <div className="font-medium">{value || 'N/A'}</div>
+        <div className="font-medium break-all">{value || 'N/A'}</div>
     </div>
 );
 
@@ -73,6 +73,9 @@ export function ViewStudentDialog({ student, children }: ViewStudentDialogProps)
                 </div>
                 <div className="col-span-2">
                     <DetailItem label="Address" value={student.address} />
+                </div>
+                 <div className="col-span-2">
+                    <DetailItem label="Firebase ID" value={student.id} />
                 </div>
             </div>
 
