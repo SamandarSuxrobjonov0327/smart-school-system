@@ -31,7 +31,7 @@ import { db } from "@/lib/firebase";
 import { capitalizeWords } from "@/lib/utils";
 import type { Student } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { useTranslation } from "@/hooks/use-translation";
 
 type StudentPaymentDetails = Student & {
@@ -68,7 +68,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const form = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
-      amount: student.totalDebt > 0 ? student.totalDebt : undefined,
+      amount: student.totalDebt > 0 ? student.totalDebt : 0,
       receivedBy: 'admin',
     },
   });
@@ -76,7 +76,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   useEffect(() => {
       if (isOpen) {
           form.reset({
-             amount: student.totalDebt > 0 ? student.totalDebt : undefined,
+             amount: student.totalDebt > 0 ? student.totalDebt : 0,
              paymentMethod: undefined,
              receivedBy: 'admin',
           })
@@ -176,7 +176,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
                 <FormItem>
                   <FormLabel>{t('payment_amount_label')}</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder={t('payment_amount_placeholder')} {...field} />
+                    <Input type="number" placeholder={t('payment_amount_placeholder')} {...field} value={field.value ?? ''} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
