@@ -247,7 +247,7 @@ export default function ClassDetailsPage() {
                                     </TableCell>
                                 </TableRow>
                             ) : students.map((student) => {
-                                const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 30;
+                                const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 10;
                                 const isInactive = student.status === 'inactive';
                                 
                                 return (

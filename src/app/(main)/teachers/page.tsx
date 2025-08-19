@@ -153,7 +153,7 @@ export default function TeachersPage() {
                         ))
                     ) : (
                         teachers.map((teacher) => {
-                            const isNew = differenceInDays(new Date(), new Date(teacher.hireDate)) <= 30;
+                            const isNew = differenceInDays(new Date(), new Date(teacher.hireDate)) <= 10;
                             const isInactive = teacher.status === 'inactive';
 
                             return (
