@@ -6,7 +6,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { doc, updateDoc, getDocs, collection, query, where } from "firebase/firestore";
-import { Trash } from "lucide-react";
+import { Trash, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,12 +35,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import type { StudentGroup, Teacher, Student, TimetableEntry } from "@/lib/types";
+import type { StudentGroup, Teacher, Student } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
+import { Badge } from "../ui/badge";
+import { Checkbox } from "../ui/checkbox";
 
 const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
@@ -53,6 +56,7 @@ const groupSchema = z.object({
   name: z.string().min(1, "Guruh nomi kiritilishi shart"),
   subject: z.string().min(1, "Fan tanlanishi shart"),
   teacherId: z.string().min(1, "O'qituvchi tanlanishi shart"),
+  studentIds: z.array(z.string()).optional(),
   lessons: z.array(lessonSchema).optional(),
 });
 
@@ -67,8 +71,9 @@ type EditGroupDialogProps = {
   children: React.ReactNode;
 };
 
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
+const lessonDurationMinutes = 45;
 
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
@@ -80,6 +85,7 @@ const timeToMinutes = (time: string): number => {
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, children }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allTimetableEntries, setAllTimetableEntries] = useState<any[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
@@ -89,6 +95,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
       name: group.name,
       subject: group.subject,
       teacherId: group.teacherId,
+      studentIds: group.studentIds || [],
       lessons: group.lessons || [],
     },
   });
@@ -99,6 +106,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   });
   
   const watchedLessons = form.watch("lessons");
+  const watchedStudentIds = form.watch("studentIds") || [];
 
   useEffect(() => {
     if (isOpen) {
@@ -106,12 +114,18 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             name: group.name,
             subject: group.subject,
             teacherId: group.teacherId,
+            studentIds: group.studentIds || [],
             lessons: group.lessons || [],
         });
         
         const fetchSchedules = async () => {
             try {
-                const groupsSnap = await getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)));
+                const [timetableSnap, groupsSnap] = await Promise.all([
+                    getDocs(collection(db, "timetables")),
+                    getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
+                ]);
+                const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as any));
+                setAllTimetableEntries(otherTimetableEntries);
                 const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
                 setOtherGroupSchedules(otherGroups);
             } catch (error) {
@@ -131,6 +145,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
           name: data.name,
           subject: data.subject,
           teacherId: data.teacherId,
+          studentIds: data.studentIds || [],
           lessons: data.lessons || [],
       });
       
@@ -157,9 +172,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     const startMinutes = timeToMinutes(startTime);
     const endMinutes = timeToMinutes(endTime);
-    if (startMinutes >= endMinutes) return false; // Invalid time range
+    if (startMinutes >= endMinutes) return false;
 
-    // 1. Check against other lessons within the currently edited form
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       
@@ -171,7 +185,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     if (formConflict) return true;
 
-    // 2. Check against other student groups in Firestore
     const otherGroupConflict = otherGroupSchedules.some(g => 
         (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
@@ -188,6 +201,16 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     return false;
   }
+  
+  const handleSelectStudent = (studentId: string) => {
+    const currentStudentIds = form.getValues("studentIds") || [];
+    const newStudentIds = currentStudentIds.includes(studentId)
+      ? currentStudentIds.filter(id => id !== studentId)
+      : [...currentStudentIds, studentId];
+    form.setValue("studentIds", newStudentIds);
+  };
+  
+  const selectedStudents = allStudents.filter(s => watchedStudentIds.includes(s.id));
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -224,7 +247,37 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                  {/* Student Management */}
                  <div>
                     <h3 className="text-lg font-medium mb-4">O'quvchilarni boshqarish</h3>
-                     <p className="text-sm text-muted-foreground">Bu funksiya keyingi bosqichda qo'shiladi.</p>
+                     <Command className="rounded-lg border shadow-md">
+                        <CommandInput placeholder="O'quvchini qidirish..." />
+                        <CommandList>
+                            <CommandEmpty>O'quvchi topilmadi.</CommandEmpty>
+                            <CommandGroup className="max-h-48 overflow-y-auto">
+                                {allStudents.map((student) => (
+                                <CommandItem
+                                    key={student.id}
+                                    value={`${student.firstName} ${student.lastName}`}
+                                    onSelect={() => handleSelectStudent(student.id)}
+                                    className="cursor-pointer"
+                                >
+                                    <Checkbox 
+                                        className="mr-2"
+                                        checked={watchedStudentIds.includes(student.id)}
+                                    />
+                                    <span>{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                    <div className="pt-2 flex flex-wrap gap-1">
+                        <p className="text-sm w-full text-muted-foreground mb-1">Tanlangan o'quvchilar ({watchedStudentIds.length}):</p>
+                        {selectedStudents.map(s => (
+                            <Badge key={s.id} variant="secondary">
+                                {capitalizeWords(s.firstName)} {capitalizeWords(s.lastName)}
+                                <button type="button" onClick={() => handleSelectStudent(s.id)} className="ml-1 rounded-full p-0.5 hover:bg-destructive/20"><X className="h-3 w-3"/></button>
+                            </Badge>
+                        ))}
+                    </div>
                  </div>
 
                  <Separator/>
@@ -287,3 +340,4 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     </Dialog>
   );
 }
+
