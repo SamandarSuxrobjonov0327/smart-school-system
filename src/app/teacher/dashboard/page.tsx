@@ -5,12 +5,12 @@ import { useEffect, useState, useRef } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown } from "lucide-react";
+import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown } from "lucide-react";
 import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow } from 'date-fns';
 import { uz } from 'date-fns/locale';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord, Transaction } from "@/lib/types";
+import type { Teacher, Class, TimetableEntry, Student, SalaryGrade, AttendanceRecord, Transaction, Room } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -47,6 +47,7 @@ export default function TeacherDashboardPage() {
     const [myClass, setMyClass] = useState<Class | null>(null);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
+    const [rooms, setRooms] = useState<Room[]>([]);
     const [myClassStudentCount, setMyClassStudentCount] = useState(0);
     const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -92,16 +93,18 @@ export default function TeacherDashboardPage() {
                         const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                         setTeacherData(teacher);
 
-                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap] = await Promise.all([
+                        const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap, roomsSnap] = await Promise.all([
                             getDocs(collection(db, "classes")),
                             getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
                             getDocs(collection(db, "students")),
                             getDocs(collection(db, "salaryGrades")),
-                            getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation")))
+                            getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"))),
+                            getDocs(collection(db, "rooms"))
                         ]);
                         
                         const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
                         setAllClasses(classesData);
+                        setRooms(roomsSnap.docs.map(d => ({id: d.id, ...d.data()} as Room)));
 
                         const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
                         setStudents(studentsData);
@@ -120,6 +123,7 @@ export default function TeacherDashboardPage() {
                         const today = new Date();
                         const startDate = startOfMonth(today);
                         const endDate = today;
+                        const dateString = format(day, 'yyyy-MM-dd');
                         
                         const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
                         const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
@@ -145,7 +149,6 @@ export default function TeacherDashboardPage() {
 
                             for (const day of monthDays) {
                                 const dayName = dayMap[getDay(day)];
-                                const dateString = format(day, 'yyyy-MM-dd');
                                 const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
 
                                 for (const lesson of teacherLessonsForDay) {
@@ -195,7 +198,7 @@ export default function TeacherDashboardPage() {
                                         if (!notifiedLessonsRef.current.includes(notificationId) && !adminException) {
                                             const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
                                             createNotification({
-                                                title: 'O\'z vaqtida olinmagan davomat',
+                                                title: "O'z vaqtida olinmagan davomat",
                                                 description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi.`,
                                                 type: 'alert',
                                                 metadata: {
@@ -266,6 +269,11 @@ export default function TeacherDashboardPage() {
      const totalMissedSalary = missedLessons
         .filter(l => !l.exceptionGranted)
         .reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
+        
+    const getRoomInfo = (roomId: string) => {
+        const room = rooms.find(r => r.id === roomId);
+        return room ? `${room.number} - ${room.name}` : null;
+    }
 
 
     if (isLoading) {
@@ -401,6 +409,7 @@ export default function TeacherDashboardPage() {
                                         {days.map(day => {
                                             const entry = getTimetableEntry(day, i + 1);
                                             const isActive = isCurrentLesson(day, i);
+                                            const roomInfo = entry?.roomId ? getRoomInfo(entry.roomId) : null;
                                             return (
                                                 <TableCell 
                                                     key={`${day}-${i}`}
@@ -411,13 +420,19 @@ export default function TeacherDashboardPage() {
                                                     onClick={() => entry && handleLessonClick(entry, isActive)}
                                                 >
                                                     {entry ? (
-                                                        <div className="flex items-center gap-2">
-                                                            <BookOpen className="h-4 w-4 text-muted-foreground" />
+                                                        <div className="flex items-start gap-2">
+                                                            <BookOpen className="h-4 w-4 text-muted-foreground mt-0.5" />
                                                             <div className="flex flex-col">
                                                                 <span className="font-medium">{capitalizeWords(entry.subject)}</span>
                                                                 <span className="text-xs text-muted-foreground">
                                                                     {allClasses.find(c=>c.id === entry.classId)?.name}
                                                                 </span>
+                                                                {roomInfo && (
+                                                                    <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
+                                                                        <Home className="h-3 w-3"/>
+                                                                        <span>{roomInfo}</span>
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     ) : (
@@ -513,5 +528,9 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
+
+    
 
     
