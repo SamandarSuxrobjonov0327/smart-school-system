@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval } from 'date-fns';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db, auth } from '@/lib/firebase';
-import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade } from '@/lib/types';
+import type { Teacher, TimetableEntry, AttendanceRecord, SalaryGrade, StudentGroup, SchoolSettings, Student } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/hooks/use-translation';
@@ -61,10 +61,15 @@ export default function PayrollPage() {
 
     const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
         const date = new Date(0, i);
-        // A bit of a hack to get month names based on locale, but `Intl` is the standard way.
         const monthName = date.toLocaleString(t('locale_code') as any, { month: 'long' });
         return { value: (i).toString(), label: monthName.charAt(0).toUpperCase() + monthName.slice(1) };
     }), [t]);
+    
+    const timeToMinutes = (time: string): number => {
+        if (!time || !time.includes(':')) return 0;
+        const [hours, minutes] = time.split(':').map(Number);
+        return hours * 60 + minutes;
+    }
 
     const generateReport = async () => {
         setIsLoading(true);
@@ -76,76 +81,118 @@ export default function PayrollPage() {
             const startDateString = format(startDate, 'yyyy-MM-dd');
             const endDateString = format(endDate, 'yyyy-MM-dd');
 
-            const [teachersSnap, timetableSnap, attendanceSnap, salaryGradesSnap] = await Promise.all([
+            // --- 1. Fetch all necessary data ---
+            const [
+                teachersSnap, 
+                timetableSnap, 
+                groupsSnap, 
+                attendanceSnap, 
+                salaryGradesSnap, 
+                studentsSnap,
+                settingsSnap
+            ] = await Promise.all([
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "timetables")),
+                getDocs(collection(db, "studentGroups")),
                 getDocs(query(
                     collection(db, "attendance"), 
                     where("date", ">=", startDateString),
                     where("date", "<=", endDateString)
                 )),
-                getDocs(collection(db, "salaryGrades"))
+                getDocs(collection(db, "salaryGrades")),
+                getDocs(collection(db, "students")),
+                getDocs(collection(db, "schoolSettings")),
             ]);
 
             const teachers = teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
             const timetable = timetableSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as TimetableEntry));
+            const studentGroups = groupsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup));
             const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+            const students = studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            const schoolSettings = settingsSnap.docs.length > 0 ? settingsSnap.docs[0].data() as SchoolSettings : null;
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || 250000;
             
-            const attendanceByDate: Record<string, AttendanceRecord[]> = {};
+            const attendanceById: Record<string, AttendanceRecord> = {};
             attendanceSnap.docs.forEach(doc => {
-                const data = doc.data() as AttendanceRecord;
-                if (!attendanceByDate[data.date]) {
-                    attendanceByDate[data.date] = [];
-                }
-                attendanceByDate[data.date].push(data);
+                attendanceById[doc.id] = doc.data() as AttendanceRecord;
             });
 
             const salaryByTeacher: Record<string, number> = {};
             const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
 
+            // --- 2. Iterate through each day of the month ---
             for (const day of monthDays) {
                 const dayName = dayMap[getDay(day)];
                 const dateString = format(day, 'yyyy-MM-dd');
-                const dayAttendanceRecords = attendanceByDate[dateString];
-                
-                if (!dayAttendanceRecords || dayAttendanceRecords.length === 0) continue;
 
-                for (const attendanceRecord of dayAttendanceRecords) {
-                    const classId = attendanceRecord.classId;
-                    const classTimetable = timetable.filter(t => t.classId === classId && t.day === dayName);
+                // --- 3. Process regular timetable lessons ---
+                const lessonsForDay = timetable.filter(t => t.day === dayName);
+                for (const lesson of lessonsForDay) {
+                    const attendanceDocId = `${lesson.classId}_${dateString}`;
+                    const attendanceRecord = attendanceById[attendanceDocId];
 
-                    if (classTimetable.length === 0) continue;
-
-                    const studentIds = Object.keys(attendanceRecord.records);
-                    if (studentIds.length === 0) continue;
-                    
-                    const maxPeriods = Math.max(0, ...Object.values(attendanceRecord.records).map(r => r ? r.length : 0));
-
-                    for (let periodIndex = 0; periodIndex < maxPeriods; periodIndex++) {
-                        const lesson = classTimetable.find(l => l.period === periodIndex + 1);
-                        if (!lesson) continue;
-
-                        let presentStudentCount = 0;
-                        for (const studentId of studentIds) {
-                            const status = attendanceRecord.records[studentId]?.[periodIndex];
-                            if (status === 'present' || status === 'late') {
-                                presentStudentCount++;
-                            }
-                        }
+                    if (attendanceRecord?.saveCounts?.[lesson.period]) {
+                         const studentIds = Object.keys(attendanceRecord.records);
+                         const presentStudentCount = studentIds.filter(studentId => {
+                            const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
+                            return status === 'present' || status === 'late';
+                        }).length;
 
                         if (presentStudentCount > 0) {
-                            const teacher = teachers.find(t => t.id === lesson.teacherId);
-                            if (teacher) {
-                                const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
-                                const rate = salaryGrade?.rate || 0;
-                                const lessonSalary = presentStudentCount * rate;
-                                salaryByTeacher[teacher.id] = (salaryByTeacher[teacher.id] || 0) + lessonSalary;
+                             const teacher = teachers.find(t => t.id === lesson.teacherId);
+                             if(teacher) {
+                                 const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                                 const rate = salaryGrade?.rate || 0;
+                                 const lessonSalary = presentStudentCount * rate;
+                                 salaryByTeacher[teacher.id] = (salaryByTeacher[teacher.id] || 0) + lessonSalary;
+                             }
+                        }
+                    }
+                }
+                
+                // --- 4. Process high school group lessons ---
+                const groupsWithLessonsForDay = studentGroups.filter(g => g.lessons?.some(l => l.day === dayName));
+                for (const group of groupsWithLessonsForDay) {
+                    const groupLessonsForDay = group.lessons.filter(l => l.day === dayName);
+                    for (const groupLesson of groupLessonsForDay) {
+                        const attendanceDocId = `${group.id}_${dateString}`;
+                        const attendanceRecord = attendanceById[attendanceDocId];
+                        
+                        // High school lessons are period 1 in their own attendance doc
+                        if(attendanceRecord?.saveCounts?.[1]) {
+                            const presentStudentCount = (group.studentIds || []).filter(studentId => {
+                                const status = attendanceRecord.records[studentId]?.[0];
+                                return status === 'present' || status === 'late';
+                            }).length;
+                            
+                            if (presentStudentCount > 0) {
+                                let lessonSalary = 0;
+                                if (group.type === 'major') {
+                                    let totalLessonsInMonth = 0;
+                                    const groupMonthDays = eachDayOfInterval({ start: startOfMonth(day), end: endOfMonth(day) });
+                                    for(const d of groupMonthDays) {
+                                        totalLessonsInMonth += (group.lessons || []).filter(l => l.day === dayMap[getDay(d)]).length;
+                                    }
+                                    if(totalLessonsInMonth > 0) {
+                                        const feePerLesson = majorSubjectFee / totalLessonsInMonth;
+                                        lessonSalary = Math.round(feePerLesson * presentStudentCount);
+                                    }
+                                } else { // Compulsory
+                                    const teacher = teachers.find(t => t.id === group.teacherId);
+                                    if(teacher) {
+                                        const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                                        const rate = salaryGrade?.rate || 0;
+                                        lessonSalary = presentStudentCount * rate;
+                                    }
+                                }
+                                salaryByTeacher[group.teacherId] = (salaryByTeacher[group.teacherId] || 0) + lessonSalary;
                             }
                         }
                     }
                 }
             }
             
+            // --- 5. Format the final report ---
             const payrollData = teachers.map(teacher => {
                 const salaryGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
                 const totalSalary = salaryByTeacher[teacher.id] || 0;
@@ -160,7 +207,7 @@ export default function PayrollPage() {
 
             setReport(payrollData);
             
-            if (attendanceSnap.empty) {
+            if (Object.keys(attendanceById).length === 0) {
                  toast({
                     variant: "default",
                     title: "Hisobot bo'sh",

@@ -106,8 +106,9 @@ export type StudentGroup = {
 }
 
 export type AttendanceRecord = {
-  id: string; // Will be classId_date
-  classId: string;
+  id: string; // Will be classId_date or groupId_date
+  classId: string | null;
+  groupId: string | null;
   date: string; // YYYY-MM-DD
   records: Record<string, ('present' | 'absent' | 'late')[]>; // studentId -> status[]
   saveCounts?: Record<number, number>; // period (1-based) -> count
@@ -187,5 +188,3 @@ export type SchoolSettings = {
     id: 'main';
     majorSubjectFee: number;
 }
-
-    
