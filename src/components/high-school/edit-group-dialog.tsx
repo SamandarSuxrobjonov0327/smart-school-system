@@ -44,6 +44,7 @@ import { Separator } from "../ui/separator";
 import { Badge } from "../ui/badge";
 import { Checkbox } from "../ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { DeleteGroupDialog } from "./delete-group-dialog";
 
 const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
@@ -80,15 +81,14 @@ const timeToMinutes = (time: string): number => {
     return hours * 60 + minutes;
 }
 
+const lessonDurationMinutes = 45;
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
     "12:50", "13:45", "14:40", "15:35"
 ];
-const lessonDurationMinutes = 45;
 
 
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, allClasses, onClose }: EditGroupDialogProps) {
-  const [isOpen, setIsOpen] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [otherTimetableEntries, setOtherTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
@@ -135,12 +135,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     fetchSchedules();
   }, [group.id]);
 
-  const handleOpenChange = (open: boolean) => {
-    if (!open) {
-      onClose();
-    }
-    setIsOpen(open);
-  };
 
   const onSubmit = async (data: GroupFormData) => {
     setIsSubmitting(true);
@@ -158,7 +152,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
         title: "Muvaffaqiyatli!",
         description: `Guruh "${data.name}" ma'lumotlari yangilandi.`,
       });
-      handleOpenChange(false);
+      onClose();
     } catch (error) {
       console.error("Error updating group: ", error);
       toast({
@@ -184,6 +178,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
       
       const lessonStartMinutes = timeToMinutes(lesson.startTime);
       const lessonEndMinutes = timeToMinutes(lesson.endTime);
+       if (lessonStartMinutes >= lessonEndMinutes) return false;
 
       return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
     });
@@ -242,7 +237,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+    <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Guruhni tahrirlash: {capitalizeWords(group.name)}</DialogTitle>
@@ -381,11 +376,23 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
                </div>
             </ScrollArea>
-            <DialogFooter className="pt-6">
-              <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>Bekor qilish</Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Saqlanmoqda..." : "O'zgarishlarni saqlash"}
-              </Button>
+            <DialogFooter className="pt-6 justify-between">
+                <DeleteGroupDialog
+                    groupId={group.id}
+                    groupName={group.name}
+                    onGroupDeleted={onClose}
+                >
+                    <Button type="button" variant="destructive">
+                        <Trash className="mr-2 h-4 w-4"/>
+                        Guruhni o'chirish
+                    </Button>
+                </DeleteGroupDialog>
+                <div className="flex gap-2">
+                    <Button type="button" variant="ghost" onClick={onClose}>Bekor qilish</Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? "Saqlanmoqda..." : "O'zgarishlarni saqlash"}
+                    </Button>
+                </div>
             </DialogFooter>
           </form>
         </Form>
