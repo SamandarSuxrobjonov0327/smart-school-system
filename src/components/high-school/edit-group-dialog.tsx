@@ -69,11 +69,6 @@ type EditGroupDialogProps = {
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
-const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:50", "13:45", "14:40", "15:35"
-];
-const lessonDurationMinutes = 45;
 
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
@@ -85,7 +80,6 @@ const timeToMinutes = (time: string): number => {
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onGroupUpdated, children }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const { toast } = useToast();
 
@@ -117,19 +111,14 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
         
         const fetchSchedules = async () => {
             try {
-                const [timetableSnap, groupsSnap] = await Promise.all([
-                    getDocs(collection(db, "timetables")),
-                    getDocs(query(collection(db, "studentGroups"), where("id", "!=", group.id)))
-                ]);
-                setAllTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
+                const groupsSnap = await getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)));
                 const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
                 setOtherGroupSchedules(otherGroups);
             } catch (error) {
-                console.error("Error fetching all schedules for conflict check:", error);
+                console.error("Error fetching other group schedules:", error);
             }
         }
         fetchSchedules();
-
     }
   }, [isOpen, group, form]);
 
@@ -168,6 +157,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     const startMinutes = timeToMinutes(startTime);
     const endMinutes = timeToMinutes(endTime);
+    if (startMinutes >= endMinutes) return false; // Invalid time range
 
     // 1. Check against other lessons within the currently edited form
     const formConflict = watchedLessons?.some((lesson, index) => {
@@ -188,6 +178,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
              
             const lessonStartMinutes = timeToMinutes(lesson.startTime);
             const lessonEndMinutes = timeToMinutes(lesson.endTime);
+            if (lessonStartMinutes >= lessonEndMinutes) return false;
 
             return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
         })
@@ -195,17 +186,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
 
     if(otherGroupConflict) return true;
 
-    // 3. Check against regular timetable entries in Firestore
-    const regularTimetableConflict = allTimetableEntries.some(entry => {
-        if (!entry.roomId || !entry.period) return false;
-        
-        const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
-        const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
-        
-        return day === entry.day && roomId === entry.roomId && startMinutes < periodEndMinutes && periodStartMinutes < endMinutes;
-    });
-
-    return regularTimetableConflict;
+    return false;
   }
 
   return (
