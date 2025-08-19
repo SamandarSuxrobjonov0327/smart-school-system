@@ -289,7 +289,7 @@ export default function TeacherDashboardPage() {
     };
 
     const handleHighSchoolLessonClick = (groupId: string | undefined, isActive: boolean) => {
-        if (isActive && groupId) {
+        if (groupId) {
             setSelectedAttendance({ groupId: groupId, date: new Date(), period: 1 }); // Period is dummy here
         }
     };
@@ -511,7 +511,7 @@ export default function TeacherDashboardPage() {
                                             key={index}
                                             onClick={() => handleHighSchoolLessonClick(lesson.groupId, isActive)}
                                             className={cn(
-                                                isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
+                                                (isActive || true) && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
                                             )}
                                         >
                                             <TableCell>
