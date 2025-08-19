@@ -41,6 +41,7 @@ export default function TimetablePage() {
     const { t } = useTranslation();
 
     useEffect(() => {
+        // Set date-dependent state only on the client
         setTodayName(daysOfWeek[new Date().getDay()]);
     }, []);
 
@@ -96,7 +97,7 @@ export default function TimetablePage() {
                     return {
                         ...lesson,
                         className: classInfo?.name || 'N/A',
-                        teacherName: teacherInfo ? `${teacherInfo.firstName} ${teacherInfo.lastName}` : 'N/A'
+                        teacherName: teacherInfo ? `${capitalizeWords(teacherInfo.firstName)} ${capitalizeWords(teacherInfo.lastName)}` : 'N/A'
                     }
                 })
             }
@@ -148,13 +149,15 @@ export default function TimetablePage() {
        <Card>
         <CardHeader>
           <CardTitle>Bugungi darslar jadvali</CardTitle>
-           <CardDescription>
-            {todayName ? (
-              `Bugun: ${capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.`
+          {todayName ? (
+                <CardDescription>
+                    {`Bugun: ${capitalizeWords(format(new Date(), 'EEEE', { locale: uz }))}. Barcha sinflardagi bugungi darslar.`}
+                </CardDescription>
             ) : (
-              <Skeleton className="h-4 w-64" />
+                 <div className="pt-1.5">
+                    <Skeleton className="h-4 w-64" />
+                </div>
             )}
-          </CardDescription>
         </CardHeader>
         <CardContent>
             {isLoading ? (
