@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection } from "firebase/firestore";
+import { addDoc, collection, getDocs, query } from "firebase/firestore";
 import { UserPlus, Wand2, Eye, EyeOff } from "lucide-react";
 import { format } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
@@ -35,11 +35,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import type { Class } from "@/lib/types";
+import type { Class, Teacher, TimetableEntry } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Checkbox } from "../ui/checkbox";
 import { Separator } from "../ui/separator";
 import { Badge } from "../ui/badge";
+import { capitalizeWords } from "@/lib/utils";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -91,6 +92,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [allSubjects, setAllSubjects] = useState<string[]>([]);
   const { toast } = useToast();
   const { t } = useTranslation();
 
@@ -115,6 +117,30 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
       isFlexSchedule: false,
     },
   });
+  
+  useEffect(() => {
+    const fetchSubjects = async () => {
+        if (isOpen) {
+            try {
+                const [teachersSnap, timetableSnap] = await Promise.all([
+                    getDocs(query(collection(db, "teachers"))),
+                    getDocs(query(collection(db, "timetables")))
+                ]);
+                const teachers = teachersSnap.docs.map(doc => doc.data() as Teacher);
+                const timetable = timetableSnap.docs.map(doc => doc.data() as TimetableEntry);
+
+                const subjectsFromTimetable = [...new Set(timetable.map(e => capitalizeWords(e.subject)))];
+                const subjectsFromTeachers = [...new Set(teachers.flatMap(t => (t.subjects || []).map(s => capitalizeWords(s))))];
+                
+                const allSubjectsSet = new Set([...subjectsFromTimetable, ...subjectsFromTeachers]);
+                setAllSubjects(Array.from(allSubjectsSet).sort());
+            } catch (error) {
+                console.error("Error fetching all subjects:", error);
+            }
+        }
+    }
+    fetchSubjects();
+  }, [isOpen]);
 
   const watchedDestinationClassId = form.watch("destinationClassId");
   const watchedAcademicTrack = form.watch("academicTrack");
@@ -432,7 +458,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                                     </FormControl>
                                                     <SelectContent>
                                                         <SelectItem value="none">- Hech qaysi -</SelectItem>
-                                                        {allMajors.local.filter(s => !allMajors.abroad.includes(s)).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                                        {allSubjects.filter(s => !allMajors.abroad.includes(s)).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                                     </SelectContent>
                                                 </Select>
                                             </FormItem>
