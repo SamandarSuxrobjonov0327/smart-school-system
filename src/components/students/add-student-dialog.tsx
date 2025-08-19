@@ -83,7 +83,6 @@ const allMajors = {
 };
 
 const allCompulsory = {
-    abroad: ["Tarix", "Ona tili"], // Optional choices
     local: ["Ona tili", "Tarix", "Ingliz tili", "Matematika"]
 };
 
@@ -433,7 +432,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                                     </FormControl>
                                                     <SelectContent>
                                                         <SelectItem value="none">- Hech qaysi -</SelectItem>
-                                                        {allCompulsory.abroad.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                                        {allMajors.local.filter(s => !allMajors.abroad.includes(s)).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                                     </SelectContent>
                                                 </Select>
                                             </FormItem>
