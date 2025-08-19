@@ -383,11 +383,46 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                             <FormField
                                 control={form.control}
                                 name="compulsorySubjects"
-                                render={({ field }) => (
+                                render={() => (
                                     <FormItem>
-                                        <FormLabel>Majburiy fanlar (avtomatik)</FormLabel>
-                                        <div className="flex flex-wrap gap-2 rounded-md bg-muted p-2">
-                                            {field.value?.length ? field.value.map(s => <span key={s} className="px-2 py-1 bg-secondary rounded-md text-sm">{s}</span>) : <span className="text-sm text-muted-foreground">Asosiy fanlarni tanlang</span>}
+                                        <div className="mb-4">
+                                            <FormLabel className="text-base">Majburiy fanlar (tahrirlash mumkin)</FormLabel>
+                                            <FormDescription>
+                                                Fanlar avtomatik tanlanadi, lekin siz o'zgartirishingiz mumkin.
+                                            </FormDescription>
+                                        </div>
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                            {(allCompulsory[watchedAcademicTrack] || []).map((subject) => (
+                                                <FormField
+                                                    key={subject}
+                                                    control={form.control}
+                                                    name="compulsorySubjects"
+                                                    render={({ field }) => {
+                                                        const isChecked = field.value?.includes(subject) ?? false;
+                                                        return (
+                                                            <FormItem
+                                                                key={subject}
+                                                                className="flex flex-row items-start space-x-3 space-y-0"
+                                                            >
+                                                                <FormControl>
+                                                                    <Checkbox
+                                                                        checked={isChecked}
+                                                                        onCheckedChange={(checked) => {
+                                                                            const currentValue = field.value || [];
+                                                                            return checked
+                                                                                ? field.onChange([...currentValue, subject])
+                                                                                : field.onChange(currentValue.filter(value => value !== subject));
+                                                                        }}
+                                                                    />
+                                                                </FormControl>
+                                                                <FormLabel className="font-normal">
+                                                                    {subject}
+                                                                </FormLabel>
+                                                            </FormItem>
+                                                        );
+                                                    }}
+                                                />
+                                            ))}
                                         </div>
                                         <FormMessage />
                                     </FormItem>
