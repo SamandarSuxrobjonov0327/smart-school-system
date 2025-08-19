@@ -35,11 +35,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useTranslation } from "@/hooks/use-translation";
 
 type StudentPaymentDetails = Student & {
-    monthlyFee: number;
-    paidAmount: number;
-    remaining: number;
+    totalDebt: number;
     status: 'paid' | 'unpaid' | 'partial';
-    className?: string; // Add className to details
+    className?: string;
 };
 
 
@@ -70,7 +68,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const form = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
-      amount: student.remaining > 0 ? student.remaining : undefined,
+      amount: student.totalDebt > 0 ? student.totalDebt : undefined,
       receivedBy: 'admin',
     },
   });
@@ -78,7 +76,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   useEffect(() => {
       if (isOpen) {
           form.reset({
-             amount: student.remaining > 0 ? student.remaining : undefined,
+             amount: student.totalDebt > 0 ? student.totalDebt : undefined,
              paymentMethod: undefined,
              receivedBy: 'admin',
           })
@@ -89,7 +87,10 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
   const onSubmit = async (data: PaymentFormData) => {
     setIsSubmitting(true);
     try {
-      // 1. Create a transaction record
+      const currentMonthYear = format(new Date(), 'yyyy-MM');
+      const studentRef = doc(db, "students", student.id);
+
+      // Create a transaction record
       await addDoc(collection(db, "transactions"), {
         studentId: student.id,
         studentName: `${student.firstName} ${student.lastName}`,
@@ -101,14 +102,32 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
         date: format(new Date(), 'yyyy-MM-dd'),
         status: 'pending',
         createdAt: serverTimestamp(),
+        type: 'student_payment'
       });
 
-      // 2. Update the student's balance
-      const studentRef = doc(db, "students", student.id);
-      const newPaidAmount = (student.balance || 0) + data.amount;
+      // Update student's balance
+      // If the student's balance wasn't updated for the current month, we might need to reset it.
+      // However, the main page handles the carry-over logic. Here we just add to the current balance.
+      const studentDoc = await doc(db, "students", student.id).get();
+      const currentStudentData = studentDoc.data() as Student;
+      let newBalance = currentStudentData.balance || 0;
+      let newPreviousDebt = currentStudentData.previousDebt || 0;
+      
+      // Check if we need to reset the balance for the new month
+      if (currentStudentData.balanceLastUpdated !== currentMonthYear) {
+          const debtFromLastPeriod = (currentStudentData.monthlyFee || 0) - newBalance;
+          if(debtFromLastPeriod > 0) {
+              newPreviousDebt += debtFromLastPeriod;
+          }
+          newBalance = 0; // Reset balance for the new month
+      }
+
+      newBalance += data.amount;
 
       await updateDoc(studentRef, {
-        balance: newPaidAmount,
+        balance: newBalance,
+        previousDebt: newPreviousDebt,
+        balanceLastUpdated: currentMonthYear,
       });
 
       onPaymentMade(student.id, data.amount);
@@ -148,7 +167,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
         </DialogHeader>
          <div className="space-y-1 text-sm">
             <p className="text-muted-foreground">{t('current_debt_label')}</p>
-            <p className="font-semibold text-lg text-destructive">{student.remaining.toLocaleString('uz-UZ')} so'm</p>
+            <p className="font-semibold text-lg text-destructive">{student.totalDebt.toLocaleString('uz-UZ')} so'm</p>
         </div>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">

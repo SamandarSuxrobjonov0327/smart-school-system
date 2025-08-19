@@ -2,13 +2,14 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, writeBatch, doc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { Users, Banknote, Landmark, Wallet, Download } from "lucide-react";
 import Link from 'next/link';
+import { format } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Student, Class, Teacher, SalaryGrade } from "@/lib/types";
+import type { Student, Class } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
+import { useToast } from "@/hooks/use-toast";
 
 type ClassPaymentSummary = {
   classId: string;
@@ -30,25 +32,90 @@ export default function PaymentsPage() {
   const [summaries, setSummaries] = useState<ClassPaymentSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useTranslation();
+  const { toast } = useToast();
 
-  const fetchData = useCallback(async () => {
-      setIsLoading(true);
+  const handleCarryOverDebts = useCallback(async (students: Student[]) => {
+    const currentMonthYear = format(new Date(), 'yyyy-MM');
+    const batch = writeBatch(db);
+    let updatedCount = 0;
+
+    students.forEach(student => {
+        if (student.status !== 'active') return;
+
+        const lastUpdated = student.balanceLastUpdated || '2000-01'; // Default to a very old date if not set
+        if (lastUpdated < currentMonthYear) {
+            const debt = (student.monthlyFee || 0) - (student.balance || 0);
+            if (debt > 0) {
+                const studentRef = doc(db, "students", student.id);
+                batch.update(studentRef, {
+                    previousDebt: (student.previousDebt || 0) + debt,
+                    balance: 0,
+                    balanceLastUpdated: currentMonthYear
+                });
+                updatedCount++;
+            } else {
+                 const studentRef = doc(db, "students", student.id);
+                 batch.update(studentRef, {
+                    balance: 0,
+                    balanceLastUpdated: currentMonthYear
+                 });
+                 updatedCount++;
+            }
+        }
+    });
+
+    if (updatedCount > 0) {
+        try {
+            await batch.commit();
+            toast({
+                title: "Balanslar yangilandi",
+                description: `${updatedCount} nafar o'quvchining balansi yangi oy uchun sozlandi.`,
+            });
+            return true; // Indicates that data was changed and needs a refetch
+        } catch (error) {
+            console.error("Error carrying over debts:", error);
+            toast({
+                variant: "destructive",
+                title: "Xatolik!",
+                description: "O'quvchilarning qarzlarini yangi oyga o'tkazishda xatolik yuz berdi."
+            });
+        }
+    }
+    return false;
+
+  }, [toast]);
+
+
+  const fetchData = useCallback(async (forceRefetch = false) => {
+      if (!forceRefetch) {
+        setIsLoading(true);
+      }
       try {
         const [studentsSnap, classesSnap] = await Promise.all([
           getDocs(collection(db, "students")),
           getDocs(query(collection(db, "classes"), orderBy("name"))),
         ]);
 
-        const students = studentsSnap.docs.map(doc => doc.data() as Student);
+        let students = studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
         const classes = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+        
+        if (!forceRefetch) {
+             const wasUpdated = await handleCarryOverDebts(students);
+             if (wasUpdated) {
+                 // Refetch student data if updates were made
+                 const updatedStudentsSnap = await getDocs(collection(db, "students"));
+                 students = updatedStudentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+             }
+        }
         
         const classSummaries = classes.map(c => {
           const classStudents = students.filter(s => s.classId === c.id);
           const studentCount = classStudents.length;
           
-          const expectedTotal = classStudents.reduce((sum, student) => sum + (student.monthlyFee || 0), 0);
+          const expectedTotal = classStudents.reduce((sum, student) => {
+              return sum + (student.monthlyFee || 0) + (student.previousDebt || 0);
+          }, 0);
           
-          // Calculate collected total based on student balances
           const collectedTotal = classStudents.reduce((sum, student) => sum + (student.balance || 0), 0);
           const remainingTotal = expectedTotal - collectedTotal;
 
@@ -69,7 +136,7 @@ export default function PaymentsPage() {
       } finally {
         setIsLoading(false);
       }
-    }, []);
+    }, [handleCarryOverDebts]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {

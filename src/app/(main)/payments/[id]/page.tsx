@@ -9,7 +9,7 @@ import { ArrowLeft, MoreHorizontal, User, FilePenLine } from "lucide-react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 
 import { db, auth } from "@/lib/firebase";
-import type { Class, Student, Teacher, SalaryGrade } from "@/lib/types";
+import type { Class, Student } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,8 +24,7 @@ import { MakePaymentDialog } from "@/components/payments/make-payment-dialog";
 import { PaymentHistoryDialog } from "@/components/payments/payment-history-dialog";
 
 type StudentPaymentDetails = Student & {
-    paidAmount: number;
-    remaining: number;
+    totalDebt: number;
     status: 'paid' | 'unpaid' | 'partial';
     className?: string;
 };
@@ -57,13 +56,15 @@ export default function ClassPaymentsPage() {
                 const student = { id: doc.id, ...doc.data() } as Student;
                 const monthlyRate = student.monthlyFee || 0;
                 const paidAmount = student.balance || 0; 
-                const remaining = monthlyRate - paidAmount;
-                const status: StudentPaymentDetails['status'] = paidAmount >= monthlyRate ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
+                const previousDebt = student.previousDebt || 0;
+                const totalDue = monthlyRate + previousDebt;
+                const totalDebt = totalDue - paidAmount;
+                
+                const status: StudentPaymentDetails['status'] = totalDebt <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
 
                 return {
                     ...student,
-                    paidAmount,
-                    remaining,
+                    totalDebt,
                     status,
                     className: currentClassData.name,
                 };
@@ -165,16 +166,17 @@ export default function ClassPaymentsPage() {
                             <TableRow>
                                 <TableHead>{t('table_header_student')}</TableHead>
                                 <TableHead>{t('table_header_status')}</TableHead>
-                                <TableHead className="text-right">{t('table_header_monthly_fee')}</TableHead>
-                                <TableHead className="text-right">{t('table_header_paid_amount')}</TableHead>
-                                <TableHead className="text-right">{t('table_header_remaining_debt')}</TableHead>
+                                <TableHead className="text-right">Joriy oy to'lovi</TableHead>
+                                <TableHead className="text-right">Oldingi qarz</TableHead>
+                                <TableHead className="text-right">To'langan summa</TableHead>
+                                <TableHead className="text-right">Jami qarz</TableHead>
                                 <TableHead><span className="sr-only">{t('table_header_actions')}</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                              {students.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
+                                    <TableCell colSpan={7} className="h-24 text-center">
                                         {t('no_students_found')}
                                     </TableCell>
                                 </TableRow>
@@ -193,8 +195,9 @@ export default function ClassPaymentsPage() {
                                     </TableCell>
                                     <TableCell>{getStatusBadge(student.status)}</TableCell>
                                     <TableCell className="text-right">{(student.monthlyFee ?? 0).toLocaleString('uz-UZ')} so'm</TableCell>
-                                    <TableCell className="text-right text-green-600">{student.paidAmount.toLocaleString('uz-UZ')} so'm</TableCell>
-                                    <TableCell className="text-right font-semibold text-destructive">{student.remaining.toLocaleString('uz-UZ')} so'm</TableCell>
+                                    <TableCell className="text-right text-muted-foreground">{(student.previousDebt ?? 0).toLocaleString('uz-UZ')} so'm</TableCell>
+                                    <TableCell className="text-right text-green-600">{(student.balance ?? 0).toLocaleString('uz-UZ')} so'm</TableCell>
+                                    <TableCell className="text-right font-semibold text-destructive">{student.totalDebt.toLocaleString('uz-UZ')} so'm</TableCell>
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
@@ -203,7 +206,7 @@ export default function ClassPaymentsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent>
-                                                <MakePaymentDialog student={student} onPaymentMade={() => fetchData(auth.currentUser)}>
+                                                <MakePaymentDialog student={student as any} onPaymentMade={() => fetchData(auth.currentUser)}>
                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('make_payment_button')}</DropdownMenuItem>
                                                 </MakePaymentDialog>
                                                 <PaymentHistoryDialog studentId={student.id} studentName={`${student.firstName} ${student.lastName}`}>

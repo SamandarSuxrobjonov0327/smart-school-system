@@ -10,7 +10,7 @@ export type User = {
 };
 
 export type Teacher = {
-  id: string;
+  id:string;
   email: string;
   firstName: string;
   lastName: string;
@@ -61,6 +61,11 @@ export type Student = {
   status: 'active' | 'inactive' | 'waiting_list';
   statusChangeDate?: string; // "yyyy-MM-dd"
   
+  // New fields for debt carry-over
+  balanceLastUpdated?: string; // "YYYY-MM" format
+  previousDebt?: number;
+
+
   // Fields for new high school system
   academicTrack?: 'abroad' | 'local' | null;
   majorSubjects?: string[];
