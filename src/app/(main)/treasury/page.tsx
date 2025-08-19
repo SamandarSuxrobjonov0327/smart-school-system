@@ -2,10 +2,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import { collection, getDocs, onSnapshot, query, where, writeBatch, doc } from "firebase/firestore";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { format, startOfMonth, endOfMonth } from "date-fns";
-import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark } from "lucide-react";
+import { Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Wallet, Bot, Wand2, HandCoins, Smartphone, WalletCards, Landmark, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -19,6 +19,19 @@ import { financialAssistant } from "@/ai/flows/financial-assistant";
 import { TransactionsList } from "@/components/treasury/transactions-list";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+
 
 type ConversationTurn = {
     speaker: 'user' | 'ai';
@@ -43,8 +56,10 @@ export default function TreasuryPage() {
   
   const [aiQuery, setAiQuery] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const { toast } = useToast();
 
   const fetchFinancials = useCallback(async () => {
         setIsLoading(true);
@@ -156,11 +171,78 @@ export default function TreasuryPage() {
       setIsAiLoading(false);
     }
   };
+  
+  const handleResetAllPayments = async () => {
+      setIsResetting(true);
+      try {
+          const batch = writeBatch(db);
+          const currentMonthYear = format(new Date(), 'yyyy-MM');
+
+          // Reset all students
+          const studentsSnap = await getDocs(collection(db, "students"));
+          studentsSnap.forEach(studentDoc => {
+              const studentRef = doc(db, "students", studentDoc.id);
+              batch.update(studentRef, {
+                  balance: 0,
+                  previousDebt: 0,
+                  balanceLastUpdated: currentMonthYear
+              });
+          });
+
+          // Delete all transactions
+          const transactionsSnap = await getDocs(collection(db, "transactions"));
+          transactionsSnap.forEach(transactionDoc => {
+              batch.delete(doc(db, "transactions", transactionDoc.id));
+          });
+          
+          await batch.commit();
+
+          toast({
+              title: "Tizim tozalandi!",
+              description: "Barcha o'quvchilarning balansi nollashtirildi va barcha tranzaksiyalar o'chirildi."
+          });
+          
+          fetchFinancials();
+          
+      } catch (error) {
+           console.error("Error resetting payment data:", error);
+           toast({
+               variant: "destructive",
+               title: "Xatolik!",
+               description: "Ma'lumotlarni tozalashda xatolik yuz berdi."
+           });
+      } finally {
+          setIsResetting(false);
+      }
+  }
 
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="G'azna" />
+       <PageHeader title="G'azna">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" disabled={isResetting}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Barcha To'lovlarni Tozalash
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Haqiqatan ham o'chirmoqchimisiz?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Bu harakatni qaytarib bo'lmaydi. Bu barcha o'quvchilarning balansini va eski qarzlarini nollashtiradi hamda BARCHA to'lov tranzaksiyalarini tizimdan butunlay o'chirib yuboradi. Ertangi kundan boshlab toza ma'lumot kiritish uchun bu harakatni bajaring.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+              <AlertDialogAction onClick={handleResetAllPayments} disabled={isResetting}>
+                {isResetting ? "Tozalanmoqda..." : "Ha, o'chirish"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </PageHeader>
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
