@@ -42,25 +42,29 @@ export default function PaymentsPage() {
     students.forEach(student => {
         if (student.status !== 'active') return;
 
-        const lastUpdated = student.balanceLastUpdated || '2000-01'; // Default to a very old date if not set
+        const lastUpdated = student.balanceLastUpdated || '2000-01';
         if (lastUpdated < currentMonthYear) {
+            const studentRef = doc(db, "students", student.id);
             const debt = (student.monthlyFee || 0) - (student.balance || 0);
+
             if (debt > 0) {
-                const studentRef = doc(db, "students", student.id);
+                // There is a debt, carry it over to previousDebt
                 batch.update(studentRef, {
                     previousDebt: (student.previousDebt || 0) + debt,
                     balance: 0,
                     balanceLastUpdated: currentMonthYear
                 });
-                updatedCount++;
             } else {
-                 const studentRef = doc(db, "students", student.id);
-                 batch.update(studentRef, {
-                    balance: 0,
+                // There is no debt, or there is an overpayment.
+                // The overpayment amount is -debt.
+                // We set this as the new balance and reset previousDebt if it exists.
+                batch.update(studentRef, {
+                    previousDebt: student.previousDebt || 0, // keep existing previous debt
+                    balance: -debt, // The surplus becomes the new balance
                     balanceLastUpdated: currentMonthYear
-                 });
-                 updatedCount++;
+                });
             }
+            updatedCount++;
         }
     });
 
@@ -252,3 +256,5 @@ export default function PaymentsPage() {
     </div>
   );
 }
+
+    

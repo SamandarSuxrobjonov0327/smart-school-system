@@ -106,7 +106,7 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
       });
 
       // Update student's balance
-      const studentDoc = await getDoc(doc(db, "students", student.id));
+      const studentDoc = await getDoc(studentRef);
       const currentStudentData = studentDoc.data() as Student;
       let newBalance = currentStudentData.balance || 0;
       let newPreviousDebt = currentStudentData.previousDebt || 0;
@@ -116,8 +116,14 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
           const debtFromLastPeriod = (currentStudentData.monthlyFee || 0) - newBalance;
           if(debtFromLastPeriod > 0) {
               newPreviousDebt += debtFromLastPeriod;
+          } else {
+              // Overpayment from last period
+              newBalance = -debtFromLastPeriod;
           }
-          newBalance = 0; // Reset balance for the new month
+          // Reset balance for the new month if it wasn't an overpayment
+          if (debtFromLastPeriod >= 0) {
+            newBalance = 0;
+          }
       }
 
       newBalance += data.amount;
@@ -257,3 +263,5 @@ export function MakePaymentDialog({ student, onPaymentMade, children }: MakePaym
     </Dialog>
   );
 }
+
+    
