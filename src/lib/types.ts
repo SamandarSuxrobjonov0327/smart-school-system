@@ -32,6 +32,11 @@ export type SalaryGrade = {
   rate: number;
 };
 
+export type Room = {
+  id: string;
+  name: string;
+};
+
 export type Student = {
   id: string;
   classId: string;
@@ -90,7 +95,7 @@ export type StudentGroup = {
         day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
         startTime: string; // HH:mm
         endTime: string; // HH:mm
-        roomId?: number;
+        roomId?: string;
     }>;
 }
 
@@ -111,7 +116,7 @@ export type TimetableEntry = {
   classId: string;
   subject: string;
   teacherId: string;
-  roomId?: number;
+  roomId?: string;
 };
 
 export type Notification = {

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -35,7 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import type { StudentGroup, Teacher, Student, TimetableEntry, Class } from "@/lib/types";
+import type { StudentGroup, Teacher, Student, TimetableEntry, Class, Room } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
@@ -48,7 +49,7 @@ const lessonSchema = z.object({
     day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
     startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM formatida bo'lishi kerak"),
     endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM formatida bo'lishi kerak"),
-    roomId: z.coerce.number().optional(),
+    roomId: z.string().optional(),
 });
 
 const groupSchema = z.object({
@@ -72,7 +73,6 @@ type EditGroupDialogProps = {
 };
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
-const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
 
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
@@ -83,6 +83,7 @@ const timeToMinutes = (time: string): number => {
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, allClasses, onClose }: EditGroupDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
+  const [allRooms, setAllRooms] = useState<Room[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterClassId, setFilterClassId] = useState("all");
   const { toast } = useToast();
@@ -115,11 +116,13 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   useEffect(() => {
     const fetchSchedules = async () => {
         try {
-            const [groupsSnap] = await Promise.all([
+            const [groupsSnap, roomsSnap] = await Promise.all([
                  getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id))),
+                 getDocs(collection(db, "rooms"))
             ]);
            
             setOtherGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
+            setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.name.localeCompare(b.name)));
         } catch (error) {
             console.error("Error fetching other group schedules:", error);
         }
@@ -158,7 +161,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     }
   };
   
-  const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: number, currentIndex: number): boolean => {
+  const isRoomBooked = (day: string, startTime: string, endTime: string, roomId: string, currentIndex: number): boolean => {
     if (!startTime || !endTime || !roomId) return false;
 
     const startMinutes = timeToMinutes(startTime);
@@ -374,11 +377,11 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                                     <FormItem><FormLabel>Tugash vaqti</FormLabel><FormControl><Input type="time" {...field}/></FormControl><FormMessage/></FormItem>
                                 )}/>
                                 <FormField control={form.control} name={`lessons.${index}.roomId`} render={({field}) => (
-                                    <FormItem><FormLabel>Xona</FormLabel><Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue placeholder="Xona..."/></SelectTrigger></FormControl><SelectContent>{roomOptions.map(r => {
-                                        const isBooked = currentLesson ? isRoomBooked(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r, index) : false;
+                                    <FormItem><FormLabel>Xona</FormLabel><Select onValueChange={(v) => field.onChange(v === "none" ? undefined : v)} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue placeholder="Xona..."/></SelectTrigger></FormControl><SelectContent>{allRooms.map(r => {
+                                        const isBooked = currentLesson ? isRoomBooked(currentLesson.day, currentLesson.startTime, currentLesson.endTime, r.id, index) : false;
                                         return (
-                                            <SelectItem key={r} value={r.toString()} disabled={isBooked}>
-                                                {r} {isBooked && '(Band)'}
+                                            <SelectItem key={r.id} value={r.id} disabled={isBooked}>
+                                                {r.name} {isBooked && '(Band)'}
                                             </SelectItem>
                                         )
                                     })}</SelectContent></Select><FormMessage/></FormItem>

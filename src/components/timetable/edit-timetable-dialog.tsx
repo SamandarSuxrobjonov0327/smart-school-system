@@ -9,7 +9,7 @@ import { z } from "zod";
 import { collection, doc, writeBatch, query, where, getDocs } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
-import type { Class, Teacher, TimetableEntry, StudentGroup } from "@/lib/types";
+import type { Class, Teacher, TimetableEntry, StudentGroup, Room } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
@@ -29,7 +29,7 @@ const lessonDurationMinutes = 45;
 const timetableEntrySchema = z.object({
   subject: z.string().optional(),
   teacherId: z.string().optional(),
-  roomId: z.coerce.number().optional(),
+  roomId: z.string().optional(),
 });
 
 const timetableFormSchema = z.object({
@@ -47,8 +47,6 @@ type EditTimetableDialogProps = {
   children: React.ReactNode;
 };
 
-const roomOptions = Array.from({ length: 50 }, (_, i) => i + 1);
-
 const timeToMinutes = (time: string): number => {
     if (!time || !time.includes(':')) return 0;
     const [hours, minutes] = time.split(':').map(Number);
@@ -60,6 +58,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
   const [allGroupSchedules, setAllGroupSchedules] = useState<StudentGroup[]>([]);
+  const [allRooms, setAllRooms] = useState<Room[]>([]);
   const { toast } = useToast();
 
   const getInitialSchedule = React.useCallback(() => {
@@ -89,13 +88,15 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
         form.reset({ schedule: getInitialSchedule() });
         const fetchAllSchedules = async () => {
              try {
-                const [timetableSnap, groupsSnap] = await Promise.all([
+                const [timetableSnap, groupsSnap, roomsSnap] = await Promise.all([
                     getDocs(query(collection(db, "timetables"), where("classId", "!=", classData.id))),
-                    getDocs(collection(db, "studentGroups"))
+                    getDocs(collection(db, "studentGroups")),
+                    getDocs(collection(db, "rooms"))
                 ]);
                 const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
                 setAllTimetableEntries(otherTimetableEntries);
                 setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
+                setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.name.localeCompare(b.name)));
             } catch (error) {
                 console.error("Error fetching all schedules for conflict check:", error);
             }
@@ -163,7 +164,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
       return [...uniqueUsedSubjects, ...otherSubjects];
   }
 
- const isRoomBooked = (day: (typeof daysOfWeek)[number], period: number, roomId: number) => {
+ const isRoomBooked = (day: (typeof daysOfWeek)[number], period: number, roomId: string) => {
     const periodStartMinutes = timeToMinutes(timeSlots[period - 1]);
     const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
 
@@ -303,11 +304,11 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                             </FormControl>
                                                             <SelectContent>
                                                                  <SelectItem value="none">- Xona yo'q -</SelectItem>
-                                                                {roomOptions.map(room => {
-                                                                    const isBooked = isRoomBooked(day, periodIndex + 1, room);
+                                                                {allRooms.map(room => {
+                                                                    const isBooked = isRoomBooked(day, periodIndex + 1, room.id);
                                                                     return (
-                                                                        <SelectItem key={room} value={room.toString()} disabled={isBooked}>
-                                                                            {`Xona ${room}`} {isBooked && '(Band)'}
+                                                                        <SelectItem key={room.id} value={room.id} disabled={isBooked}>
+                                                                            {room.name} {isBooked && '(Band)'}
                                                                         </SelectItem>
                                                                     )
                                                                 })}
