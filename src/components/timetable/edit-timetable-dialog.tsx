@@ -43,6 +43,7 @@ type EditTimetableDialogProps = {
   timetableEntries: TimetableEntry[];
   teachers: Teacher[];
   allSubjects: string[];
+  rooms: Room[];
   onTimetableUpdated: () => void;
   children: React.ReactNode;
 };
@@ -53,12 +54,11 @@ const timeToMinutes = (time: string): number => {
     return hours * 60 + minutes;
 }
 
-export function EditTimetableDialog({ classData, timetableEntries, teachers, allSubjects, onTimetableUpdated, children }: EditTimetableDialogProps) {
+export function EditTimetableDialog({ classData, timetableEntries, teachers, allSubjects, rooms, onTimetableUpdated, children }: EditTimetableDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allTimetableEntries, setAllTimetableEntries] = useState<TimetableEntry[]>([]);
   const [allGroupSchedules, setAllGroupSchedules] = useState<StudentGroup[]>([]);
-  const [allRooms, setAllRooms] = useState<Room[]>([]);
   const { toast } = useToast();
 
   const getInitialSchedule = React.useCallback(() => {
@@ -88,15 +88,13 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
         form.reset({ schedule: getInitialSchedule() });
         const fetchAllSchedules = async () => {
              try {
-                const [timetableSnap, groupsSnap, roomsSnap] = await Promise.all([
+                const [timetableSnap, groupsSnap] = await Promise.all([
                     getDocs(query(collection(db, "timetables"), where("classId", "!=", classData.id))),
                     getDocs(collection(db, "studentGroups")),
-                    getDocs(collection(db, "rooms"))
                 ]);
                 const otherTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
                 setAllTimetableEntries(otherTimetableEntries);
                 setAllGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
-                setAllRooms(roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)).sort((a,b) => a.number.localeCompare(b.number)));
             } catch (error) {
                 console.error("Error fetching all schedules for conflict check:", error);
             }
@@ -306,7 +304,7 @@ export function EditTimetableDialog({ classData, timetableEntries, teachers, all
                                                             </FormControl>
                                                             <SelectContent>
                                                                  <SelectItem value="none">- Xona yo'q -</SelectItem>
-                                                                {allRooms.map(room => {
+                                                                {rooms.map(room => {
                                                                     const isBooked = isRoomBooked(day, periodIndex + 1, room.id);
                                                                     return (
                                                                         <SelectItem key={room.id} value={room.id} disabled={isBooked}>

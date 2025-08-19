@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Edit, Users, BookOpen } from "lucide-react";
+import { Edit, Users, BookOpen, Home } from "lucide-react";
 import { ClassTimetable } from "@/components/timetable/class-timetable";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditTimetableDialog } from "@/components/timetable/edit-timetable-dialog";
@@ -97,15 +97,17 @@ export default function TimetablePage() {
                 lessons: lessons.map(lesson => {
                     const classInfo = classes.find(c => c.id === lesson.classId);
                     const teacherInfo = teachers.find(t => t.id === lesson.teacherId);
+                    const roomInfo = lesson.roomId ? rooms.find(r => r.id === lesson.roomId) : null;
                     return {
                         ...lesson,
                         className: classInfo?.name || 'N/A',
-                        teacherName: teacherInfo ? `${capitalizeWords(teacherInfo.firstName)} ${capitalizeWords(teacherInfo.lastName)}` : 'N/A'
+                        teacherName: teacherInfo ? `${capitalizeWords(teacherInfo.firstName)} ${capitalizeWords(teacherInfo.lastName)}` : 'N/A',
+                        roomName: roomInfo ? `${roomInfo.number}` : null
                     }
                 })
             }
         });
-    }, [isLoading, timetable, classes, teachers, todayName]);
+    }, [isLoading, timetable, classes, teachers, rooms, todayName]);
 
 
     const getTeacherName = (teacherId: string) => {
@@ -188,10 +190,16 @@ export default function TimetablePage() {
                                     ) : (
                                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                                             {slot.lessons.map(lesson => (
-                                                <div key={lesson.id} className="p-2 border rounded-lg bg-secondary/50">
+                                                <div key={lesson.id} className="p-2 border rounded-lg bg-secondary/50 space-y-1">
                                                     <p className="font-semibold text-primary">{capitalizeWords(lesson.subject)}</p>
                                                     <p className="text-sm font-medium">{capitalizeWords(lesson.className)}</p>
                                                     <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.teacherName)}</p>
+                                                    {lesson.roomName && (
+                                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
+                                                            <Home className="h-3 w-3"/>
+                                                            <span>{lesson.roomName}-xona</span>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>
@@ -259,6 +267,7 @@ export default function TimetablePage() {
                                         timetableEntries={timetable.filter(e => e.classId === selectedClassId)}
                                         teachers={teachers}
                                         allSubjects={allSubjects}
+                                        rooms={rooms}
                                         onTimetableUpdated={fetchData}
                                       >
                                         <Button variant="outline" size="icon">
