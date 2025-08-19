@@ -185,8 +185,14 @@ export default function TreasuryPage() {
           const batch = writeBatch(db);
           const currentMonthYear = format(new Date(), 'yyyy-MM');
 
+          const [studentsSnap, transactionsSnap, attendanceSnap, notificationsSnap] = await Promise.all([
+             getDocs(collection(db, "students")),
+             getDocs(collection(db, "transactions")),
+             getDocs(collection(db, "attendance")),
+             getDocs(collection(db, "notifications")),
+          ]);
+          
           // 1. Reset all students
-          const studentsSnap = await getDocs(collection(db, "students"));
           studentsSnap.forEach(studentDoc => {
               const studentRef = doc(db, "students", studentDoc.id);
               batch.update(studentRef, {
@@ -197,22 +203,25 @@ export default function TreasuryPage() {
           });
 
           // 2. Delete all transactions
-          const transactionsSnap = await getDocs(collection(db, "transactions"));
           transactionsSnap.forEach(transactionDoc => {
               batch.delete(doc(db, "transactions", transactionDoc.id));
           });
           
           // 3. Delete all attendance records
-          const attendanceSnap = await getDocs(collection(db, "attendance"));
           attendanceSnap.forEach(attendanceDoc => {
               batch.delete(doc(db, "attendance", attendanceDoc.id));
+          });
+
+          // 4. Delete all notifications
+          notificationsSnap.forEach(notificationDoc => {
+              batch.delete(doc(db, "notifications", notificationDoc.id));
           });
           
           await batch.commit();
 
           toast({
               title: "Tizim tozalandi!",
-              description: "Barcha o'quvchilarning balansi, tranzaksiyalar va davomat ma'lumotlari o'chirildi."
+              description: "Barcha o'quvchilar balansi, tranzaksiyalar, davomat va bildirishnomalar o'chirildi."
           });
           
           fetchFinancials();
@@ -244,7 +253,7 @@ export default function TreasuryPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Haqiqatan ham o'chirmoqchimisiz?</AlertDialogTitle>
               <AlertDialogDescription>
-                Bu harakatni qaytarib bo'lmaydi. Bu barcha o'quvchilarning balansini nollashtiradi, barcha to'lov tranzaksiyalarini va barcha davomat yozuvlarini tizimdan butunlay o'chirib yuboradi.
+                Bu harakatni qaytarib bo'lmaydi. Bu barcha o'quvchilarning balansini nollashtiradi, barcha to'lov tranzaksiyalarini, barcha davomat yozuvlarini va barcha bildirishnomalarni tizimdan butunlay o'chirib yuboradi.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -377,5 +386,3 @@ export default function TreasuryPage() {
     </div>
   );
 }
-
-    
