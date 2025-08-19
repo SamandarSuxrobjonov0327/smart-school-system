@@ -1,38 +1,125 @@
 
 "use client";
 
-import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 
+import { db, auth } from "@/lib/firebase";
+import type { StudentGroup, Student, Teacher } from "@/lib/types";
+import { PageHeader } from "@/components/page-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AddGroupDialog } from "@/components/high-school/add-group-dialog";
+import { Button } from "@/components/ui/button";
+import { Users, BookOpen } from "lucide-react";
+import { capitalizeWords } from "@/lib/utils";
 
 export default function HighSchoolSchedulePage() {
+    const [groups, setGroups] = useState<StudentGroup[]>([]);
+    const [students, setStudents] = useState<Student[]>([]);
+    const [teachers, setTeachers] = useState<Teacher[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    // This is a placeholder page. More logic will be added in subsequent steps.
+    const fetchData = useCallback(async () => {
+        // No flicker on refetch
+        try {
+            const [groupsSnap, studentsSnap, teachersSnap] = await Promise.all([
+                getDocs(collection(db, "studentGroups")),
+                getDocs(query(collection(db, "students"), where("isFlexSchedule", "==", true))),
+                getDocs(collection(db, "teachers"))
+            ]);
+
+            setGroups(groupsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup)).sort((a,b) => a.name.localeCompare(b.name)));
+            setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
+            setTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                fetchData();
+            } else {
+                setIsLoading(false);
+            }
+        });
+        return () => unsubscribe();
+    }, [fetchData]);
+    
+    const getTeacherName = (teacherId: string) => {
+        const teacher = teachers.find(t => t.id === teacherId);
+        return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'N/A';
+    }
+    
+    const getTeacherSubjects = () => {
+        const subjects = new Set<string>();
+        teachers.forEach(t => {
+            t.subjects.forEach(s => subjects.add(capitalizeWords(s)));
+        });
+        return Array.from(subjects).sort();
+    }
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="Yuqori sinflar dars jadvali">
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Yangi guruh yaratish
-                </Button>
+                <AddGroupDialog teachers={teachers} allSubjects={getTeacherSubjects()} onGroupAdded={fetchData} />
             </PageHeader>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>O'quv guruhlari</CardTitle>
-                    <CardDescription>
-                        Moslashuvchan dars jadvali uchun tuzilgan barcha o'quv guruhlari ro'yxati.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center justify-center h-48 border-2 border-dashed rounded-lg">
-                        <p className="text-muted-foreground">Hozircha guruhlar mavjud emas.</p>
-                    </div>
-                </CardContent>
-            </Card>
+            {isLoading ? (
+                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Card key={i}>
+                            <CardHeader> <Skeleton className="h-6 w-3/4" /> <Skeleton className="h-4 w-1/2" /> </CardHeader>
+                            <CardContent> <Skeleton className="h-4 w-1/4" /> </CardContent>
+                            <CardFooter> <Skeleton className="h-10 w-full" /> </CardFooter>
+                        </Card>
+                    ))}
+                 </div>
+            ) : groups.length === 0 ? (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>O'quv guruhlari topilmadi</CardTitle>
+                        <CardDescription>
+                            Hozircha moslashuvchan dars jadvali uchun tuzilgan guruhlar mavjud emas.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex items-center justify-center h-48 border-2 border-dashed rounded-lg">
+                            <p className="text-muted-foreground">Birinchi guruhni yaratish uchun yuqoridagi tugmani bosing.</p>
+                        </div>
+                    </CardContent>
+                </Card>
+            ) : (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {groups.map(group => (
+                        <Card key={group.id} className="flex flex-col">
+                            <CardHeader>
+                                <CardTitle className="font-headline">{capitalizeWords(group.name)}</CardTitle>
+                                <CardDescription>{getTeacherName(group.teacherId)}</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex-grow space-y-4">
+                                <div className="flex items-center text-muted-foreground">
+                                    <BookOpen className="w-4 h-4 mr-2" />
+                                    <span>{capitalizeWords(group.subject)}</span>
+                                </div>
+                                <div className="flex items-center text-muted-foreground">
+                                    <Users className="w-4 h-4 mr-2" />
+                                    <span>{group.studentIds?.length || 0} o'quvchi</span>
+                                </div>
+                            </CardContent>
+                             <CardFooter>
+                                <Button className="w-full">Guruhni boshqarish</Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
+                </div>
+            )}
         </div>
     )
 }

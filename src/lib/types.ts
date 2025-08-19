@@ -79,6 +79,19 @@ export type Class = {
   level: 'primary' | 'middle' | 'high'; // 1-4, 5-8, 9-11
 };
 
+export type StudentGroup = {
+    id: string;
+    name: string;
+    subject: string;
+    teacherId: string;
+    studentIds: string[];
+    lessons: Array<{
+        day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+        startTime: string; // HH:mm
+        endTime: string; // HH:mm
+    }>;
+}
+
 export type AttendanceRecord = {
   id: string; // Will be classId_date
   classId: string;
