@@ -75,6 +75,8 @@ export default function HighSchoolSchedulePage() {
         setEditingGroup(null);
         fetchData();
     }
+    
+    const highSchoolClasses = classes.filter(c => c.level === 'high');
 
     return (
         <div className="flex flex-col gap-8">
@@ -142,7 +144,7 @@ export default function HighSchoolSchedulePage() {
                     allTeachers={teachers} 
                     allStudents={students}
                     allSubjects={getTeacherSubjects()}
-                    allClasses={classes}
+                    allClasses={highSchoolClasses}
                     onClose={handleCloseDialog}
                 />
             )}
