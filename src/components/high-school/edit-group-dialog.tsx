@@ -80,16 +80,9 @@ const timeToMinutes = (time: string): number => {
     return hours * 60 + minutes;
 }
 
-const lessonDurationMinutes = 45;
-const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:50", "13:45", "14:40", "15:35"
-];
-
 export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, allClasses, onClose }: EditGroupDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
-  const [otherTimetableEntries, setOtherTimetableEntries] = useState<TimetableEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterClassId, setFilterClassId] = useState("all");
   const { toast } = useToast();
@@ -122,13 +115,11 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   useEffect(() => {
     const fetchSchedules = async () => {
         try {
-            const [groupsSnap, timetableSnap] = await Promise.all([
+            const [groupsSnap] = await Promise.all([
                  getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id))),
-                 getDocs(collection(db, "timetables"))
             ]);
            
             setOtherGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
-            setOtherTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
         } catch (error) {
             console.error("Error fetching other group schedules:", error);
         }
@@ -174,7 +165,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const endMinutes = timeToMinutes(endTime);
     if (startMinutes >= endMinutes) return false;
 
-    // 1. Check for conflict within the current form's lessons
     const formConflict = watchedLessons?.some((lesson, index) => {
       if (index === currentIndex || !lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
       
@@ -186,7 +176,6 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     });
     if (formConflict) return true;
 
-    // 2. Check for conflict with other high school groups
     const otherGroupConflict = otherGroupSchedules.some(g => 
         (g.lessons || []).some(lesson => {
             if (!lesson.roomId || !lesson.startTime || !lesson.endTime) return false;
@@ -198,19 +187,7 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
             return day === lesson.day && roomId === lesson.roomId && startMinutes < lessonEndMinutes && lessonStartMinutes < endMinutes;
         })
     );
-    if (otherGroupConflict) return true;
-
-    // 3. Check for conflict with regular timetable entries
-    const regularTimetableConflict = otherTimetableEntries.some(entry => {
-        if (entry.roomId !== roomId || entry.day !== day) return false;
-        
-        const periodStartMinutes = timeToMinutes(timeSlots[entry.period - 1]);
-        const periodEndMinutes = periodStartMinutes + lessonDurationMinutes;
-
-        return startMinutes < periodEndMinutes && periodStartMinutes < endMinutes;
-    });
-
-    return regularTimetableConflict;
+    return otherGroupConflict;
   }
   
   const handleStudentToggle = (studentId: string, isInGroup: boolean) => {
@@ -227,19 +204,19 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     
     let baseAvailableStudents = allStudents.filter(s => s.isFlexSchedule && !groupStudentIds.has(s.id));
     
-    if (group.type === 'major') {
-      baseAvailableStudents = baseAvailableStudents.filter(s => {
-        return Array.isArray(s.majorSubjects) && s.majorSubjects.includes(group.subject);
-      });
+    if (group.type === 'major' && group.subject) {
+      baseAvailableStudents = baseAvailableStudents.filter(s => 
+        Array.isArray(s.majorSubjects) && s.majorSubjects.map(sub => sub.toLowerCase()).includes(group.subject.toLowerCase())
+      );
     }
     
-    const availableStudents = baseAvailableStudents.filter(s => {
+    const filteredAvailableStudents = baseAvailableStudents.filter(s => {
          const classMatch = filterClassId === 'all' || s.classId === filterClassId;
          const nameMatch = `${s.firstName} ${s.lastName}`.toLowerCase().includes(searchQuery.toLowerCase());
          return classMatch && nameMatch;
     });
 
-    return { availableStudents, groupMembers };
+    return { availableStudents: filteredAvailableStudents, groupMembers };
   }, [allStudents, watchedStudentIds, searchQuery, filterClassId, group.type, group.subject]);
 
 
