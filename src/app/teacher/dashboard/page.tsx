@@ -288,16 +288,15 @@ export default function TeacherDashboardPage() {
         return now >= lessonStartTime && now < lessonEndTime;
     };
 
-    const handleHighSchoolLessonClick = (lesson: any) => {
-        // Remove isActive check for testing purposes
-        // if (isActive) {
+    const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
+        if (isActive) {
             setSelectedAttendance({ 
                 groupId: lesson.groupId, 
                 date: new Date(), 
                 period: 1, // Period is dummy here, but required
                 groupType: lesson.groupType
             });
-        // }
+        }
     };
     
      const totalMissedSalary = missedLessons
@@ -515,9 +514,9 @@ export default function TeacherDashboardPage() {
                                     return (
                                         <TableRow 
                                             key={index}
-                                            onClick={() => handleHighSchoolLessonClick(lesson)}
+                                            onClick={() => handleHighSchoolLessonClick(lesson, isActive)}
                                             className={cn(
-                                                (isActive || true) && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
+                                                isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
                                             )}
                                         >
                                             <TableCell>

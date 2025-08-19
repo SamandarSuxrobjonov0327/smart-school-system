@@ -261,24 +261,20 @@ export function AttendanceSheet({
             return presentCount * teacherRate;
         }
 
-        if (groupType === 'major') {
+        if (groupType === 'major' && groupLessons) {
             const monthStart = startOfMonth(date);
             const monthEnd = endOfMonth(date);
-            const weekDays = [1, 2, 3, 4, 5]; // Monday to Friday
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
             let totalLessonsInMonth = 0;
-            groupLessons.forEach(lesson => {
-                const dayOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(lesson.day);
-                if(weekDays.includes(dayOfWeek)){
-                    let currentDate = monthStart;
-                    while(currentDate <= monthEnd) {
-                        if(getDay(currentDate) === dayOfWeek) {
-                            totalLessonsInMonth++;
-                        }
-                        currentDate.setDate(currentDate.getDate() + 1);
-                    }
+            let currentDate = new Date(monthStart);
+            while(currentDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentDate)];
+                if(groupLessons.some(l => l.day === dayName)){
+                    totalLessonsInMonth++;
                 }
-            });
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
 
             if (totalLessonsInMonth === 0) return 0;
             
@@ -412,7 +408,7 @@ export function AttendanceSheet({
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
-                                    Ushbu sinfda o'quvchilar topilmadi.
+                                    Ushbu guruhda o'quvchilar topilmadi.
                                 </TableCell>
                             </TableRow>
                         )}
