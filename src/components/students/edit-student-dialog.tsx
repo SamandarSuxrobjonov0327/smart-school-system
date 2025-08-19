@@ -49,14 +49,13 @@ const studentSchema = z.object({
   phone3: z.string().optional(),
   address: z.string().optional(),
   status: z.enum(['active', 'inactive', 'waiting_list']),
-  // Fields for high school
   academicTrack: z.enum(['local', 'abroad']).optional(),
   majorSubjects: z.array(z.string()).optional(),
   compulsorySubjects: z.array(z.string()).optional(),
   isFlexSchedule: z.boolean().default(false).optional(),
 }).refine(data => {
-    if (data.academicTrack) {
-        return data.majorSubjects && data.majorSubjects.length > 0 && data.majorSubjects.length <= 2;
+    if (data.academicTrack === 'local') {
+        return data.majorSubjects && data.majorSubjects.length === 2;
     }
     return true;
 }, {

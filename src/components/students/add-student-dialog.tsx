@@ -39,6 +39,7 @@ import type { Class } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Checkbox } from "../ui/checkbox";
 import { Separator } from "../ui/separator";
+import { Badge } from "../ui/badge";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -53,16 +54,14 @@ const studentSchema = z.object({
   phone2: z.string().optional(),
   phone3: z.string().optional(),
   address: z.string().optional(),
-  // Fields for high school
   academicTrack: z.enum(['local', 'abroad']).optional(),
   majorSubjects: z.array(z.string()).optional(),
   compulsorySubjects: z.array(z.string()).optional(),
+  optionalCompulsorySubject: z.string().optional(),
   isFlexSchedule: z.boolean().default(false).optional(),
 }).refine(data => {
-    // This is a simplified check. A full implementation would check the class level from the DB.
-    // For now, we assume if academicTrack is set, it's a high school student.
-    if (data.academicTrack) {
-        return data.majorSubjects && data.majorSubjects.length > 0 && data.majorSubjects.length <= 2;
+    if (data.academicTrack === 'local') {
+        return data.majorSubjects && data.majorSubjects.length === 2;
     }
     return true;
 }, {
@@ -79,12 +78,12 @@ type AddStudentDialogProps = {
 };
 
 const allMajors = {
-    abroad: ["Matematika", "Ingliz tili", "Fizika", "Kimyo", "Biologiya"],
+    abroad: ["Matematika", "Ingliz tili"],
     local: ["Matematika", "Ingliz tili", "Fizika", "Kimyo", "Biologiya", "Tarix", "Ona tili"]
 };
 
 const allCompulsory = {
-    abroad: ["Tarix", "Ona tili", "Ingliz tili"],
+    abroad: ["Tarix", "Ona tili"], // Optional choices
     local: ["Ona tili", "Tarix", "Ingliz tili", "Matematika"]
 };
 
@@ -113,6 +112,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
       address: "",
       majorSubjects: [],
       compulsorySubjects: [],
+      optionalCompulsorySubject: "",
       isFlexSchedule: false,
     },
   });
@@ -120,23 +120,33 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
   const watchedDestinationClassId = form.watch("destinationClassId");
   const watchedAcademicTrack = form.watch("academicTrack");
   const watchedMajorSubjects = form.watch("majorSubjects");
+  const watchedOptionalCompulsory = form.watch("optionalCompulsorySubject");
 
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
 
   useEffect(() => {
-    if (watchedAcademicTrack) {
-      form.setValue('majorSubjects', []); // Reset major subjects when track changes
+    form.setValue('majorSubjects', []);
+    form.setValue('compulsorySubjects', []);
+    form.setValue('optionalCompulsorySubject', "");
+
+    if (watchedAcademicTrack === 'abroad') {
+      form.setValue('majorSubjects', ['Ingliz tili', 'Matematika']);
+      form.setValue('compulsorySubjects', ['Ingliz tili', 'Matematika']);
     }
   }, [watchedAcademicTrack, form]);
   
   useEffect(() => {
-      if (watchedMajorSubjects && watchedAcademicTrack) {
-          const compulsory = allCompulsory[watchedAcademicTrack];
+      if (watchedAcademicTrack === 'local' && watchedMajorSubjects) {
+          const compulsory = allCompulsory.local;
           const finalCompulsory = compulsory.filter(s => !watchedMajorSubjects.includes(s));
           form.setValue('compulsorySubjects', finalCompulsory);
+      } else if (watchedAcademicTrack === 'abroad') {
+          const baseCompulsory = ['Ingliz tili', 'Matematika'];
+          const optional = watchedOptionalCompulsory ? [watchedOptionalCompulsory] : [];
+          form.setValue('compulsorySubjects', [...baseCompulsory, ...optional]);
       }
-  }, [watchedMajorSubjects, watchedAcademicTrack, form]);
+  }, [watchedMajorSubjects, watchedAcademicTrack, watchedOptionalCompulsory, form]);
   
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
@@ -330,8 +340,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                 </FormItem>
                             )}
                         />
-                        {watchedAcademicTrack && (
-                            <>
+                        {watchedAcademicTrack === 'local' && (
                             <FormField
                                 control={form.control}
                                 name="majorSubjects"
@@ -339,22 +348,15 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                     <FormItem>
                                         <div className="mb-4">
                                             <FormLabel className="text-base">Asosiy fanlar (2 ta tanlang)</FormLabel>
-                                            <FormDescription>
-                                                Tanlangan yo'nalish bo'yicha mavjud asosiy fanlar.
-                                            </FormDescription>
                                         </div>
                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                                            {(allMajors[watchedAcademicTrack] || []).map((subject) => (
+                                            {(allMajors.local || []).map((subject) => (
                                             <FormField
                                                 key={subject}
                                                 control={form.control}
                                                 name="majorSubjects"
-                                                render={({ field }) => {
-                                                return (
-                                                    <FormItem
-                                                        key={subject}
-                                                        className="flex flex-row items-start space-x-3 space-y-0"
-                                                    >
+                                                render={({ field }) => (
+                                                    <FormItem key={subject} className="flex flex-row items-start space-x-3 space-y-0">
                                                         <FormControl>
                                                         <Checkbox
                                                             checked={field.value?.includes(subject)}
@@ -362,20 +364,13 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                                             onCheckedChange={(checked) => {
                                                                 return checked
                                                                 ? field.onChange([...(field.value || []), subject])
-                                                                : field.onChange(
-                                                                    field.value?.filter(
-                                                                        (value) => value !== subject
-                                                                    )
-                                                                    )
+                                                                : field.onChange(field.value?.filter((value) => value !== subject))
                                                             }}
                                                         />
                                                         </FormControl>
-                                                        <FormLabel className="font-normal">
-                                                            {subject}
-                                                        </FormLabel>
+                                                        <FormLabel className="font-normal">{subject}</FormLabel>
                                                     </FormItem>
-                                                )
-                                                }}
+                                                )}
                                             />
                                             ))}
                                         </div>
@@ -383,81 +378,95 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                     </FormItem>
                                 )}
                             />
-                            
-                            <Separator className="my-4" />
-
-                            <FormField
-                                control={form.control}
-                                name="compulsorySubjects"
-                                render={() => (
-                                    <FormItem>
-                                        <div className="mb-4">
-                                            <FormLabel className="text-base">Majburiy fanlar (tahrirlash mumkin)</FormLabel>
-                                            <FormDescription>
-                                                Fanlar avtomatik tanlanadi, lekin siz o'zgartirishingiz mumkin.
-                                            </FormDescription>
-                                        </div>
-                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                                            {(allCompulsory[watchedAcademicTrack] || []).map((subject) => (
-                                                <FormField
-                                                    key={subject}
-                                                    control={form.control}
-                                                    name="compulsorySubjects"
-                                                    render={({ field }) => {
-                                                        const isChecked = field.value?.includes(subject) ?? false;
-                                                        return (
-                                                            <FormItem
-                                                                key={subject}
-                                                                className="flex flex-row items-start space-x-3 space-y-0"
-                                                            >
-                                                                <FormControl>
-                                                                    <Checkbox
-                                                                        checked={isChecked}
-                                                                        onCheckedChange={(checked) => {
-                                                                            const currentValue = field.value || [];
-                                                                            return checked
-                                                                                ? field.onChange([...currentValue, subject])
-                                                                                : field.onChange(currentValue.filter(value => value !== subject));
-                                                                        }}
-                                                                    />
-                                                                </FormControl>
-                                                                <FormLabel className="font-normal">
-                                                                    {subject}
-                                                                </FormLabel>
-                                                            </FormItem>
-                                                        );
-                                                    }}
-                                                />
-                                            ))}
-                                        </div>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="isFlexSchedule"
-                                render={({ field }) => (
-                                    <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4 mt-4">
-                                    <FormControl>
-                                        <Checkbox
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                        />
-                                    </FormControl>
-                                    <div className="space-y-1 leading-none">
-                                        <FormLabel>
-                                            Moslashuvchan dars jadvali
-                                        </FormLabel>
-                                        <FormDescription>
-                                            Bu o'quvchi uchun alohida dars jadvali tuziladi.
-                                        </FormDescription>
-                                    </div>
-                                    </FormItem>
-                                )}
-                                />
-                            </>
                         )}
+                        {watchedAcademicTrack === 'abroad' && (
+                            <div>
+                                <FormItem>
+                                    <FormLabel className="text-base">Asosiy fanlar</FormLabel>
+                                    <div className="flex gap-2 pt-2">
+                                        {allMajors.abroad.map(s => <Badge key={s}>{s}</Badge>)}
+                                    </div>
+                                </FormItem>
+                            </div>
+                        )}
+                        
+                        <Separator className="my-4" />
+
+                        {watchedAcademicTrack === 'local' && form.getValues('compulsorySubjects')?.length > 0 && (
+                             <FormItem>
+                                <div className="mb-4">
+                                    <FormLabel className="text-base">Majburiy fanlar</FormLabel>
+                                    <FormDescription>
+                                        Ushbu fanlar avtomatik tanlandi.
+                                    </FormDescription>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    {form.getValues('compulsorySubjects')?.map((subject) => (
+                                        <Badge key={subject} variant="secondary">{subject}</Badge>
+                                    ))}
+                                </div>
+                            </FormItem>
+                        )}
+                        
+                        {watchedAcademicTrack === 'abroad' && (
+                             <FormItem>
+                                <div className="mb-4">
+                                    <FormLabel className="text-base">Majburiy fanlar</FormLabel>
+                                    <FormDescription>
+                                        Matematika va Ingliz tili avtomatik tanlandi. Qo'shimcha bitta fan tanlashingiz mumkin (ixtiyoriy).
+                                    </FormDescription>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-4">
+                                     <div className="flex gap-2">
+                                        <Badge variant="secondary">Matematika</Badge>
+                                        <Badge variant="secondary">Ingliz tili</Badge>
+                                    </div>
+                                    <FormField
+                                        control={form.control}
+                                        name="optionalCompulsorySubject"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                    <FormControl>
+                                                        <SelectTrigger className="w-[200px]">
+                                                            <SelectValue placeholder="Qo'shimcha fan..." />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="">- Hech qaysi -</SelectItem>
+                                                        {allCompulsory.abroad.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                                    </SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                            </FormItem>
+                        )}
+
+
+                         <FormField
+                            control={form.control}
+                            name="isFlexSchedule"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4 mt-4">
+                                <FormControl>
+                                    <Checkbox
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                                <div className="space-y-1 leading-none">
+                                    <FormLabel>
+                                        Moslashuvchan dars jadvali
+                                    </FormLabel>
+                                    <FormDescription>
+                                        Bu o'quvchi uchun alohida dars jadvali tuziladi.
+                                    </FormDescription>
+                                </div>
+                                </FormItem>
+                            )}
+                            />
                     </div>
                 )}
 
