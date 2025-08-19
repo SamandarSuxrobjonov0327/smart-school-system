@@ -41,6 +41,7 @@ import { useTranslation } from "@/hooks/use-translation";
 const classSchema = z.object({
   name: z.string().min(1, "Sinf nomi kiritilishi shart"),
   teacherId: z.string().min(1, "Sinf rahbari tanlanishi shart"),
+  level: z.enum(['primary', 'middle', 'high'], { required_error: "Sinf darajasini tanlang"}),
 });
 
 type ClassFormData = z.infer<typeof classSchema>;
@@ -142,6 +143,28 @@ export function AddClassDialog({ teachers, onClassAdded }: AddClassDialogProps) 
                           </SelectItem>
                         ))
                       )}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="level"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Sinf Darajasi</FormLabel>
+                   <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Darajani tanlang" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                        <SelectItem value="primary">Boshlang'ich (1-4)</SelectItem>
+                        <SelectItem value="middle">O'rta (5-8)</SelectItem>
+                        <SelectItem value="high">Yuqori (9-11)</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />

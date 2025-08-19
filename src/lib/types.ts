@@ -54,6 +54,11 @@ export type Student = {
   dormitoryFee?: number;
   status: 'active' | 'inactive' | 'waiting_list';
   statusChangeDate?: string; // "yyyy-MM-dd"
+  
+  // Fields for new high school system
+  academicTrack?: 'abroad' | 'local' | null;
+  majorSubjects?: string[];
+  compulsorySubjects?: string[];
 };
 
 export type Class = {
@@ -61,6 +66,7 @@ export type Class = {
   name: string;
   teacherId: string;
   masteryLevel?: number;
+  level: 'primary' | 'middle' | 'high'; // 1-4, 5-8, 9-11
 };
 
 export type AttendanceRecord = {

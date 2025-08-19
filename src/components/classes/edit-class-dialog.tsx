@@ -39,6 +39,7 @@ import type { Teacher, Class } from "@/lib/types";
 const classSchema = z.object({
   name: z.string().min(1, "Sinf nomi kiritilishi shart"),
   teacherId: z.string().min(1, "Sinf rahbari tanlanishi shart"),
+  level: z.enum(['primary', 'middle', 'high'], { required_error: "Sinf darajasini tanlang"}),
   masteryLevel: z.coerce
     .number()
     .min(0, "Daraja 0 dan kam bo'lmasligi kerak")
@@ -65,6 +66,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
     defaultValues: {
       name: classData.name,
       teacherId: classData.teacherId,
+      level: classData.level,
       masteryLevel: classData.masteryLevel || 0,
     },
   });
@@ -74,6 +76,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
         form.reset({
             name: classData.name,
             teacherId: classData.teacherId,
+            level: classData.level,
             masteryLevel: classData.masteryLevel || 0,
         });
     }
@@ -86,6 +89,7 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
       await updateDoc(classRef, {
         name: data.name,
         teacherId: data.teacherId,
+        level: data.level,
         masteryLevel: data.masteryLevel,
       });
       
@@ -150,6 +154,28 @@ export function EditClassDialog({ classData, teachers, onClassUpdated, children 
                             {teacher.firstName} {teacher.lastName}
                           </SelectItem>
                         ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="level"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Sinf Darajasi</FormLabel>
+                   <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Darajani tanlang" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                        <SelectItem value="primary">Boshlang'ich (1-4)</SelectItem>
+                        <SelectItem value="middle">O'rta (5-8)</SelectItem>
+                        <SelectItem value="high">Yuqori (9-11)</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
