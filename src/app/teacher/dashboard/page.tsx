@@ -152,10 +152,10 @@ export default function TeacherDashboardPage() {
 
                             for (const day of monthDays) {
                                 const dayName = dayMap[getDay(day)];
-                                const dateString = format(day, 'yyyy-MM-dd');
                                 const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
 
                                 for (const lesson of teacherLessonsForDay) {
+                                    const dateString = format(day, 'yyyy-MM-dd');
                                     const attendanceRecord = attendanceByDate[dateString];
                                     const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
                                     const lessonTime = timeSlots[lesson.period - 1];
@@ -462,69 +462,8 @@ export default function TeacherDashboardPage() {
                 </CardContent>
             </Card>
 
-             {highSchoolTimetable.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Yuqori sinflar uchun dars jadvalim</CardTitle>
-                        <CardDescription>Sizning bu haftadagi yuqori sinf guruhlari uchun darslaringiz.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="border rounded-lg overflow-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Hafta kuni</TableHead>
-                                        <TableHead>Vaqt</TableHead>
-                                        <TableHead>Guruh</TableHead>
-                                        <TableHead>Xona</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {days.map(day => (
-                                        highSchoolTimetable.filter(lesson => lesson.day === day).map((lesson, index) => {
-                                            const now = new Date();
-                                            const dayName = daysOfWeek[now.getDay()];
-                                            const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
-                                            const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-                                            
-                                            const lessonStartTime = setMinutes(setHours(now, startHour), startMinute);
-                                            const lessonEndTime = setMinutes(setHours(now, endHour), endMinute);
-
-                                            const isActive = day === dayName && now >= lessonStartTime && now < lessonEndTime;
-
-                                            return (
-                                                <TableRow 
-                                                    key={`${day}-${lesson.groupId}-${index}`}
-                                                    className={cn(isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20")}
-                                                >
-                                                    <TableCell>{day}</TableCell>
-                                                    <TableCell>{lesson.startTime} - {lesson.endTime}</TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            <Group className="h-4 w-4 text-muted-foreground" />
-                                                            <div>
-                                                                <p className="font-medium">{capitalizeWords(lesson.groupName)}</p>
-                                                                <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.subject)}</p>
-                                                            </div>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {lesson.roomId && (
-                                                            <div className="flex items-center gap-2">
-                                                                <Home className="h-4 w-4 text-muted-foreground"/>
-                                                                {getRoomInfo(lesson.roomId)}
-                                                            </div>
-                                                        )}
-                                                    </TableCell>
-                                                </TableRow>
-                                            )
-                                        })
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </CardContent>
-                </Card>
+            {highSchoolTimetable.length > 0 && (
+                <Button>Yuqori sinflar uchun davomat</Button>
             )}
 
             {missedLessons.length > 0 && (
