@@ -3,7 +3,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 import { db, auth } from "@/lib/firebase";
 import type { StudentGroup, Student, Teacher, Class } from "@/lib/types";
@@ -26,6 +27,8 @@ export default function HighSchoolSchedulePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [editingGroup, setEditingGroup] = useState<StudentGroup | null>(null);
     const [subjectFilter, setSubjectFilter] = useState<string>("all");
+    const router = useRouter();
+    const [user, setUser] = useState<User | null>(null);
 
     const fetchData = useCallback(async () => {
         // No flicker on refetch
@@ -51,15 +54,22 @@ export default function HighSchoolSchedulePage() {
     }, []);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
-            if (user) {
-                fetchData();
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+                if (currentUser.email !== 'samandarsuhrobjonov@gmail.com') {
+                    // Redirect non-admin users
+                    router.push('/teacher/dashboard'); 
+                } else {
+                    fetchData();
+                }
             } else {
-                setIsLoading(false);
+                // If no user, redirect to login
+                router.push('/login');
             }
         });
         return () => unsubscribe();
-    }, [fetchData]);
+    }, [fetchData, router]);
     
     const getTeacherName = (teacherId: string) => {
         const teacher = teachers.find(t => t.id === teacherId);
@@ -86,6 +96,14 @@ export default function HighSchoolSchedulePage() {
     const filteredGroups = subjectFilter === "all" 
         ? groups 
         : groups.filter(g => g.subject === subjectFilter);
+        
+    if (!user || user.email !== 'samandarsuhrobjonov@gmail.com') {
+        return (
+             <div className="flex justify-center items-center h-screen">
+                <p>Ruxsat yo'q...</p>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-8">
