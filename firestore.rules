@@ -1,19 +1,51 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if a user is an admin
-    function isAdmin() {
-      // In a real app, this would be a custom claim or a check against a list of admin UIDs.
-      // For now, we are using the specific email provided.
-      return request.auth.token.email == 'samandarsuhrobjonov@gmail.com';
+    // Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    // Allow reads for any authenticated user, and writes only for admins
-    match /{document=**} {
+    // Allow authenticated users to read/write to the 'attendance' collection
+    match /attendance/{attendanceId} {
+      allow read, create, update: if request.auth != null;
+    }
+
+    // Allow authenticated users to read from other collections
+    match /classes/{classId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+    }
+    match /teachers/{teacherId} {
+      allow read: if request.auth != null;
+    }
+    match /students/{studentId} {
+      allow read: if request.auth != null;
+    }
+    match /timetables/{timetableId} {
+      allow read: if request.auth != null;
+    }
+    match /salaryGrades/{gradeId} {
+      allow read: if request.auth != null;
+    }
+    match /notifications/{notificationId} {
+      allow read, write: if request.auth != null;
+    }
+     match /kitchenMenu/{day} {
+      allow read, write: if request.auth != null;
+    }
+     match /kitchenDuties/{dutyId} {
+      allow read, write: if request.auth != null;
+    }
+     match /transactions/{transactionId} {
+      allow read, write: if request.auth != null;
+    }
+     match /rooms/{roomId} {
+      allow read, write: if request.auth != null;
+    }
+     match /studentGroups/{groupId} {
+      allow read, write: if request.auth != null;
     }
   }
 }
