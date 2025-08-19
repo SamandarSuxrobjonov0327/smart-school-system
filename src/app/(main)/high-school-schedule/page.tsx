@@ -6,7 +6,7 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { db, auth } from "@/lib/firebase";
-import type { StudentGroup, Student, Teacher } from "@/lib/types";
+import type { StudentGroup, Student, Teacher, Class } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,21 +20,25 @@ export default function HighSchoolSchedulePage() {
     const [groups, setGroups] = useState<StudentGroup[]>([]);
     const [students, setStudents] = useState<Student[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
+    const [classes, setClasses] = useState<Class[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [editingGroup, setEditingGroup] = useState<StudentGroup | null>(null);
 
     const fetchData = useCallback(async () => {
         // No flicker on refetch
         try {
-            const [groupsSnap, studentsSnap, teachersSnap] = await Promise.all([
+            const [groupsSnap, studentsSnap, teachersSnap, classesSnap] = await Promise.all([
                 getDocs(collection(db, "studentGroups")),
                 getDocs(query(collection(db, "students"), where("isFlexSchedule", "==", true))),
-                getDocs(collection(db, "teachers"))
+                getDocs(collection(db, "teachers")),
+                getDocs(collection(db, "classes"))
             ]);
 
             setGroups(groupsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup)).sort((a,b) => a.name.localeCompare(b.name)));
             setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
             setTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+            setClasses(classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
+
 
         } catch (error) {
             console.error("Error fetching data:", error);
@@ -138,6 +142,7 @@ export default function HighSchoolSchedulePage() {
                     allTeachers={teachers} 
                     allStudents={students}
                     allSubjects={getTeacherSubjects()}
+                    allClasses={classes}
                     onClose={handleCloseDialog}
                 />
             )}

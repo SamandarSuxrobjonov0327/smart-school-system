@@ -37,7 +37,7 @@ import {
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import type { StudentGroup, Teacher, Student, TimetableEntry } from "@/lib/types";
+import type { StudentGroup, Teacher, Student, TimetableEntry, Class } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
@@ -67,6 +67,7 @@ type EditGroupDialogProps = {
   allTeachers: Teacher[];
   allStudents: Student[];
   allSubjects: string[];
+  allClasses: Class[];
   onClose: () => void;
 };
 
@@ -86,12 +87,13 @@ const timeSlots = [
 const lessonDurationMinutes = 45;
 
 
-export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, onClose }: EditGroupDialogProps) {
+export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, allClasses, onClose }: EditGroupDialogProps) {
   const [isOpen, setIsOpen] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [otherTimetableEntries, setOtherTimetableEntries] = useState<TimetableEntry[]>([]);
   const [otherGroupSchedules, setOtherGroupSchedules] = useState<StudentGroup[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterClassId, setFilterClassId] = useState("all");
   const { toast } = useToast();
 
   const form = useForm<GroupFormData>({
@@ -112,6 +114,10 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
   
   const watchedLessons = form.watch("lessons");
   const watchedStudentIds = form.watch("studentIds") || [];
+  
+  const getClassName = (classId: string) => {
+    return allClasses.find(c => c.id === classId)?.name || "N/A";
+  }
 
   useEffect(() => {
     const fetchSchedules = async () => {
@@ -120,10 +126,8 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                 getDocs(collection(db, "timetables")),
                 getDocs(query(collection(db, "studentGroups"), where("__name__", "!=", group.id)))
             ]);
-            const regularTimetableEntries = timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry));
-            setOtherTimetableEntries(regularTimetableEntries);
-            const otherGroups = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
-            setOtherGroupSchedules(otherGroups);
+            setOtherTimetableEntries(timetableSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as TimetableEntry)));
+            setOtherGroupSchedules(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
         } catch (error) {
             console.error("Error fetching other group schedules:", error);
         }
@@ -228,12 +232,13 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
     const availableStudents = allStudents
         .filter(s => !watchedStudentIds.includes(s.id))
         .filter(s => {
-            const fullName = `${s.firstName} ${s.lastName}`.toLowerCase();
-            return fullName.includes(searchQuery.toLowerCase());
+             const classMatch = filterClassId === 'all' || s.classId === filterClassId;
+             const nameMatch = `${s.firstName} ${s.lastName}`.toLowerCase().includes(searchQuery.toLowerCase());
+             return classMatch && nameMatch;
         });
 
     return { availableStudents, groupMembers };
-  }, [allStudents, watchedStudentIds, searchQuery]);
+  }, [allStudents, watchedStudentIds, searchQuery, filterClassId]);
 
 
   return (
@@ -274,14 +279,28 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                         {/* Available Students Column */}
                         <div className="border rounded-lg p-2">
                            <h4 className="text-sm font-semibold mb-2 p-2">Mavjud o'quvchilar ({availableStudents.length})</h4>
-                           <Input placeholder="Qidirish..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="mb-2"/>
+                            <div className="flex gap-2 mb-2">
+                               <Input placeholder="Qidirish..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="flex-1"/>
+                               <Select value={filterClassId} onValueChange={setFilterClassId}>
+                                   <SelectTrigger className="w-[180px]">
+                                       <SelectValue placeholder="Sinfni tanlang" />
+                                   </SelectTrigger>
+                                   <SelectContent>
+                                       <SelectItem value="all">Barcha sinflar</SelectItem>
+                                       {allClasses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                   </SelectContent>
+                               </Select>
+                            </div>
                            <ScrollArea className="h-52">
                                 <div className="space-y-1">
                                     {availableStudents.length > 0 ? availableStudents.map(student => (
                                         <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
                                             <div className="flex items-center gap-2">
                                                 <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
-                                                <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                <div>
+                                                    <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                    <p className="text-xs text-muted-foreground">{getClassName(student.classId)}</p>
+                                                </div>
                                             </div>
                                             <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, false)}>
                                                 <ArrowRight className="h-4 w-4 text-green-500" />
@@ -294,13 +313,16 @@ export function EditGroupDialog({ group, allTeachers, allStudents, allSubjects, 
                         {/* Group Members Column */}
                         <div className="border rounded-lg p-2">
                            <h4 className="text-sm font-semibold mb-2 p-2">Guruh a'zolari ({groupMembers.length})</h4>
-                           <ScrollArea className="h-64">
+                           <ScrollArea className="h-[270px]">
                                <div className="space-y-1">
                                    {groupMembers.length > 0 ? groupMembers.map(student => (
                                        <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
                                            <div className="flex items-center gap-2">
                                                <Avatar className="h-6 w-6"><AvatarImage src={student.avatarUrl}/><AvatarFallback>{student.firstName[0]}</AvatarFallback></Avatar>
-                                               <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                <div>
+                                                    <span className="text-sm">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                    <p className="text-xs text-muted-foreground">{getClassName(student.classId)}</p>
+                                                </div>
                                            </div>
                                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleStudentToggle(student.id, true)}>
                                                 <ArrowLeft className="h-4 w-4 text-destructive"/>
