@@ -56,7 +56,7 @@ export default function TeacherDashboardPage() {
     const [teacherRate, setTeacherRate] = useState(0);
     
     const [now, setNow] = useState<Date | null>(null);
-    const [selectedAttendance, setSelectedAttendance] = useState<{ classId: string; date: Date; period: number } | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
@@ -273,6 +273,27 @@ export default function TeacherDashboardPage() {
         }
     }
     
+    const isCurrentHighSchoolLesson = (day: string, startTime: string, endTime: string) => {
+        if (!now) return false;
+
+        const dayName = daysOfWeek[now.getDay()];
+        if (day !== dayName) return false;
+
+        const [startHour, startMinute] = startTime.split(':').map(Number);
+        const [endHour, endMinute] = endTime.split(':').map(Number);
+
+        const lessonStartTime = setMinutes(setHours(now, startHour), startMinute);
+        const lessonEndTime = setMinutes(setHours(now, endHour), endMinute);
+
+        return now >= lessonStartTime && now < lessonEndTime;
+    };
+
+    const handleHighSchoolLessonClick = (groupId: string | undefined, isActive: boolean) => {
+        if (isActive && groupId) {
+            setSelectedAttendance({ groupId: groupId, date: new Date(), period: 1 }); // Period is dummy here
+        }
+    };
+    
      const totalMissedSalary = missedLessons
         .filter(l => !l.exceptionGranted)
         .reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
@@ -400,7 +421,7 @@ export default function TeacherDashboardPage() {
                             <Button asChild>
                                 <Link href={`/classes/${myClass.id}`}>Sinfni to'liq ko'rish</Link>
                             </Button>
-                        </CardFooter>
+                         </CardFooter>
                     </Card>
                 )}
             </div>
@@ -483,26 +504,35 @@ export default function TeacherDashboardPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {highSchoolTimetable.map((lesson, index) => (
-                                    <TableRow key={index}>
-                                        <TableCell>
-                                            <div className="font-medium">{lesson.day}</div>
-                                            <div className="text-sm text-muted-foreground">{lesson.startTime} - {lesson.endTime}</div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="font-medium">{lesson.groupName}</div>
-                                            <div className="text-sm text-muted-foreground">{lesson.subject}</div>
-                                        </TableCell>
-                                        <TableCell>
-                                            {lesson.roomId ? getRoomInfo(lesson.roomId) : '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant={lesson.groupType === 'major' ? 'default' : 'secondary'}>
-                                                {lesson.groupType === 'major' ? 'Asosiy' : 'Majburiy'}
-                                            </Badge>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
+                                {highSchoolTimetable.map((lesson, index) => {
+                                    const isActive = isCurrentHighSchoolLesson(lesson.day, lesson.startTime, lesson.endTime);
+                                    return (
+                                        <TableRow 
+                                            key={index}
+                                            onClick={() => handleHighSchoolLessonClick(lesson.groupId, isActive)}
+                                            className={cn(
+                                                isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20"
+                                            )}
+                                        >
+                                            <TableCell>
+                                                <div className="font-medium">{lesson.day}</div>
+                                                <div className="text-sm text-muted-foreground">{lesson.startTime} - {lesson.endTime}</div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="font-medium">{lesson.groupName}</div>
+                                                <div className="text-sm text-muted-foreground">{lesson.subject}</div>
+                                            </TableCell>
+                                            <TableCell>
+                                                {lesson.roomId ? getRoomInfo(lesson.roomId) : '-'}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={lesson.groupType === 'major' ? 'default' : 'secondary'}>
+                                                    {lesson.groupType === 'major' ? 'Asosiy' : 'Majburiy'}
+                                                </Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
                             </TableBody>
                         </Table>
                     </CardContent>
@@ -565,7 +595,10 @@ export default function TeacherDashboardPage() {
                          <div>
                             <CardTitle>Davomat varaqasi</CardTitle>
                             <CardDescription>
-                                {allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.
+                                {selectedAttendance.classId ? 
+                                    `${allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.` :
+                                    `${studentGroups.find(g => g.id === selectedAttendance.groupId)?.name} guruhi uchun davomat.`
+                                }
                             </CardDescription>
                          </div>
                          <Button variant="ghost" size="icon" onClick={handleCloseAttendanceSheet}>
@@ -574,7 +607,8 @@ export default function TeacherDashboardPage() {
                     </CardHeader>
                     <CardContent>
                         <AttendanceSheet 
-                            classId={selectedAttendance.classId} 
+                            classId={selectedAttendance.classId}
+                            groupId={selectedAttendance.groupId}
                             date={selectedAttendance.date}
                             activePeriod={selectedAttendance.period}
                             teacherRate={teacherRate}

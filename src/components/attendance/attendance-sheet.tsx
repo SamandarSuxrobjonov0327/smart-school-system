@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, AttendanceRecord } from "@/lib/types";
+import type { Student, AttendanceRecord, StudentGroup } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -23,7 +23,8 @@ type AttendanceStatus = "present" | "absent" | "late";
 type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
 
 type AttendanceSheetProps = {
-    classId: string;
+    classId?: string;
+    groupId?: string;
     date: Date;
     activePeriod?: number; // Period is 1-based index
     teacherRate?: number;
@@ -38,7 +39,7 @@ const timeSlots = [
 const NUM_PERIODS = timeSlots.length;
 const MAX_SAVES_PER_LESSON = 2;
 
-export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, onSalaryUpdate, onClose }: AttendanceSheetProps) {
+export function AttendanceSheet({ classId, groupId, date, activePeriod, teacherRate = 0, onSalaryUpdate, onClose }: AttendanceSheetProps) {
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
@@ -53,6 +54,17 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     
     const savesForCurrentPeriod = (activePeriod && saveCounts[activePeriod]) || 0;
     const canSave = savesForCurrentPeriod < MAX_SAVES_PER_LESSON;
+    
+    const attendanceDocId = useMemo(() => {
+        const formattedDate = format(date, 'yyyy-MM-dd');
+        if (groupId) {
+             return `${groupId}_${formattedDate}`;
+        }
+        if (classId) {
+             return `${classId}_${formattedDate}`;
+        }
+        return null;
+    }, [classId, groupId, date]);
 
 
     useEffect(() => {
@@ -77,34 +89,47 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
     }, []);
 
     const fetchAttendanceAndStudents = useCallback(async () => {
-        if (!classId || !date) return;
+        if (!classId && !groupId) return;
         setIsLoading(true);
 
         try {
-            const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
-            const studentsSnapshot = await getDocs(studentsQuery);
-            const studentsData = studentsSnapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as Student))
-                .sort((a,b) => a.firstName.localeCompare(b.firstName));
-            
+            let studentsData: Student[] = [];
+
+            if (groupId) {
+                const groupDoc = await getDoc(doc(db, "studentGroups", groupId));
+                if (groupDoc.exists()) {
+                    const groupData = groupDoc.data() as StudentGroup;
+                    if (groupData.studentIds && groupData.studentIds.length > 0) {
+                        const studentsQuery = query(collection(db, "students"), where("__name__", "in", groupData.studentIds));
+                        const studentsSnapshot = await getDocs(studentsQuery);
+                        studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+                    }
+                }
+            } else if (classId) {
+                const studentsQuery = query(collection(db, "students"), where("classId", "==", classId));
+                const studentsSnapshot = await getDocs(studentsQuery);
+                studentsData = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            }
+
+            studentsData.sort((a,b) => a.firstName.localeCompare(b.firstName));
             setStudents(studentsData);
+            
+            if (attendanceDocId) {
+                const attendanceDocRef = doc(db, "attendance", attendanceDocId);
+                const docSnap = await getDoc(attendanceDocRef);
 
-            const formattedDate = format(date, 'yyyy-MM-dd');
-            const attendanceDocId = `${classId}_${formattedDate}`;
-            const attendanceDocRef = doc(db, "attendance", attendanceDocId);
-            const docSnap = await getDoc(attendanceDocRef);
-
-            if (docSnap.exists()) {
-                const data = docSnap.data() as AttendanceRecord;
-                setAttendance(data.records || {});
-                setSaveCounts(data.saveCounts || {});
-            } else {
-                const initialAttendance: HourlyAttendanceState = {};
-                studentsData.forEach(student => {
-                    initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
-                });
-                setAttendance(initialAttendance);
-                setSaveCounts({});
+                if (docSnap.exists()) {
+                    const data = docSnap.data() as AttendanceRecord;
+                    setAttendance(data.records || {});
+                    setSaveCounts(data.saveCounts || {});
+                } else {
+                    const initialAttendance: HourlyAttendanceState = {};
+                    studentsData.forEach(student => {
+                        initialAttendance[student.id] = Array(NUM_PERIODS).fill("present");
+                    });
+                    setAttendance(initialAttendance);
+                    setSaveCounts({});
+                }
             }
 
         } catch (error) {
@@ -117,7 +142,7 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
         } finally {
             setIsLoading(false);
         }
-    }, [classId, date, toast]);
+    }, [classId, groupId, attendanceDocId, toast]);
 
     useEffect(() => {
         fetchAttendanceAndStudents();
@@ -150,10 +175,10 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
             toast({ variant: "destructive", title: "Cheklovga yetildi", description: "Siz bu dars uchun davomatni 2 martadan ortiq saqlay olmaysiz." });
             return;
         }
+        
+        if (!attendanceDocId) return;
 
         setIsSubmitting(true);
-        const formattedDate = format(date, 'yyyy-MM-dd');
-        const attendanceDocId = `${classId}_${formattedDate}`;
         const attendanceDocRef = doc(db, "attendance", attendanceDocId);
 
         const newSaveCounts = { ...saveCounts };
@@ -163,8 +188,9 @@ export function AttendanceSheet({ classId, date, activePeriod, teacherRate = 0, 
 
         try {
             await setDoc(attendanceDocRef, {
-                classId,
-                date: formattedDate,
+                classId: classId || null,
+                groupId: groupId || null,
+                date: format(date, 'yyyy-MM-dd'),
                 records: attendance,
                 saveCounts: newSaveCounts,
                 lastUpdated: new Date().toISOString(),
