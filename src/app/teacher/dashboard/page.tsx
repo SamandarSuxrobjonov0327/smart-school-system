@@ -296,14 +296,13 @@ export default function TeacherDashboardPage() {
     };
 
     const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
-        if (isActive) {
-            setSelectedAttendance({ 
-                groupId: lesson.groupId, 
-                date: new Date(), 
-                period: 1, // Period is dummy here, but required
-                groupType: lesson.groupType
-            });
-        }
+        // Test uchun vaqtinchalik ochirildi: if (isActive)
+        setSelectedAttendance({ 
+            groupId: lesson.groupId, 
+            date: new Date(), 
+            period: 1, // Period is dummy here, but required
+            groupType: lesson.groupType
+        });
     };
     
      const totalMissedSalary = missedLessons
@@ -524,7 +523,7 @@ export default function TeacherDashboardPage() {
                                             key={index}
                                             onClick={() => handleHighSchoolLessonClick(lesson, isActive)}
                                             className={cn(
-                                                isActive && "cursor-pointer hover:bg-secondary",
+                                                "cursor-pointer hover:bg-secondary",
                                                 isActive && "bg-primary/10 border-l-4 border-primary hover:bg-primary/20"
                                             )}
                                         >
