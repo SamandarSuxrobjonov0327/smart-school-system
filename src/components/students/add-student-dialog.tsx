@@ -35,8 +35,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import type { Class, StudentGroup, Student } from "@/lib/types";
+import type { Class, StudentGroup, Student, Teacher } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { capitalizeWords } from "@/lib/utils";
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -93,6 +94,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [majorGroups, setMajorGroups] = useState<StudentGroup[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const { toast } = useToast();
   const { t } = useTranslation();
 
@@ -115,19 +117,23 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   });
   
   useEffect(() => {
-    const fetchMajorGroups = async () => {
+    const fetchData = async () => {
         if (isOpen) {
             try {
-                const q = query(collection(db, "studentGroups"), where("type", "==", "major"));
-                const snapshot = await getDocs(q);
-                const groups = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup));
+                const [groupsSnapshot, teachersSnapshot] = await Promise.all([
+                     getDocs(query(collection(db, "studentGroups"), where("type", "==", "major"))),
+                     getDocs(collection(db, "teachers"))
+                ]);
+                const groups = groupsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup));
                 setMajorGroups(groups);
+                const teacherData = teachersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher));
+                setTeachers(teacherData);
             } catch (error) {
-                console.error("Error fetching major groups:", error);
+                console.error("Error fetching data for dialog:", error);
             }
         }
     }
-    fetchMajorGroups();
+    fetchData();
   }, [isOpen]);
 
   const watchedDestinationClassId = form.watch("destinationClassId");
@@ -140,6 +146,11 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
   
+  const getTeacherName = (teacherId: string) => {
+    const teacher = teachers.find(t => t.id === teacherId);
+    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+  }
+
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
     if (value.length > 8) value = value.slice(0, 8);
@@ -387,7 +398,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                     <FormItem>
                                         <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
                                             <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                            <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+                                            <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
                                         </Select>
                                         <FormMessage/>
                                     </FormItem>
@@ -407,7 +418,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                     <FormItem>
                                         <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
                                             <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                            <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+                                            <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
                                         </Select>
                                         <FormMessage/>
                                     </FormItem>
