@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection, getDocs, query } from "firebase/firestore";
+import { addDoc, collection, getDocs, query, getDoc } from "firebase/firestore";
 import { UserPlus, Wand2, Eye, EyeOff } from "lucide-react";
 import { format, parse } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
@@ -35,7 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import type { Class, Teacher, TimetableEntry } from "@/lib/types";
+import type { Class, Teacher, TimetableEntry, Student } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Checkbox } from "../ui/checkbox";
 import { Separator } from "../ui/separator";
@@ -75,7 +75,7 @@ type StudentFormData = z.infer<typeof studentSchema>;
 
 type AddStudentDialogProps = {
   classes: Class[];
-  onStudentAdded: () => void;
+  onStudentAdded: (student: Student) => void;
 };
 
 const allMajors = {
@@ -259,13 +259,17 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         studentData.isFlexSchedule = data.isFlexSchedule;
       }
 
-      await addDoc(collection(db, "students"), studentData);
+      const docRef = await addDoc(collection(db, "students"), studentData);
       
       toast({
         title: "Muvaffaqiyatli!",
         description: `Yangi o'quvchi ${data.firstName} ${data.lastName} tizimga qo'shildi.`,
       });
-      onStudentAdded();
+      
+      const newStudentDoc = await getDoc(docRef);
+      const newStudent = { id: newStudentDoc.id, ...newStudentDoc.data() } as Student;
+
+      onStudentAdded(newStudent);
       setIsOpen(false);
       form.reset();
     } catch (error) {

@@ -72,8 +72,8 @@ export default function AdmissionsPage() {
     return () => unsubscribe();
   }, [fetchData, router]);
 
-  const handleStudentTransferred = (student: Student) => {
-    fetchData(); // Refetch the waiting list
+  const handleStudentAction = (student: Student) => {
+    fetchData(); // Refetch the waiting list and other data
     setStudentForFeeEdit(student);
     setIsFeeDialogOpen(true);
   };
@@ -81,14 +81,14 @@ export default function AdmissionsPage() {
   const handleFeeDialogClose = () => {
     setIsFeeDialogOpen(false);
     setStudentForFeeEdit(null);
-    fetchData(); // Refetch data in case fees were updated
+    fetchData(); // Refetch data in case fees were updated or student was added
   }
 
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Qabulxona">
-        <AddStudentDialog classes={classes} onStudentAdded={fetchData} />
+        <AddStudentDialog classes={classes} onStudentAdded={handleStudentAction} />
       </PageHeader>
       <Card>
         <CardHeader>
@@ -150,7 +150,7 @@ export default function AdmissionsPage() {
                               <ViewStudentDialog student={student}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Ma'lumotlarni ko'rish</DropdownMenuItem>
                               </ViewStudentDialog>
-                              <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={handleStudentTransferred}>
+                              <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={handleStudentAction}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Sinfga o'tkazish</DropdownMenuItem>
                               </TransferFromWaitingListDialog>
                               <DropdownMenuSeparator />
@@ -174,10 +174,7 @@ export default function AdmissionsPage() {
             onStudentUpdated={handleFeeDialogClose}
             open={isFeeDialogOpen}
             onOpenChange={setIsFeeDialogOpen}
-        >
-            {/* This is a controlled dialog, so no trigger is rendered */}
-            <></>
-        </EditStudentFeeDialog>
+        />
       )}
     </div>
   );
