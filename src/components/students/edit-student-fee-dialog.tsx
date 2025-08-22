@@ -46,10 +46,12 @@ type EditStudentFeeDialogProps = {
   student: Student;
   onStudentUpdated: () => void;
   children: React.ReactNode;
+  // Prop to control the dialog from the outside
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function EditStudentFeeDialog({ student, onStudentUpdated, children }: EditStudentFeeDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function EditStudentFeeDialog({ student, onStudentUpdated, children, open, onOpenChange }: EditStudentFeeDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -84,11 +86,11 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
   });
   
   useEffect(() => {
-      if(isOpen) {
+      if(open) {
           form.reset(getInitialFormValues());
       }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, student]);
+  }, [open, student]);
 
   const watchedValues = form.watch();
 
@@ -154,7 +156,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
         description: `${student.firstName}ning to'lov ma'lumotlari yangilandi.`,
       });
       onStudentUpdated();
-      setIsOpen(false);
+      onOpenChange?.(false);
     } catch (error) {
       console.error("Error updating student fee: ", error);
       toast({
@@ -188,8 +190,12 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
     return finalFee >= 0 ? finalFee : 0;
   };
 
+  const DialogWrapper = open !== undefined && onOpenChange ? Dialog : (({ children }) => <>{children}</>);
+  const dialogProps = open !== undefined && onOpenChange ? { open, onOpenChange } : {};
+
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+     <DialogWrapper {...dialogProps}>
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
@@ -306,7 +312,7 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
             </div>
 
             <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
+                <Button type="button" variant="ghost" onClick={() => onOpenChange?.(false)}>Bekor qilish</Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? "Saqlanmoqda..." : "Saqlash"}
                 </Button>
@@ -314,6 +320,6 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children }: Ed
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </DialogWrapper>
   );
 }

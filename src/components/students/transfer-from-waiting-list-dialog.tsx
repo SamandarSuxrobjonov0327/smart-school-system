@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,11 +35,9 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import type { Student, Class } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
-import { Input } from "../ui/input";
 
 const transferSchema = z.object({
   newClassId: z.string().min(1, "Yangi sinf tanlanishi shart"),
-  monthlyFee: z.coerce.number().min(0, "Oylik to'lov manfiy bo'lmasligi kerak"),
 });
 
 type TransferFormData = z.infer<typeof transferSchema>;
@@ -47,7 +45,7 @@ type TransferFormData = z.infer<typeof transferSchema>;
 type TransferFromWaitingListDialogProps = {
   student: Student;
   classes: Class[];
-  onStudentTransferred: () => void;
+  onStudentTransferred: (student: Student) => void;
   children: React.ReactNode;
 };
 
@@ -60,11 +58,8 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
     resolver: zodResolver(transferSchema),
     defaultValues: {
       newClassId: "",
-      monthlyFee: 0,
     },
   });
-  
-  const watchedClassId = form.watch("newClassId");
 
   const onSubmit = async (data: TransferFormData) => {
     setIsSubmitting(true);
@@ -72,18 +67,18 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
       const studentRef = doc(db, "students", student.id);
       await updateDoc(studentRef, {
         classId: data.newClassId,
-        status: 'active', // Update status when moving from waiting list
-        monthlyFee: data.monthlyFee,
-        baseFee: data.monthlyFee, // Set baseFee as well
+        status: 'active',
       });
       
       const newClassName = classes.find(c => c.id === data.newClassId)?.name || "";
+      const updatedStudentDoc = await getDoc(studentRef);
+      const updatedStudentData = { id: updatedStudentDoc.id, ...updatedStudentDoc.data() } as Student;
 
       toast({
         title: "Muvaffaqiyatli!",
-        description: `O'quvchi ${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} ${capitalizeWords(newClassName)} sinfiga o'tkazildi.`,
+        description: `O'quvchi ${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)} ${capitalizeWords(newClassName)} sinfiga o'tkazildi. Endi to'lovni belgilang.`,
       });
-      onStudentTransferred();
+      onStudentTransferred(updatedStudentData);
       setIsOpen(false);
       form.reset();
     } catch (error) {
@@ -105,7 +100,7 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
         <DialogHeader>
           <DialogTitle>O'quvchini sinfga o'tkazish</DialogTitle>
           <DialogDescription>
-            <span className="font-semibold">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>ni qaysi sinfga o'tkazmoqchisiz va oylik to'lovni belgilang.
+            <span className="font-semibold">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>ni qaysi sinfga o'tkazmoqchisiz?
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -139,26 +134,10 @@ export function TransferFromWaitingListDialog({ student, classes, onStudentTrans
               )}
             />
 
-            {watchedClassId && (
-                <FormField
-                control={form.control}
-                name="monthlyFee"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Oylik to'lov miqdori (so'mda)</FormLabel>
-                    <FormControl>
-                        <Input type="number" placeholder="Masalan: 1500000" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-            )}
-
             <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
-                <Button type="submit" disabled={isSubmitting || !watchedClassId}>
-                  {isSubmitting ? "O'tkazilmoqda..." : "O'tkazish"}
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "O'tkazilmoqda..." : "O'tkazish va to'lovni belgilash"}
                 </Button>
             </div>
           </form>

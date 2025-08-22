@@ -22,11 +22,14 @@ import { TransferFromWaitingListDialog } from "@/components/students/transfer-fr
 import { capitalizeWords } from "@/lib/utils";
 import { ViewStudentDialog } from "@/components/students/view-student-dialog";
 import { DeleteStudentDialog } from "@/components/students/delete-student-dialog";
+import { EditStudentFeeDialog } from "@/components/students/edit-student-fee-dialog";
 
 export default function AdmissionsPage() {
   const [waitingList, setWaitingList] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [studentForFeeEdit, setStudentForFeeEdit] = useState<Student | null>(null);
+  const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
   const { t } = useTranslation();
   const router = useRouter();
 
@@ -68,6 +71,18 @@ export default function AdmissionsPage() {
     });
     return () => unsubscribe();
   }, [fetchData, router]);
+
+  const handleStudentTransferred = (student: Student) => {
+    fetchData(); // Refetch the waiting list
+    setStudentForFeeEdit(student);
+    setIsFeeDialogOpen(true);
+  };
+  
+  const handleFeeDialogClose = () => {
+    setIsFeeDialogOpen(false);
+    setStudentForFeeEdit(null);
+    fetchData(); // Refetch data in case fees were updated
+  }
 
 
   return (
@@ -135,7 +150,7 @@ export default function AdmissionsPage() {
                               <ViewStudentDialog student={student}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Ma'lumotlarni ko'rish</DropdownMenuItem>
                               </ViewStudentDialog>
-                              <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={fetchData}>
+                              <TransferFromWaitingListDialog student={student} classes={classes} onStudentTransferred={handleStudentTransferred}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Sinfga o'tkazish</DropdownMenuItem>
                               </TransferFromWaitingListDialog>
                               <DropdownMenuSeparator />
@@ -152,6 +167,15 @@ export default function AdmissionsPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      {studentForFeeEdit && (
+         <Dialog open={isFeeDialogOpen} onOpenChange={setIsFeeDialogOpen}>
+            <EditStudentFeeDialog student={studentForFeeEdit} onStudentUpdated={handleFeeDialogClose} onOpenChange={setIsFeeDialogOpen}>
+              {/* This is a controlled dialog, so the trigger is not rendered, but the child is required */}
+              <div />
+            </EditStudentFeeDialog>
+         </Dialog>
+      )}
     </div>
   );
 }
