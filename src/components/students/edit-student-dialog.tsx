@@ -81,14 +81,14 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
   const isHighSchoolStudent = !!student.academicTrack;
 
   const getInitialValues = (): StudentFormData => {
-    const studentGroups = student.groupIds || [];
-    const majors = majorGroups.filter(g => studentGroups.includes(g.id));
-    const compulsories = compulsoryGroups.filter(g => studentGroups.includes(g.id));
+    const studentGroupIds = student.groupIds || [];
+    const majorsInStudent = majorGroups.filter(g => studentGroupIds.includes(g.id));
+    const compulsoriesInStudent = compulsoryGroups.filter(g => studentGroupIds.includes(g.id));
 
     return {
       firstName: student.firstName || "",
       lastName: student.lastName || "",
-      dateOfBirth: student.dateOfBirth,
+      dateOfBirth: student.dateOfBirth ? format(new Date(student.dateOfBirth.split('.').reverse().join('-')), 'dd.MM.yyyy') : "",
       admissionDate: student.admissionDate || "",
       parentEmail: student.parentEmail || "",
       fatherName: student.fatherName || "",
@@ -99,16 +99,16 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       address: student.address || "",
       status: student.status,
       academicTrack: student.academicTrack || undefined,
-      majorSubject1: majors[0]?.subject || undefined,
-      majorGroup1: majors[0]?.id || undefined,
-      majorSubject2: majors[1]?.subject || undefined,
-      majorGroup2: majors[1]?.id || undefined,
-      compulsorySubject1: compulsories[0]?.subject || undefined,
-      compulsoryGroup1: compulsories[0]?.id || undefined,
-      compulsorySubject2: compulsories[1]?.subject || undefined,
-      compulsoryGroup2: compulsories[1]?.id || undefined,
-      compulsorySubject3: compulsories[2]?.subject || undefined,
-      compulsoryGroup3: compulsories[2]?.id || undefined,
+      majorSubject1: majorsInStudent[0]?.subject || undefined,
+      majorGroup1: majorsInStudent[0]?.id || undefined,
+      majorSubject2: majorsInStudent[1]?.subject || undefined,
+      majorGroup2: majorsInStudent[1]?.id || undefined,
+      compulsorySubject1: compulsoriesInStudent[0]?.subject || undefined,
+      compulsoryGroup1: compulsoriesInStudent[0]?.id || undefined,
+      compulsorySubject2: compulsoriesInStudent[1]?.subject || undefined,
+      compulsoryGroup2: compulsoriesInStudent[1]?.id || undefined,
+      compulsorySubject3: compulsoriesInStudent[2]?.subject || undefined,
+      compulsoryGroup3: compulsoriesInStudent[2]?.id || undefined,
     }
   }
 
@@ -145,7 +145,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       form.reset(getInitialValues());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, student, majorGroups, compulsoryGroups]);
+  }, [isOpen, student, majorGroups, compulsoryGroups, form]);
 
   const watchedMajorSubject1 = form.watch("majorSubject1");
   const watchedMajorSubject2 = form.watch("majorSubject2");

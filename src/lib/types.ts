@@ -73,7 +73,6 @@ export type Student = {
   majorSubjects?: string[];
   compulsorySubjects?: string[];
   groupIds?: string[];
-  compulsoryGroupIds?: string[]; // To be removed soon
 
   // For flexible schedule
   isFlexSchedule?: boolean;
