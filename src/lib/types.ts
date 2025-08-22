@@ -191,3 +191,5 @@ export type SchoolSettings = {
     id: 'main';
     majorSubjectFee: number;
 }
+
+    
