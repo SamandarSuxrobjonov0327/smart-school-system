@@ -190,12 +190,9 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children, open
     return finalFee >= 0 ? finalFee : 0;
   };
 
-  const DialogWrapper = open !== undefined && onOpenChange ? Dialog : (({ children }) => <>{children}</>);
-  const dialogProps = open !== undefined && onOpenChange ? { open, onOpenChange } : {};
-
 
   return (
-     <DialogWrapper {...dialogProps}>
+     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
@@ -320,6 +317,6 @@ export function EditStudentFeeDialog({ student, onStudentUpdated, children, open
           </form>
         </Form>
       </DialogContent>
-    </DialogWrapper>
+    </Dialog>
   );
 }

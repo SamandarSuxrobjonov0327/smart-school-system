@@ -169,12 +169,15 @@ export default function AdmissionsPage() {
       </Card>
       
       {studentForFeeEdit && (
-         <Dialog open={isFeeDialogOpen} onOpenChange={setIsFeeDialogOpen}>
-            <EditStudentFeeDialog student={studentForFeeEdit} onStudentUpdated={handleFeeDialogClose} onOpenChange={setIsFeeDialogOpen}>
-              {/* This is a controlled dialog, so the trigger is not rendered, but the child is required */}
-              <div />
-            </EditStudentFeeDialog>
-         </Dialog>
+         <EditStudentFeeDialog 
+            student={studentForFeeEdit} 
+            onStudentUpdated={handleFeeDialogClose}
+            open={isFeeDialogOpen}
+            onOpenChange={setIsFeeDialogOpen}
+        >
+            {/* This is a controlled dialog, so no trigger is rendered */}
+            <></>
+        </EditStudentFeeDialog>
       )}
     </div>
   );
