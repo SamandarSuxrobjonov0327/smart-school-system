@@ -72,6 +72,7 @@ export type Student = {
   academicTrack?: 'abroad' | 'local' | null;
   majorSubjects?: string[];
   compulsorySubjects?: string[];
+  groupIds?: string[];
 
   // For flexible schedule
   isFlexSchedule?: boolean;
