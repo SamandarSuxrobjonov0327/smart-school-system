@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection, getDocs, query } from "firebase/firestore";
 import { UserPlus, Wand2, Eye, EyeOff } from "lucide-react";
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
@@ -210,8 +210,9 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         if (methods.length > 0) {
             toast({ variant: "destructive", title: "Email band!", description: "Bu email allaqachon mavjud. Iltimos, qayta urinib ko'ring."});
         } else {
+            const dobDate = parse(dob, 'dd.MM.yyyy', new Date());
             form.setValue("parentEmail", generatedEmail);
-            form.setValue("parentPassword", dob.replace(/\./g, ''));
+            form.setValue("parentPassword", format(dobDate, 'ddMMyyyy'));
             toast({ title: "Muvaffaqiyatli!", description: "Email va parol avtomatik to'ldirildi." });
         }
     } catch(error) {
