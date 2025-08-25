@@ -149,14 +149,14 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+    return teacher ? capitalizeWords(`${''}${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
   };
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
     if (value.length > 8) value = value.slice(0, 8);
-    if (value.length > 4) value = `${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
-    else if (value.length > 2) value = `${value.slice(0, 2)}.${value.slice(2)}`;
+    if (value.length > 4) value = `${''}${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
+    else if (value.length > 2) value = `${''}${value.slice(0, 2)}.${value.slice(2)}`;
     fieldChange(value);
   };
   
@@ -183,7 +183,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     
     const baseLogin = transliterate(fatherName);
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
-    const generatedEmail = `${baseLogin}${randomNumber}@zukko.uz`;
+    const generatedEmail = `${''}${baseLogin}${randomNumber}@zukko.uz`;
     
     try {
         const methods = await fetchSignInMethodsForEmail(auth, generatedEmail);
@@ -274,7 +274,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
       setIsSubmitting(false);
     }
   };
-
+  
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
