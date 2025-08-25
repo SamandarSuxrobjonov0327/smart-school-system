@@ -203,24 +203,18 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
       };
 
       if (isHighSchoolStudent) {
+        updateData.isFlexSchedule = true;
         updateData.academicTrack = data.academicTrack;
         const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
-        let compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2];
-        if (data.academicTrack === 'local') {
-          compulsorySubjects.push(data.compulsorySubject3);
-        }
-        compulsorySubjects = compulsorySubjects.filter(Boolean);
+        let compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2, data.compulsorySubject3].filter(Boolean);
 
         updateData.majorSubjects = majorSubjects as string[];
         updateData.compulsorySubjects = compulsorySubjects as string[];
 
         let newGroupIds = [
             data.majorGroup1, data.majorGroup2,
-            data.compulsoryGroup1, data.compulsoryGroup2
+            data.compulsoryGroup1, data.compulsoryGroup2, data.compulsoryGroup3
         ];
-        if (data.academicTrack === 'local') {
-            newGroupIds.push(data.compulsoryGroup3);
-        }
         newGroupIds = newGroupIds.filter(Boolean) as string[];
 
         updateData.groupIds = newGroupIds;

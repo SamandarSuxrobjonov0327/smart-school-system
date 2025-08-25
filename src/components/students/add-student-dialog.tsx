@@ -85,15 +85,15 @@ const studentSchema = z.object({
     const selectedClass = classes.find(c => c.id === data.destinationClassId);
     if(selectedClass?.level !== 'high') return true;
     
+    if (data.academicTrack === 'abroad') {
+        return data.compulsorySubject1 && data.compulsoryGroup1 && data.compulsorySubject2 && data.compulsoryGroup2;
+    }
     if (data.academicTrack === 'local') {
         return data.compulsorySubject1 && data.compulsoryGroup1;
     }
-    if (data.academicTrack === 'abroad') {
-         return data.compulsorySubject1 && data.compulsoryGroup1 && data.compulsorySubject2 && data.compulsoryGroup2;
-    }
     return true;
 }, {
-    message: "Yo'nalishga qarab majburiy fanlar soni noto'g'ri.",
+    message: "Tanlangan yo'nalish uchun majburiy fanlar soni to'g'ri kelmadi.",
     path: ["compulsoryGroup1"]
 });
 
@@ -264,24 +264,18 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
       };
 
       if (isHighSchool) {
+        studentData.isFlexSchedule = true;
         studentData.academicTrack = data.academicTrack;
         const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
-        let compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2];
-        if (data.academicTrack === 'local') {
-            compulsorySubjects.push(data.compulsorySubject3);
-        }
-        compulsorySubjects = compulsorySubjects.filter(Boolean);
-
+        let compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2, data.compulsorySubject3].filter(Boolean);
+       
         studentData.majorSubjects = majorSubjects;
         studentData.compulsorySubjects = compulsorySubjects;
 
         let allGroupIds = [
             data.majorGroup1, data.majorGroup2,
-            data.compulsoryGroup1, data.compulsoryGroup2
+            data.compulsoryGroup1, data.compulsoryGroup2, data.compulsoryGroup3
         ];
-        if (data.academicTrack === 'local') {
-            allGroupIds.push(data.compulsoryGroup3);
-        }
         
         allGroupIds = allGroupIds.filter(Boolean) as string[];
         studentData.groupIds = allGroupIds;
@@ -489,7 +483,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                        <div className="space-y-2">
                                             <FormField control={form.control} name="compulsorySubject2" render={({field}) => (
                                                 <FormItem>
-                                                    <FormLabel className="text-xs">2-majburiy fan (ixtiyoriy)</FormLabel>
+                                                    <FormLabel className="text-xs">2-majburiy fan {watchedAcademicTrack === 'local' && '(ixtiyoriy)'}</FormLabel>
                                                     <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup2', undefined);}} value={field.value}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -606,5 +600,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
+
 
 
