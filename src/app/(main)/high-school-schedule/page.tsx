@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useRouter } from "next/navigation";
@@ -35,15 +35,22 @@ export default function HighSchoolSchedulePage() {
         try {
             const [groupsSnap, studentsSnap, teachersSnap, classesSnap] = await Promise.all([
                 getDocs(collection(db, "studentGroups")),
-                getDocs(query(collection(db, "students"), where("isFlexSchedule", "==", true))),
+                getDocs(collection(db, "students")), // Fetch all students
                 getDocs(collection(db, "teachers")),
                 getDocs(collection(db, "classes"))
             ]);
+            
+            const classesData = classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class));
+            const highSchoolClassIds = new Set(classesData.filter(c => c.level === 'high').map(c => c.id));
+            
+            const allStudents = studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            const highSchoolStudents = allStudents.filter(s => highSchoolClassIds.has(s.classId));
+
 
             setGroups(groupsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentGroup)).sort((a,b) => a.name.localeCompare(b.name)));
-            setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)));
+            setStudents(highSchoolStudents);
             setTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
-            setClasses(classesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Class)));
+            setClasses(classesData);
 
 
         } catch (error) {

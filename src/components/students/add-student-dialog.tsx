@@ -483,7 +483,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                        <div className="space-y-2">
                                             <FormField control={form.control} name="compulsorySubject2" render={({field}) => (
                                                 <FormItem>
-                                                    <FormLabel className="text-xs">2-majburiy fan {watchedAcademicTrack === 'local' && '(ixtiyoriy)'}</FormLabel>
+                                                    <FormLabel className="text-xs">2-majburiy fan</FormLabel>
                                                     <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup2', undefined);}} value={field.value}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -600,6 +600,3 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
-
-
-

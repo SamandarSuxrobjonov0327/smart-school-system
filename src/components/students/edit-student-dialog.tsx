@@ -89,7 +89,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const { toast } = useToast();
 
-  const isHighSchoolStudent = !!student.academicTrack;
+  const isHighSchoolStudent = !!student.isFlexSchedule;
 
   const getInitialValues = (): StudentFormData => {
     const studentGroupIds = student.groupIds || [];
