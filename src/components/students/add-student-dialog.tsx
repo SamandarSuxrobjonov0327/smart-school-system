@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -57,25 +58,14 @@ const studentSchema = z.object({
   phone2: z.string().optional(),
   phone3: z.string().optional(),
   address: z.string().optional(),
-  academicTrack: z.enum(['local', 'abroad']).optional(),
   majorSubject1: z.string().optional(),
   majorGroup1: z.string().optional(),
   majorSubject2: z.string().optional(),
   majorGroup2: z.string().optional(),
-  compulsorySubjects: z.array(compulsorySubjectSchema).optional(),
-}).refine(data => {
-    if (!data.academicTrack) return true;
-    const compulsorySubjectsCount = data.compulsorySubjects?.filter(cs => cs.subject && cs.groupId).length || 0;
-    if (data.academicTrack === 'abroad') {
-         return compulsorySubjectsCount >= 2;
-    }
-    if (data.academicTrack === 'local') {
-        return compulsorySubjectsCount >= 1;
-    }
-    return true;
-}, {
-    message: "Yo'nalishga qarab majburiy fanlar soni yetarli emas.",
-    path: ["compulsorySubjects"]
+  compulsorySubject1: z.string().optional(),
+  compulsoryGroup1: z.string().optional(),
+  compulsorySubject2: z.string().optional(),
+  compulsoryGroup2: z.string().optional(),
 });
 
 
@@ -113,13 +103,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
       phone2: "",
       phone3: "",
       address: "",
-      compulsorySubjects: [],
     },
-  });
-  
-  const { fields: compulsoryFields, append: appendCompulsory, remove: removeCompulsory, replace: replaceCompulsory } = useFieldArray({
-      control: form.control,
-      name: "compulsorySubjects"
   });
 
   useEffect(() => {
@@ -145,39 +129,23 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   }, [isOpen]);
 
   const watchedDestinationClassId = form.watch("destinationClassId");
-  const watchedAcademicTrack = form.watch("academicTrack");
   const watchedMajorSubject1 = form.watch("majorSubject1");
   const watchedMajorSubject2 = form.watch("majorSubject2");
+  const watchedCompulsorySubject1 = form.watch("compulsorySubject1");
+  const watchedCompulsorySubject2 = form.watch("compulsorySubject2");
   
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
 
+  const allSelectedSubjects = [
+    watchedMajorSubject1,
+    watchedMajorSubject2,
+    watchedCompulsorySubject1,
+    watchedCompulsorySubject2,
+  ].filter(Boolean);
+
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
-  const selectedMajorSubjects = [watchedMajorSubject1, watchedMajorSubject2].filter(Boolean);
-
-  const availableCompulsorySubjects = [...new Set(compulsoryGroups.map(g => g.subject))]
-    .filter(s => !selectedMajorSubjects.includes(s));
-
-  useEffect(() => {
-    if (form.formState.dirtyFields.academicTrack) {
-        if (watchedAcademicTrack === 'abroad') {
-            const mathGroup = compulsoryGroups.find(g => g.subject.toLowerCase() === 'matematika');
-            const englishGroup = compulsoryGroups.find(g => g.subject.toLowerCase() === 'ingliz tili');
-            
-            const newCompulsory = [];
-            if (englishGroup) newCompulsory.push({ subject: englishGroup.subject, groupId: englishGroup.id });
-            if (mathGroup) newCompulsory.push({ subject: mathGroup.subject, groupId: mathGroup.id });
-            
-            replaceCompulsory(newCompulsory);
-
-        } else if (watchedAcademicTrack === 'local') {
-            replaceCompulsory([{ subject: "", groupId: "" }]);
-        } else {
-            replaceCompulsory([]);
-        }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedAcademicTrack, form.formState.dirtyFields.academicTrack]);
+  const compulsorySubjectsList = [...new Set(compulsoryGroups.map(g => g.subject))];
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
@@ -260,17 +228,17 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
       };
 
       if (isHighSchool) {
-        studentData.academicTrack = data.academicTrack;
         studentData.isFlexSchedule = true;
         const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
-        const compulsorySubjects = (data.compulsorySubjects || []).map(cs => cs.subject).filter(Boolean);
+        const compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2].filter(Boolean);
        
         studentData.majorSubjects = majorSubjects;
         studentData.compulsorySubjects = compulsorySubjects;
 
-        let majorGroupIds = [data.majorGroup1, data.majorGroup2];
-        let compulsoryGroupIds = (data.compulsorySubjects || []).map(cs => cs.groupId);
-        let allGroupIds = [...majorGroupIds, ...compulsoryGroupIds];
+        let allGroupIds = [
+            data.majorGroup1, data.majorGroup2,
+            data.compulsoryGroup1, data.compulsoryGroup2
+        ];
         
         allGroupIds = allGroupIds.filter(Boolean) as string[];
         studentData.groupIds = allGroupIds;
@@ -366,127 +334,98 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                 {isHighSchool && (
                     <div className="space-y-4 border-t pt-4">
                         <h3 className="font-medium">Yuqori sinf ma'lumotlari</h3>
-                        <FormField
-                            control={form.control}
-                            name="academicTrack"
-                            render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                <FormLabel>O'qish yo'nalishi</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                    onValueChange={(value) => {
-                                        field.onChange(value as 'local' | 'abroad');
-                                    }}
-                                    value={field.value}
-                                    className="flex space-x-4"
-                                    >
-                                    <FormItem className="flex items-center space-x-2 space-y-0">
-                                        <FormControl><RadioGroupItem value="local" /></FormControl>
-                                        <FormLabel className="font-normal">O'zbekiston OTM</FormLabel>
-                                    </FormItem>
-                                    <FormItem className="flex items-center space-x-2 space-y-0">
-                                        <FormControl><RadioGroupItem value="abroad" /></FormControl>
-                                        <FormLabel className="font-normal">Xorijiy OTM</FormLabel>
-                                    </FormItem>
-                                    </RadioGroup>
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-
-                        {watchedAcademicTrack && (
-                            <div className="space-y-4">
-                                <div>
-                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar (2 ta tanlang)</h4>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <FormField control={form.control} name="majorSubject1" render={({field}) => (
-                                                <FormItem>
-                                                    <FormLabel className="text-xs">1-asosiy fan</FormLabel>
-                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup1', undefined);}} value={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                        <SelectContent>{majorSubjectsList.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                </FormItem>
-                                            )}/>
-                                            <FormField control={form.control} name="majorGroup1" render={({field}) => (
-                                                <FormItem>
-                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                                        <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                    <FormMessage/>
-                                                </FormItem>
-                                            )}/>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <FormField control={form.control} name="majorSubject2" render={({field}) => (
-                                                <FormItem>
-                                                    <FormLabel className="text-xs">2-asosiy fan</FormLabel>
-                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup2', undefined);}} value={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                        <SelectContent>{majorSubjectsList.filter(s => s !== watchedMajorSubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                </FormItem>
-                                            )}/>
-                                            <FormField control={form.control} name="majorGroup2" render={({field}) => (
-                                                <FormItem>
-                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                                        <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                    <FormMessage/>
-                                                </FormItem>
-                                            )}/>
-                                        </div>
+                        <div className="space-y-4">
+                            <div>
+                                <h4 className="text-sm font-medium mb-2">Asosiy fanlar (2 ta tanlang)</h4>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <FormField control={form.control} name="majorSubject1" render={({field}) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">1-asosiy fan</FormLabel>
+                                                <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup1', undefined);}} value={field.value}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{majorSubjectsList.filter(s => s !== watchedMajorSubject2).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}/>
+                                        <FormField control={form.control} name="majorGroup1" render={({field}) => (
+                                            <FormItem>
+                                                <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                </Select>
+                                                <FormMessage/>
+                                            </FormItem>
+                                        )}/>
                                     </div>
-                                </div>
-                                <div>
-                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar</h4>
-                                    <div className="space-y-3">
-                                      {compulsoryFields.map((field, index) => (
-                                        <div key={field.id} className="flex items-end gap-2">
-                                          <div className="grid grid-cols-2 gap-2 flex-grow">
-                                            <FormField
-                                                control={form.control}
-                                                name={`compulsorySubjects.${index}.subject`}
-                                                render={({ field: subjectField }) => (
-                                                    <FormItem>
-                                                        {index === 0 && <FormLabel className="text-xs">Majburiy fanlar</FormLabel>}
-                                                        <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, ''); }} value={subjectField.value}>
-                                                            <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                            <SelectContent>{availableCompulsorySubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                                                        </Select>
-                                                    </FormItem>
-                                            )}/>
-                                            <FormField
-                                                control={form.control}
-                                                name={`compulsorySubjects.${index}.groupId`}
-                                                render={({ field: groupField }) => (
-                                                    <FormItem>
-                                                        {index === 0 && <FormLabel className="text-xs opacity-0">Guruh</FormLabel>}
-                                                        <Select onValueChange={groupField.onChange} value={groupField.value} disabled={!form.watch(`compulsorySubjects.${index}.subject`)}>
-                                                            <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                                            <SelectContent>{compulsoryGroups.filter(g => g.subject === form.watch(`compulsorySubjects.${index}.subject`)).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
-                                                        </Select>
-                                                    </FormItem>
-                                            )}/>
-                                          </div>
-                                          <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => removeCompulsory(index)}>
-                                            <Trash2 className="h-4 w-4 text-destructive"/>
-                                          </Button>
-                                        </div>
-                                      ))}
+                                    <div className="space-y-2">
+                                        <FormField control={form.control} name="majorSubject2" render={({field}) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">2-asosiy fan</FormLabel>
+                                                <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup2', undefined);}} value={field.value}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{majorSubjectsList.filter(s => s !== watchedMajorSubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}/>
+                                        <FormField control={form.control} name="majorGroup2" render={({field}) => (
+                                            <FormItem>
+                                                <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                </Select>
+                                                <FormMessage/>
+                                            </FormItem>
+                                        )}/>
                                     </div>
-                                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => appendCompulsory({ subject: "", groupId: "" })}>
-                                        <Plus className="mr-2 h-4 w-4"/>
-                                        Fan qo'shish
-                                    </Button>
-                                    <FormMessage>{form.formState.errors.compulsorySubjects?.root?.message || form.formState.errors.compulsorySubjects?.message}</FormMessage>
                                 </div>
                             </div>
-                        )}
+                            <div>
+                                <h4 className="text-sm font-medium mb-2">Majburiy fanlar (2 ta tanlang)</h4>
+                                 <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <FormField control={form.control} name="compulsorySubject1" render={({field}) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">1-majburiy fan</FormLabel>
+                                                <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup1', undefined);}} value={field.value}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{compulsorySubjectsList.filter(s => !allSelectedSubjects.includes(s) || s === field.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}/>
+                                        <FormField control={form.control} name="compulsoryGroup1" render={({field}) => (
+                                            <FormItem>
+                                                <Select onValueChange={field.onChange} value={field.value} disabled={!watchedCompulsorySubject1}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{compulsoryGroups.filter(g => g.subject === watchedCompulsorySubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                </Select>
+                                                <FormMessage/>
+                                            </FormItem>
+                                        )}/>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <FormField control={form.control} name="compulsorySubject2" render={({field}) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">2-majburiy fan</FormLabel>
+                                                <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup2', undefined);}} value={field.value}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                     <SelectContent>{compulsorySubjectsList.filter(s => !allSelectedSubjects.includes(s) || s === field.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}/>
+                                        <FormField control={form.control} name="compulsoryGroup2" render={({field}) => (
+                                            <FormItem>
+                                                <Select onValueChange={field.onChange} value={field.value} disabled={!watchedCompulsorySubject2}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                    <SelectContent>{compulsoryGroups.filter(g => g.subject === watchedCompulsorySubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                </Select>
+                                                <FormMessage/>
+                                            </FormItem>
+                                        )}/>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 )}
 
