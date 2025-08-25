@@ -73,9 +73,10 @@ export type Student = {
   majorSubjects?: string[];
   compulsorySubjects?: string[];
   groupIds?: string[];
-
-  // For flexible schedule
   isFlexSchedule?: boolean;
+
+
+  // Fields for new high school system
   individualLessons?: Array<{
     subject: string;
     teacherId: string;
