@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -86,18 +86,17 @@ const studentSchema = z.object({
     if(selectedClass?.level !== 'high') return true;
     
     if (data.academicTrack === 'local') {
-        return data.compulsorySubject1 && data.compulsoryGroup1 && 
-               data.compulsorySubject2 && data.compulsoryGroup2 && 
-               data.compulsorySubject3 && data.compulsoryGroup3;
+        // For local track, at least 1 compulsory subject is required
+        return data.compulsorySubject1 && data.compulsoryGroup1;
     }
     if (data.academicTrack === 'abroad') {
-         return data.compulsorySubject1 && data.compulsoryGroup1 && 
-                data.compulsorySubject2 && data.compulsoryGroup2;
+         // For abroad track, at least 1 compulsory subject is required
+         return data.compulsorySubject1 && data.compulsoryGroup1;
     }
     return true;
 }, {
-    message: "Kerakli miqdordagi majburiy fanlar tanlanishi shart (Mahalliy uchun 3 ta, Xorijiy uchun 2 ta).",
-    path: ["compulsoryGroup3"]
+    message: "Kamida bitta majburiy fan tanlanishi shart.",
+    path: ["compulsoryGroup1"]
 });
 
 type StudentFormData = z.infer<typeof studentSchema>;
@@ -169,12 +168,13 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   const watchedCompulsorySubject1 = form.watch("compulsorySubject1");
   const watchedCompulsorySubject2 = form.watch("compulsorySubject2");
   const watchedCompulsorySubject3 = form.watch("compulsorySubject3");
+  const selectedMajorSubjects = [watchedMajorSubject1, watchedMajorSubject2].filter(Boolean);
 
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
 
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
-  const compulsorySubjectsList = [...new Set(compulsoryGroups.map(g => g.subject))];
+  const compulsorySubjectsList = [...new Set(compulsoryGroups.map(g => g.subject))].filter(s => !selectedMajorSubjects.includes(s));
   
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
@@ -466,7 +466,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                     </div>
                                 </div>
                                  <div>
-                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? 3 : 2} ta tanlang)</h4>
+                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? "1-3 ta" : "1-2 ta"} tanlang)</h4>
                                     <div className="grid grid-cols-3 gap-4">
                                        <div className="space-y-2">
                                             <FormField control={form.control} name="compulsorySubject1" render={({field}) => (
@@ -608,3 +608,4 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
+
