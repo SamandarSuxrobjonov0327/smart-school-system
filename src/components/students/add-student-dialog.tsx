@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -41,8 +40,8 @@ import { capitalizeWords } from "@/lib/utils";
 
 
 const compulsorySubjectSchema = z.object({
-  subject: z.string().optional(),
-  groupId: z.string().optional(),
+  subject: z.string().min(1, "Fan tanlanishi shart."),
+  groupId: z.string().min(1, "Guruh tanlanishi shart."),
 });
 
 const studentSchema = z.object({
@@ -65,16 +64,17 @@ const studentSchema = z.object({
   majorGroup2: z.string().optional(),
   compulsorySubjects: z.array(compulsorySubjectSchema).optional(),
 }).refine(data => {
-    if (!data.academicTrack) return true; // Not high school, no validation needed here
+    if (!data.academicTrack) return true;
+    const compulsorySubjectsCount = data.compulsorySubjects?.filter(cs => cs.subject && cs.groupId).length || 0;
     if (data.academicTrack === 'abroad') {
-         return data.compulsorySubjects && data.compulsorySubjects.length >= 2;
+         return compulsorySubjectsCount >= 2;
     }
     if (data.academicTrack === 'local') {
-        return data.compulsorySubjects && data.compulsorySubjects.length >= 1;
+        return compulsorySubjectsCount >= 1;
     }
     return true;
 }, {
-    message: "Yo'nalishga qarab majburiy fanlar soni noto'g'ri.",
+    message: "Yo'nalishga qarab majburiy fanlar soni yetarli emas.",
     path: ["compulsorySubjects"]
 });
 
@@ -171,7 +171,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
             replaceCompulsory(newCompulsory);
 
         } else if (watchedAcademicTrack === 'local') {
-            replaceCompulsory([{}]); // Start with one empty compulsory subject
+            replaceCompulsory([{ subject: "", groupId: "" }]);
         } else {
             replaceCompulsory([]);
         }
@@ -180,7 +180,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+    return teacher ? capitalizeWords(`${'\'teacher.firstName\''} ${'\'teacher.lastName\''}`) : 'Noma\'lum';
   }
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
@@ -235,15 +235,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   };
 
   const onSubmit = async (data: StudentFormData) => {
-    if (isHighSchool && (!data.parentEmail || !data.parentPassword)) {
-        toast({
-            variant: "destructive",
-            title: "Xatolik!",
-            description: "Ota-ona uchun email va parol kiritilishi shart. Avtomatik to'ldirish tugmasidan foydalaning.",
-        });
-        return;
-    }
-
     setIsSubmitting(true);
     const batch = writeBatch(db);
 
@@ -486,7 +477,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                         </div>
                                       ))}
                                     </div>
-                                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => appendCompulsory({})}>
+                                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => appendCompulsory({ subject: "", groupId: "" })}>
                                         <Plus className="mr-2 h-4 w-4"/>
                                         Fan qo'shish
                                     </Button>
@@ -567,5 +558,3 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
-
-    
