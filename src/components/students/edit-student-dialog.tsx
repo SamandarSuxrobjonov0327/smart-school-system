@@ -60,6 +60,17 @@ const studentSchema = z.object({
   compulsoryGroup2: z.string().optional(),
   compulsorySubject3: z.string().optional(),
   compulsoryGroup3: z.string().optional(),
+}).refine(data => {
+    if (data.academicTrack === 'local') {
+        return data.compulsorySubject1 && data.compulsoryGroup1;
+    }
+    if (data.academicTrack === 'abroad') {
+         return data.compulsorySubject1 && data.compulsoryGroup1 && data.compulsorySubject2 && data.compulsoryGroup2;
+    }
+    return true;
+}, {
+    message: "Yo'nalishga qarab majburiy fanlar soni noto'g'ri.",
+    path: ["compulsoryGroup1"]
 });
 
 type StudentFormData = z.infer<typeof studentSchema>;
@@ -381,7 +392,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                                 </div>
                             </div>
                              <div>
-                                <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? 3 : 2} ta tanlang)</h4>
+                                <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? 'kamida 1 ta' : '2 ta'})</h4>
                                 <div className="grid grid-cols-3 gap-4">
                                    <div className="space-y-2">
                                         <FormField control={form.control} name="compulsorySubject1" render={({field}) => (

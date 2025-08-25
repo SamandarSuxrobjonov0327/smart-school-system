@@ -86,16 +86,14 @@ const studentSchema = z.object({
     if(selectedClass?.level !== 'high') return true;
     
     if (data.academicTrack === 'local') {
-        // For local track, at least 1 compulsory subject is required
         return data.compulsorySubject1 && data.compulsoryGroup1;
     }
     if (data.academicTrack === 'abroad') {
-         // For abroad track, at least 1 compulsory subject is required
-         return data.compulsorySubject1 && data.compulsoryGroup1;
+         return data.compulsorySubject1 && data.compulsoryGroup1 && data.compulsorySubject2 && data.compulsoryGroup2;
     }
     return true;
 }, {
-    message: "Kamida bitta majburiy fan tanlanishi shart.",
+    message: "Yo'nalishga qarab majburiy fanlar soni noto'g'ri.",
     path: ["compulsoryGroup1"]
 });
 
@@ -466,7 +464,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                     </div>
                                 </div>
                                  <div>
-                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? "1-3 ta" : "1-2 ta"} tanlang)</h4>
+                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar ({watchedAcademicTrack === 'local' ? 'kamida 1 ta' : '2 ta'})</h4>
                                     <div className="grid grid-cols-3 gap-4">
                                        <div className="space-y-2">
                                             <FormField control={form.control} name="compulsorySubject1" render={({field}) => (
@@ -491,7 +489,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                        <div className="space-y-2">
                                             <FormField control={form.control} name="compulsorySubject2" render={({field}) => (
                                                 <FormItem>
-                                                    <FormLabel className="text-xs">2-majburiy fan</FormLabel>
+                                                    <FormLabel className="text-xs">2-majburiy fan (ixtiyoriy)</FormLabel>
                                                     <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup2', undefined);}} value={field.value}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -512,7 +510,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                             <div className="space-y-2">
                                                 <FormField control={form.control} name="compulsorySubject3" render={({field}) => (
                                                     <FormItem>
-                                                        <FormLabel className="text-xs">3-majburiy fan</FormLabel>
+                                                        <FormLabel className="text-xs">3-majburiy fan (ixtiyoriy)</FormLabel>
                                                         <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup3', undefined);}} value={field.value}>
                                                             <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                             <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1 && s !== watchedCompulsorySubject2).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -608,4 +606,5 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
+
 
