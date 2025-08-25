@@ -91,7 +91,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const { toast } = useToast();
 
-  const isHighSchoolStudent = !!student.academicTrack;
+  const isHighSchoolStudent = !!student.isFlexSchedule;
 
   const form = useForm<StudentFormData>({
     resolver: zodResolver(studentSchema),
@@ -175,12 +175,9 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
 
   const watchedMajorSubject1 = form.watch("majorSubject1");
   const watchedMajorSubject2 = form.watch("majorSubject2");
-  const watchedCompulsorySubjects = form.watch("compulsorySubjects");
-  const watchedAcademicTrack = form.watch("academicTrack");
   
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
   const selectedMajorSubjects = [watchedMajorSubject1, watchedMajorSubject2].filter(Boolean);
-  const selectedCompulsorySubjects = (watchedCompulsorySubjects || []).map(cs => cs.subject).filter(Boolean);
   
   const availableCompulsorySubjects = [...new Set(compulsoryGroups.map(g => g.subject))]
     .filter(s => !selectedMajorSubjects.includes(s));
@@ -197,27 +194,6 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
     else if (value.length > 2) value = `${value.slice(0, 2)}.${value.slice(2)}`;
     fieldChange(value);
   };
-  
-    // Effect to handle default subjects based on track
-  useEffect(() => {
-    const currentCompulsory = form.getValues('compulsorySubjects') || [];
-    
-    // This effect should only run when the track changes, not on every render
-    if (form.formState.dirtyFields.academicTrack) {
-        if (watchedAcademicTrack === 'abroad') {
-            const defaultSubjects = ["Ingliz tili", "Matematika"];
-            const newCompulsory = defaultSubjects.map(subject => {
-                const group = compulsoryGroups.find(g => g.subject === subject);
-                return { subject: subject, groupId: group?.id || '' };
-            }).filter(item => item.groupId); // Only add if group exists
-            replaceCompulsory(newCompulsory);
-        } else if (watchedAcademicTrack === 'local') {
-            replaceCompulsory([{ subject: '', groupId: '' }]);
-        } else {
-            replaceCompulsory([]);
-        }
-    }
-  }, [watchedAcademicTrack, compulsoryGroups, replaceCompulsory, form]);
 
   const onSubmit = async (data: StudentFormData) => {
     setIsSubmitting(true);
@@ -438,7 +414,7 @@ export function EditStudentDialog({ student, onStudentUpdated, children }: EditS
                                                             </FormLabel>
                                                             <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, ''); }} value={subjectField.value}>
                                                                 <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                                <SelectContent>{availableCompulsorySubjects.filter(s => !selectedCompulsorySubjects.includes(s) || s === subjectField.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                                <SelectContent>{availableCompulsorySubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                                                             </Select>
                                                         </FormItem>
                                                 )}/>

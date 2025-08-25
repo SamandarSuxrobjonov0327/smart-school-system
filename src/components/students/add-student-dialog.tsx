@@ -90,7 +90,7 @@ const studentSchema = z.object({
         return data.compulsorySubjects && data.compulsorySubjects.length >= 2 && data.compulsorySubjects.every(cs => cs.subject && cs.groupId);
     }
     if (data.academicTrack === 'local') {
-        return data.compulsorySubjects && data.compulsorySubjects.length >= 1 && data.compulsorySubjects[0]?.subject && data.compulsorySubjects[0]?.groupId;
+        return data.compulsorySubjects && data.compulsorySubjects.length >= 1 && data.compulsorySubjects.every(cs => cs.subject && cs.groupId);
     }
     return true;
 }, {
@@ -140,7 +140,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     },
   });
   
-  const { fields: compulsoryFields, append: appendCompulsory, remove: removeCompulsory } = useFieldArray({
+  const { fields: compulsoryFields, append: appendCompulsory, remove: removeCompulsory, replace: replaceCompulsory } = useFieldArray({
       control: form.control,
       name: "compulsorySubjects"
   });
@@ -171,7 +171,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   const watchedAcademicTrack = form.watch("academicTrack");
   const watchedMajorSubject1 = form.watch("majorSubject1");
   const watchedMajorSubject2 = form.watch("majorSubject2");
-  const watchedCompulsorySubjects = form.watch("compulsorySubjects");
 
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
@@ -179,7 +178,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
   
   const selectedMajorSubjects = [watchedMajorSubject1, watchedMajorSubject2].filter(Boolean);
-  const selectedCompulsorySubjects = (watchedCompulsorySubjects || []).map(cs => cs.subject).filter(Boolean);
   
   const availableCompulsorySubjects = [...new Set(compulsoryGroups.map(g => g.subject))]
     .filter(s => !selectedMajorSubjects.includes(s));
@@ -191,27 +189,21 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   // Effect to handle default subjects based on track
   useEffect(() => {
-    // Clear all compulsory subjects first
-    removeCompulsory();
-
-    if (watchedAcademicTrack === 'abroad') {
-        const defaultSubjects = ["Ingliz tili", "Matematika"];
-        const englishGroup = compulsoryGroups.find(g => g.subject === defaultSubjects[0]);
-        const mathGroup = compulsoryGroups.find(g => g.subject === defaultSubjects[1]);
-        
-        if (englishGroup) {
-            appendCompulsory({ subject: defaultSubjects[0], groupId: englishGroup.id });
+    if (form.formState.dirtyFields.academicTrack) {
+        if (watchedAcademicTrack === 'abroad') {
+            const defaultSubjects = ["Ingliz tili", "Matematika"];
+            const newCompulsory = defaultSubjects.map(subject => {
+                const group = compulsoryGroups.find(g => g.subject === subject);
+                return { subject: subject, groupId: group?.id || '' };
+            }).filter(item => item.groupId);
+            replaceCompulsory(newCompulsory);
+        } else if (watchedAcademicTrack === 'local') {
+            replaceCompulsory([{ subject: '', groupId: '' }]);
+        } else {
+            replaceCompulsory([]);
         }
-        if (mathGroup) {
-            appendCompulsory({ subject: defaultSubjects[1], groupId: mathGroup.id });
-        }
-
-    } else if (watchedAcademicTrack === 'local') {
-        // Add one empty field for local track
-        appendCompulsory({ subject: '', groupId: '' });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedAcademicTrack, compulsoryGroups]);
+  }, [watchedAcademicTrack, form.formState.dirtyFields.academicTrack, compulsoryGroups, replaceCompulsory]);
 
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
@@ -296,10 +288,10 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
         status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
+        isFlexSchedule: isHighSchool,
       };
 
       if (isHighSchool) {
-        studentData.isFlexSchedule = true;
         studentData.academicTrack = data.academicTrack;
         const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
         const compulsorySubjects = (data.compulsorySubjects || []).map(cs => cs.subject).filter(Boolean);
@@ -508,7 +500,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                                         </FormLabel>
                                                         <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, ''); }} value={subjectField.value}>
                                                             <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                            <SelectContent>{availableCompulsorySubjects.filter(s => !selectedCompulsorySubjects.includes(s) || s === subjectField.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                            <SelectContent>{availableCompulsorySubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                                                         </Select>
                                                     </FormItem>
                                             )}/>
