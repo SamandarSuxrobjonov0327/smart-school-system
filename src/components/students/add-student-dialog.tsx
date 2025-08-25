@@ -176,7 +176,8 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
             replaceCompulsory([]);
         }
     }
-  }, [watchedAcademicTrack, form.formState.dirtyFields.academicTrack, compulsoryGroups, replaceCompulsory]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchedAcademicTrack, form.formState.dirtyFields.academicTrack]);
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
@@ -397,7 +398,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                         {watchedAcademicTrack && (
                             <div className="space-y-4">
                                 <div>
-                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar</h4>
+                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar (2 ta tanlang)</h4>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
                                             <FormField control={form.control} name="majorSubject1" render={({field}) => (
@@ -559,4 +560,3 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
-    
