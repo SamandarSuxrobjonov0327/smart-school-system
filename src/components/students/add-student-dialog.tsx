@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection, getDocs, query, getDoc, writeBatch, doc, where } from "firebase/firestore";
+import { addDoc, collection, getDocs, query, getDoc, writeBatch, doc, where, arrayUnion } from "firebase/firestore";
 import { UserPlus, Wand2, Eye, EyeOff, Trash2, Plus } from "lucide-react";
 import { format, parse } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
@@ -41,8 +41,8 @@ import { capitalizeWords } from "@/lib/utils";
 
 
 const compulsorySubjectSchema = z.object({
-  subject: z.string().min(1, "Fan tanlanishi shart."),
-  groupId: z.string().min(1, "Guruh tanlanishi shart."),
+  subject: z.string().optional(),
+  groupId: z.string().optional(),
 });
 
 const studentSchema = z.object({
@@ -65,36 +65,16 @@ const studentSchema = z.object({
   majorGroup2: z.string().optional(),
   compulsorySubjects: z.array(compulsorySubjectSchema).optional(),
 }).refine(data => {
-    const selectedClass = classes.find(c => c.id === data.destinationClassId);
-    if(selectedClass?.level === 'high') {
-        return data.academicTrack;
-    }
-    return true;
-}, {
-    message: "Yo'nalish tanlanishi shart",
-    path: ["academicTrack"]
-}).refine(data => {
-     const selectedClass = classes.find(c => c.id === data.destinationClassId);
-    if(selectedClass?.level === 'high') {
-        return data.majorSubject1 && data.majorGroup1 && data.majorSubject2 && data.majorGroup2;
-    }
-    return true;
-}, {
-    message: "Ikkita asosiy fan va guruh tanlanishi shart.",
-    path: ["majorGroup2"]
-}).refine(data => {
-    const selectedClass = classes.find(c => c.id === data.destinationClassId);
-    if(selectedClass?.level !== 'high') return true;
-
+    if (!data.academicTrack) return true; // Not high school, no validation needed here
     if (data.academicTrack === 'abroad') {
-        return data.compulsorySubjects && data.compulsorySubjects.length >= 2 && data.compulsorySubjects.every(cs => cs.subject && cs.groupId);
+         return data.compulsorySubjects && data.compulsorySubjects.length >= 2;
     }
     if (data.academicTrack === 'local') {
-        return data.compulsorySubjects && data.compulsorySubjects.length >= 1 && data.compulsorySubjects.every(cs => cs.subject && cs.groupId);
+        return data.compulsorySubjects && data.compulsorySubjects.length >= 1;
     }
     return true;
 }, {
-    message: "Yo'nalishga qarab majburiy fanlarni to'g'ri to'ldiring.",
+    message: "Yo'nalishga qarab majburiy fanlar soni noto'g'ri.",
     path: ["compulsorySubjects"]
 });
 
@@ -106,11 +86,8 @@ type AddStudentDialogProps = {
   onStudentAdded: (student: Student) => void;
 };
 
-// This needs to be outside the component to be used in the schema refinement
-let classes: Class[] = [];
-
 export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddStudentDialogProps) {
-  classes = propClasses;
+  const classes = propClasses;
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -171,40 +148,40 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   const watchedAcademicTrack = form.watch("academicTrack");
   const watchedMajorSubject1 = form.watch("majorSubject1");
   const watchedMajorSubject2 = form.watch("majorSubject2");
-
+  
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
 
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
-  
   const selectedMajorSubjects = [watchedMajorSubject1, watchedMajorSubject2].filter(Boolean);
-  
+
   const availableCompulsorySubjects = [...new Set(compulsoryGroups.map(g => g.subject))]
     .filter(s => !selectedMajorSubjects.includes(s));
-  
-  const getTeacherName = (teacherId: string) => {
-    const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
-  }
 
-  // Effect to handle default subjects based on track
   useEffect(() => {
     if (form.formState.dirtyFields.academicTrack) {
         if (watchedAcademicTrack === 'abroad') {
-            const defaultSubjects = ["Ingliz tili", "Matematika"];
-            const newCompulsory = defaultSubjects.map(subject => {
-                const group = compulsoryGroups.find(g => g.subject === subject);
-                return { subject: subject, groupId: group?.id || '' };
-            }).filter(item => item.groupId);
+            const mathGroup = compulsoryGroups.find(g => g.subject.toLowerCase() === 'matematika');
+            const englishGroup = compulsoryGroups.find(g => g.subject.toLowerCase() === 'ingliz tili');
+            
+            const newCompulsory = [];
+            if (englishGroup) newCompulsory.push({ subject: englishGroup.subject, groupId: englishGroup.id });
+            if (mathGroup) newCompulsory.push({ subject: mathGroup.subject, groupId: mathGroup.id });
+            
             replaceCompulsory(newCompulsory);
+
         } else if (watchedAcademicTrack === 'local') {
-            replaceCompulsory([{ subject: '', groupId: '' }]);
+            replaceCompulsory([{}]); // Start with one empty compulsory subject
         } else {
             replaceCompulsory([]);
         }
     }
   }, [watchedAcademicTrack, form.formState.dirtyFields.academicTrack, compulsoryGroups, replaceCompulsory]);
 
+  const getTeacherName = (teacherId: string) => {
+    const teacher = teachers.find(t => t.id === teacherId);
+    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+  }
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
@@ -258,7 +235,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
   };
 
   const onSubmit = async (data: StudentFormData) => {
-    if (!data.parentEmail || !data.parentPassword) {
+    if (isHighSchool && (!data.parentEmail || !data.parentPassword)) {
         toast({
             variant: "destructive",
             title: "Xatolik!",
@@ -288,7 +265,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
         admissionDate: format(new Date(), 'yyyy-MM-dd'),
         avatarUrl: `https://placehold.co/100x100.png`,
         status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
-        isFlexSchedule: isHighSchool,
       };
 
       if (isHighSchool) {
@@ -306,15 +282,9 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
         allGroupIds = allGroupIds.filter(Boolean) as string[];
         studentData.groupIds = allGroupIds;
 
-        // Update groups
         for (const groupId of allGroupIds) {
             const groupRef = doc(db, "studentGroups", groupId);
-            const groupSnap = await getDoc(groupRef);
-            if(groupSnap.exists()) {
-                const groupData = groupSnap.data() as StudentGroup;
-                const newStudentIds = [...(groupData.studentIds || []), studentDocRef.id];
-                batch.update(groupRef, { studentIds: newStudentIds });
-            }
+            batch.update(groupRef, { studentIds: arrayUnion(studentDocRef.id) });
         }
       }
 
@@ -413,11 +383,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                     <RadioGroup
                                     onValueChange={(value) => {
                                         field.onChange(value as 'local' | 'abroad');
-                                        // Reset all subjects when track changes
-                                        form.setValue('majorSubject1', undefined);
-                                        form.setValue('majorGroup1', undefined);
-                                        form.setValue('majorSubject2', undefined);
-                                        form.setValue('majorGroup2', undefined);
                                     }}
                                     value={field.value}
                                     className="flex space-x-4"
@@ -495,10 +460,8 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                                 name={`compulsorySubjects.${index}.subject`}
                                                 render={({ field: subjectField }) => (
                                                     <FormItem>
-                                                        <FormLabel className="text-xs">
-                                                            {index + 1}-majburiy fan
-                                                        </FormLabel>
-                                                        <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, ''); }} value={subjectField.value}>
+                                                        {index === 0 && <FormLabel className="text-xs">Majburiy fanlar</FormLabel>}
+                                                        <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, undefined); }} value={subjectField.value}>
                                                             <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                             <SelectContent>{availableCompulsorySubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                                                         </Select>
@@ -509,7 +472,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                                 name={`compulsorySubjects.${index}.groupId`}
                                                 render={({ field: groupField }) => (
                                                     <FormItem>
-                                                        <FormLabel className="text-xs opacity-0">Guruh</FormLabel>
+                                                        {index === 0 && <FormLabel className="text-xs opacity-0">Guruh</FormLabel>}
                                                         <Select onValueChange={groupField.onChange} value={groupField.value} disabled={!form.watch(`compulsorySubjects.${index}.subject`)}>
                                                             <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                             <SelectContent>{compulsoryGroups.filter(g => g.subject === form.watch(`compulsorySubjects.${index}.subject`)).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
@@ -523,7 +486,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                         </div>
                                       ))}
                                     </div>
-                                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => appendCompulsory({ subject: '', groupId: '' })}>
+                                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => appendCompulsory({})}>
                                         <Plus className="mr-2 h-4 w-4"/>
                                         Fan qo'shish
                                     </Button>
@@ -578,10 +541,10 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                             <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="phone2" render={({ field }) => (
-                            <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormMessage>
                         )} />
                          <FormField control={form.control} name="phone3" render={({ field }) => (
-                            <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormMessage>
                         )} />
                         <div className="md:col-span-2">
                             <FormField control={form.control} name="address" render={({ field }) => (
@@ -604,3 +567,5 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
+
+    
