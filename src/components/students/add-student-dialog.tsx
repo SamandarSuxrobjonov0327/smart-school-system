@@ -180,8 +180,8 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? capitalizeWords(`${'\'teacher.firstName\''} ${'\'teacher.lastName\''}`) : 'Noma\'lum';
-  }
+    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+  };
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
@@ -260,6 +260,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
       if (isHighSchool) {
         studentData.academicTrack = data.academicTrack;
+        studentData.isFlexSchedule = true;
         const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
         const compulsorySubjects = (data.compulsorySubjects || []).map(cs => cs.subject).filter(Boolean);
        
@@ -396,7 +397,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                         {watchedAcademicTrack && (
                             <div className="space-y-4">
                                 <div>
-                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar (2 ta tanlang)</h4>
+                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar</h4>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
                                             <FormField control={form.control} name="majorSubject1" render={({field}) => (
@@ -452,7 +453,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                                                 render={({ field: subjectField }) => (
                                                     <FormItem>
                                                         {index === 0 && <FormLabel className="text-xs">Majburiy fanlar</FormLabel>}
-                                                        <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, undefined); }} value={subjectField.value}>
+                                                        <Select onValueChange={(value) => { subjectField.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, ''); }} value={subjectField.value}>
                                                             <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
                                                             <SelectContent>{availableCompulsorySubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                                                         </Select>
@@ -558,3 +559,4 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     </Dialog>
   );
 }
+    
