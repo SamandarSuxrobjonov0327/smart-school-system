@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -63,17 +64,24 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
+  // Function to safely parse yyyy-MM-dd format without timezone issues
+  const parseDateString = (dateString: string) => {
+    if (!dateString) return new Date();
+    const [year, month, day] = dateString.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
   const form = useForm<TeacherFormData>({
     resolver: zodResolver(teacherSchema),
     defaultValues: {
       firstName: teacher.firstName || "",
       lastName: teacher.lastName || "",
       email: teacher.email || "",
-      dateOfBirth: teacher.dateOfBirth ? format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') : "",
+      dateOfBirth: teacher.dateOfBirth ? format(parseDateString(teacher.dateOfBirth), 'dd.MM.yyyy') : "",
       phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : "",
       subjects: Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : "",
       department: teacher.department || "",
-      hireDate: teacher.hireDate ? format(new Date(teacher.hireDate), 'dd.MM.yyyy') : "",
+      hireDate: teacher.hireDate ? format(parseDateString(teacher.hireDate), 'dd.MM.yyyy') : "",
       salaryGradeId: teacher.salaryGradeId || "",
     }
   });
@@ -103,8 +111,8 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
-        dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
-        hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
+        dateOfBirth: format(dateOfBirthDate, 'yyyy-MM-dd'),
+        hireDate: format(hireDateDate, 'yyyy-MM-dd'),
         phoneNumbers: data.phoneNumbers.split(',').map(p => p.trim()),
         subjects: data.subjects.split(',').map(s => s.trim()),
         department: data.department,
