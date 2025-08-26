@@ -145,14 +145,18 @@ export default function TreasuryPage() {
     if (!currentUser) return;
 
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    // Removed the second 'where' clause to avoid needing a composite index.
+    // Filtering by type will be done on the client side.
     const transactionsQuery = query(
         collection(db, "transactions"), 
-        where("date", "==", dateStr),
-        where("type", "==", "student_payment")
+        where("date", "==", dateStr)
     );
 
     const unsubscribeSnapshot = onSnapshot(transactionsQuery, (snapshot) => {
-        const fetchedTransactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Transaction));
+        const fetchedTransactions = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() } as Transaction))
+          .filter(t => t.type === 'student_payment'); // Filter by type here
+
         setTransactions(fetchedTransactions);
     }, (error) => {
         console.error("Error listening to transactions:", error);
@@ -393,4 +397,5 @@ export default function TreasuryPage() {
       </Card>
     </div>
   );
-}
+
+    
