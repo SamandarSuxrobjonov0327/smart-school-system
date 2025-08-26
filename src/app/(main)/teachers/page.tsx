@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { differenceInDays } from "date-fns";
+import { differenceInDays, format, parse } from "date-fns";
 import { useRouter } from "next/navigation";
+import * as XLSX from "xlsx";
 
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,7 +25,7 @@ import { db, auth } from "@/lib/firebase";
 import type { Teacher, SalaryGrade } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddTeacherDialog } from "@/components/teachers/add-teacher-dialog";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Download } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EditTeacherDialog } from "@/components/teachers/edit-teacher-dialog";
@@ -104,12 +105,49 @@ export default function TeachersPage() {
             case 'inactive': return <Badge variant="destructive">Faol emas</Badge>
         }
     }
+    
+    const handleExportLogins = () => {
+        const dataToExport = teachers.map(teacher => {
+            let password = "N/A";
+            try {
+                // DoB is in "yyyy-MM-dd" format
+                const dobAsDate = parse(teacher.dateOfBirth, 'yyyy-MM-dd', new Date());
+                password = format(dobAsDate, 'ddMMyyyy');
+            } catch (e) {
+                console.error(`Could not parse date for ${teacher.firstName}`, e);
+            }
+            
+            return {
+                'Ism Familiya': `${teacher.firstName} ${teacher.lastName}`,
+                'Email (Login)': teacher.email,
+                'Parol': password,
+            };
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "O'qituvchi loginlari");
+        
+        worksheet['!cols'] = [
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 15 },
+        ];
+
+        XLSX.writeFile(workbook, `O'qituvchi_loginlari.xlsx`);
+    };
 
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={t('teachers_title')}>
-        <AddTeacherDialog salaryGrades={salaryGrades} onTeacherAdded={fetchData} />
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExportLogins}>
+                <Download className="mr-2 h-4 w-4" />
+                Loginlarni export qilish
+            </Button>
+            <AddTeacherDialog salaryGrades={salaryGrades} onTeacherAdded={fetchData} />
+        </div>
       </PageHeader>
       
       <Card>
