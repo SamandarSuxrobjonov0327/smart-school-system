@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { addDoc, collection, getDocs, query, getDoc, writeBatch, doc, where, arrayUnion } from "firebase/firestore";
+import { addDoc, collection, getDocs, query, getDoc, writeBatch, doc, where, arrayUnion, arrayRemove } from "firebase/firestore";
 import { UserPlus, Wand2, Eye, EyeOff, Trash2, Plus } from "lucide-react";
 import { format, parse } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
@@ -38,7 +38,6 @@ import { capitalizeWords } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 
-// Hack to make props available to Zod refinement
 let propClasses: Class[] = [];
 
 const compulsorySubjectSchema = z.object({
@@ -74,8 +73,8 @@ const studentSchema = z.object({
     path: ["academicTrack"],
 }).refine(data => {
     if (data.academicTrack !== 'abroad') return true;
-    const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
-    if(!allFieldsSelected) return false;
+    const allMajorFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
+    if (!allMajorFieldsSelected) return false;
     const compulsoryCount = data.compulsorySubjects?.length || 0;
     return compulsoryCount >= 1 && compulsoryCount <= 2;
 }, {
@@ -83,8 +82,8 @@ const studentSchema = z.object({
     path: ["majorSubject1"],
 }).refine(data => {
     if (data.academicTrack !== 'local') return true;
-    const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
-    if(!allFieldsSelected) return false;
+    const allMajorFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
+    if (!allMajorFieldsSelected) return false;
     const compulsoryCount = data.compulsorySubjects?.length || 0;
     return compulsoryCount >= 1 && compulsoryCount <= 3;
 }, {
@@ -417,27 +416,26 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                      <div className="space-y-2">
                                         {fields.map((item, index) => (
                                             <div key={item.id} className="flex items-end gap-2">
-                                                <div className="grid grid-cols-2 gap-2 flex-1">
-                                                    <FormField control={form.control} name={`compulsorySubjects.${index}.subject`} render={({field}) => (
-                                                        <FormItem>
-                                                            <FormLabel className="text-xs">{index + 1}-majburiy fan</FormLabel>
-                                                            <Select onValueChange={(value) => {field.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, undefined);}} value={field.value}>
-                                                                <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
-                                                                <SelectContent>{compulsorySubjectsList.filter(s => !allSelectedSubjects.includes(s) || s === field.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                                                            </Select>
-                                                            <FormMessage/>
-                                                        </FormItem>
-                                                    )}/>
-                                                     <FormField control={form.control} name={`compulsorySubjects.${index}.groupId`} render={({field}) => (
-                                                        <FormItem>
-                                                            <Select onValueChange={field.onChange} value={field.value} disabled={!form.getValues(`compulsorySubjects.${index}.subject`)}>
-                                                                <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
-                                                                <SelectContent>{compulsoryGroups.filter(g => g.subject === form.getValues(`compulsorySubjects.${index}.subject`)).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
-                                                            </Select>
-                                                            <FormMessage/>
-                                                        </FormItem>
-                                                    )}/>
-                                                </div>
+                                                <FormField control={form.control} name={`compulsorySubjects.${index}.subject`} render={({field}) => (
+                                                    <FormItem className="flex-1">
+                                                        <FormLabel className="text-xs">{index + 1}-majburiy fan</FormLabel>
+                                                        <Select onValueChange={(value) => {field.onChange(value); form.setValue(`compulsorySubjects.${index}.groupId`, undefined);}} value={field.value}>
+                                                            <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                            <SelectContent>{compulsorySubjectsList.filter(s => !allSelectedSubjects.includes(s) || s === field.value).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                        </Select>
+                                                        <FormMessage/>
+                                                    </FormItem>
+                                                )}/>
+                                                    <FormField control={form.control} name={`compulsorySubjects.${index}.groupId`} render={({field}) => (
+                                                    <FormItem className="flex-1">
+                                                        <FormLabel className="text-xs">Guruh</FormLabel>
+                                                        <Select onValueChange={field.onChange} value={field.value} disabled={!form.getValues(`compulsorySubjects.${index}.subject`)}>
+                                                            <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                            <SelectContent>{compulsoryGroups.filter(g => g.subject === form.getValues(`compulsorySubjects.${index}.subject`)).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                        </Select>
+                                                        <FormMessage/>
+                                                    </FormItem>
+                                                )}/>
                                                 <Button type="button" variant="outline" size="icon" onClick={() => remove(index)} className="h-10 w-10">
                                                     <Trash2 className="h-4 w-4"/>
                                                 </Button>
