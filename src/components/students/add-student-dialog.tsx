@@ -36,7 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import type { Class, StudentGroup, Student, Teacher } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
-import { ScrollArea } from "../ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 
 
 // Hack to make props available to Zod refinement
@@ -74,14 +74,14 @@ const studentSchema = z.object({
     message: "Yuqori sinf uchun o'qish yo'nalishini tanlashingiz kerak.",
     path: ["academicTrack"],
 }).refine(data => {
-    if (data.academicTrack !== 'abroad') return true; // Bu tekshiruv faqat xorijiy yo'nalish uchun
+    if (data.academicTrack !== 'abroad') return true;
     const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2 && !!data.compulsorySubject1 && !!data.compulsoryGroup1 && !!data.compulsorySubject2 && !!data.compulsoryGroup2;
     return allFieldsSelected;
 }, {
     message: "Xorijga topshirish yo'nalishi uchun 2 ta asosiy va 2 ta majburiy fan va ularning guruhlari tanlanishi shart.",
     path: ["majorSubject1"],
 }).refine(data => {
-    if (data.academicTrack !== 'local') return true; // Bu tekshiruv faqat mahalliy yo'nalish uchun
+    if (data.academicTrack !== 'local') return true;
     const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2 && !!data.compulsorySubject1 && !!data.compulsoryGroup1 && !!data.compulsorySubject2 && !!data.compulsoryGroup2 && !!data.compulsorySubject3 && !!data.compulsoryGroup3;
     return allFieldsSelected;
 }, {
@@ -243,7 +243,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         } else { // local
             majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
             compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2, data.compulsorySubject3].filter(Boolean);
-            allGroupIds = [data.majorGroup1, data.majorGroup2, data.compulsoryGroup1, data.compulsoryGroup2, data.compulsoryGroup3];
+            allGroupIds = [data.majorGroup1, data.majorGroup2, data.compulsoryGroup1, data.compulsoryGroup2, data.compulsorySubject3];
         }
 
         studentData.majorSubjects = majorSubjects;
@@ -643,5 +643,3 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
     </Dialog>
   );
 }
-
-    
