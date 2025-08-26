@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -71,7 +70,7 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
       lastName: teacher.lastName || "",
       email: teacher.email || "",
       dateOfBirth: teacher.dateOfBirth ? format(new Date(teacher.dateOfBirth), 'dd.MM.yyyy') : "",
-      phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers[0] : "",
+      phoneNumbers: Array.isArray(teacher.phoneNumbers) ? teacher.phoneNumbers.join(', ') : "",
       subjects: Array.isArray(teacher.subjects) ? teacher.subjects.join(', ') : "",
       department: teacher.department || "",
       hireDate: teacher.hireDate ? format(new Date(teacher.hireDate), 'dd.MM.yyyy') : "",
@@ -106,7 +105,7 @@ export function EditTeacherDialog({ teacher, salaryGrades, onTeacherUpdated, chi
         email: data.email,
         dateOfBirth: dateOfBirthDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
         hireDate: hireDateDate.toISOString().split('T')[0], // a "yyyy-MM-dd"
-        phoneNumbers: [data.phoneNumbers],
+        phoneNumbers: data.phoneNumbers.split(',').map(p => p.trim()),
         subjects: data.subjects.split(',').map(s => s.trim()),
         department: data.department,
         salaryGradeId: data.salaryGradeId,

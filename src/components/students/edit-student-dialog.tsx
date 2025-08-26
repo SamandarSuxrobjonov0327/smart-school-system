@@ -117,7 +117,7 @@ export function EditStudentDialog({ student, classes, onStudentUpdated, children
                 form.reset({
                     firstName: student.firstName || "",
                     lastName: student.lastName || "",
-                    dateOfBirth: student.dateOfBirth ? format(new Date(student.dateOfBirth.split('.').reverse().join('-')), 'dd.MM.yyyy') : "",
+                    dateOfBirth: student.dateOfBirth,
                     admissionDate: student.admissionDate || "",
                     parentEmail: student.parentEmail || "",
                     fatherName: student.fatherName || "",
@@ -329,7 +329,7 @@ export function EditStudentDialog({ student, classes, onStudentUpdated, children
                                             )}/>
                                             <FormField control={form.control} name="majorGroup1" render={({field}) => (
                                                 <FormItem>
-                                                     <FormLabel className="text-xs text-white">.</FormLabel>
+                                                     <FormLabel className="text-xs">Guruh</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
@@ -350,7 +350,7 @@ export function EditStudentDialog({ student, classes, onStudentUpdated, children
                                             )}/>
                                             <FormField control={form.control} name="majorGroup2" render={({field}) => (
                                                 <FormItem>
-                                                     <FormLabel className="text-xs text-white">.</FormLabel>
+                                                     <FormLabel className="text-xs">Guruh</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
