@@ -31,14 +31,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { db, auth } from "@/lib/firebase";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import type { Class, StudentGroup, Student, Teacher } from "@/lib/types";
 import { capitalizeWords } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { ScrollArea } from "../ui/scroll-area";
 
+
+// Hack to make props available to Zod refinement
+let propClasses: Class[] = [];
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -62,6 +64,8 @@ const studentSchema = z.object({
   compulsoryGroup1: z.string().optional(),
   compulsorySubject2: z.string().optional(),
   compulsoryGroup2: z.string().optional(),
+  compulsorySubject3: z.string().optional(),
+  compulsoryGroup3: z.string().optional(),
 }).refine(data => {
     const selectedClass = propClasses.find(c => c.id === data.destinationClassId);
     if (selectedClass?.level !== 'high') return true;
@@ -70,11 +74,19 @@ const studentSchema = z.object({
     message: "Yuqori sinf uchun o'qish yo'nalishini tanlashingiz kerak.",
     path: ["academicTrack"],
 }).refine(data => {
-    if (data.academicTrack !== 'abroad') return true;
-    return !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2 && !!data.compulsorySubject1 && !!data.compulsoryGroup1 && !!data.compulsorySubject2 && !!data.compulsoryGroup2;
+    if (data.academicTrack !== 'abroad') return true; // Bu tekshiruv faqat xorijiy yo'nalish uchun
+    const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2 && !!data.compulsorySubject1 && !!data.compulsoryGroup1 && !!data.compulsorySubject2 && !!data.compulsoryGroup2;
+    return allFieldsSelected;
 }, {
-    message: "Xorijga topshirish yo'nalishi uchun barcha fanlar va guruhlar tanlanishi shart.",
-    path: ["majorSubject1"], // Show error under the first field
+    message: "Xorijga topshirish yo'nalishi uchun 2 ta asosiy va 2 ta majburiy fan va ularning guruhlari tanlanishi shart.",
+    path: ["majorSubject1"],
+}).refine(data => {
+    if (data.academicTrack !== 'local') return true; // Bu tekshiruv faqat mahalliy yo'nalish uchun
+    const allFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2 && !!data.compulsorySubject1 && !!data.compulsoryGroup1 && !!data.compulsorySubject2 && !!data.compulsoryGroup2 && !!data.compulsorySubject3 && !!data.compulsoryGroup3;
+    return allFieldsSelected;
+}, {
+    message: "O'zbekiston OTMlariga topshirish yo'nalishi uchun 2 ta asosiy va 3 ta majburiy fan va ularning guruhlari tanlanishi shart.",
+    path: ["majorSubject1"],
 });
 
 
@@ -85,8 +97,6 @@ type AddStudentDialogProps = {
   onStudentAdded: (student: Student) => void;
 };
 
-// Hack to make props available to Zod refinement
-let propClasses: Class[] = [];
 
 export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogProps) {
   propClasses = classes;
@@ -103,18 +113,8 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
   const form = useForm<StudentFormData>({
     resolver: zodResolver(studentSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
-      dateOfBirth: "",
-      destinationClassId: "",
-      parentEmail: "",
-      parentPassword: "",
-      fatherName: "",
-      motherName: "",
-      phone1: "",
-      phone2: "",
-      phone3: "",
-      address: "",
+      firstName: "", lastName: "", dateOfBirth: "", destinationClassId: "", parentEmail: "", parentPassword: "", fatherName: "",
+      motherName: "", phone1: "", phone2: "", phone3: "", address: "",
     },
   });
 
@@ -146,15 +146,14 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
   const watchedMajorSubject2 = form.watch("majorSubject2");
   const watchedCompulsorySubject1 = form.watch("compulsorySubject1");
   const watchedCompulsorySubject2 = form.watch("compulsorySubject2");
+  const watchedCompulsorySubject3 = form.watch("compulsorySubject3");
   
   const selectedClass = classes.find(c => c.id === watchedDestinationClassId);
   const isHighSchool = selectedClass?.level === 'high';
 
   const allSelectedSubjects = [
-    watchedMajorSubject1,
-    watchedMajorSubject2,
-    watchedCompulsorySubject1,
-    watchedCompulsorySubject2,
+    watchedMajorSubject1, watchedMajorSubject2,
+    watchedCompulsorySubject1, watchedCompulsorySubject2, watchedCompulsorySubject3,
   ].filter(Boolean);
 
   const majorSubjectsList = [...new Set(majorGroups.map(g => g.subject))];
@@ -222,47 +221,38 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
 
     try {
       const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
-
       const studentDocRef = doc(collection(db, "students"));
 
       const studentData: any = {
-        classId: data.destinationClassId,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        dateOfBirth: data.dateOfBirth,
-        fatherName: data.fatherName,
-        motherName: data.motherName,
-        phoneNumbers: phoneNumbers,
-        address: data.address,
-        parentEmail: data.parentEmail,
-        admissionDate: format(new Date(), 'yyyy-MM-dd'),
-        avatarUrl: `https://placehold.co/100x100.png`,
+        classId: data.destinationClassId, firstName: data.firstName, lastName: data.lastName, dateOfBirth: data.dateOfBirth,
+        fatherName: data.fatherName, motherName: data.motherName, phoneNumbers: phoneNumbers, address: data.address,
+        parentEmail: data.parentEmail, admissionDate: format(new Date(), 'yyyy-MM-dd'), avatarUrl: `https://placehold.co/100x100.png`,
         status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
       };
 
       if (isHighSchool) {
         studentData.academicTrack = data.academicTrack;
-        studentData.isFlexSchedule = data.academicTrack === 'abroad';
+        studentData.isFlexSchedule = true;
 
+        let majorSubjects, compulsorySubjects, allGroupIds;
+        
         if (data.academicTrack === 'abroad') {
-            const majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
-            const compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2].filter(Boolean);
-           
-            studentData.majorSubjects = majorSubjects;
-            studentData.compulsorySubjects = compulsorySubjects;
+            majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
+            compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2].filter(Boolean);
+            allGroupIds = [data.majorGroup1, data.majorGroup2, data.compulsoryGroup1, data.compulsoryGroup2];
+        } else { // local
+            majorSubjects = [data.majorSubject1, data.majorSubject2].filter(Boolean);
+            compulsorySubjects = [data.compulsorySubject1, data.compulsorySubject2, data.compulsorySubject3].filter(Boolean);
+            allGroupIds = [data.majorGroup1, data.majorGroup2, data.compulsoryGroup1, data.compulsoryGroup2, data.compulsoryGroup3];
+        }
 
-            let allGroupIds = [
-                data.majorGroup1, data.majorGroup2,
-                data.compulsoryGroup1, data.compulsoryGroup2
-            ];
-            
-            allGroupIds = allGroupIds.filter(Boolean) as string[];
-            studentData.groupIds = allGroupIds;
+        studentData.majorSubjects = majorSubjects;
+        studentData.compulsorySubjects = compulsorySubjects;
+        studentData.groupIds = allGroupIds.filter(Boolean) as string[];
 
-            for (const groupId of allGroupIds) {
-                const groupRef = doc(db, "studentGroups", groupId);
-                batch.update(groupRef, { studentIds: arrayUnion(studentDocRef.id) });
-            }
+        for (const groupId of studentData.groupIds) {
+            const groupRef = doc(db, "studentGroups", groupId);
+            batch.update(groupRef, { studentIds: arrayUnion(studentDocRef.id) });
         }
       }
 
@@ -300,7 +290,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
             {t('add_student_button')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Yangi o'quvchi qo'shish</DialogTitle>
           <DialogDescription>
@@ -309,8 +299,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
-            <ScrollArea className="max-h-[70vh] pr-6">
-              <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 pr-2">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="firstName" render={({ field }) => (
                         <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
@@ -358,11 +347,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                 <FormItem className="space-y-3">
                                 <FormLabel>O'qish yo'nalishi</FormLabel>
                                 <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        className="flex space-x-4"
-                                    >
+                                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
                                         <FormItem className="flex items-center space-x-2 space-y-0">
                                             <FormControl><RadioGroupItem value="local" /></FormControl>
                                             <FormLabel className="font-normal">O'zbekiston OTMlariga</FormLabel>
@@ -472,6 +457,121 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                 </div>
                             </div>
                         )}
+
+                        {watchedAcademicTrack === 'local' && (
+                             <div className="space-y-4 pt-2">
+                                <div>
+                                    <h4 className="text-sm font-medium mb-2">Asosiy fanlar (2 ta tanlang)</h4>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <FormField control={form.control} name="majorSubject1" render={({field}) => (
+                                                <FormItem>
+                                                    <FormLabel className="text-xs">1-asosiy fan</FormLabel>
+                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup1', undefined);}} value={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{majorSubjectsList.filter(s => s !== watchedMajorSubject2).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}/>
+                                            <FormField control={form.control} name="majorGroup1" render={({field}) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage/>
+                                                </FormItem>
+                                            )}/>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <FormField control={form.control} name="majorSubject2" render={({field}) => (
+                                                <FormItem>
+                                                    <FormLabel className="text-xs">2-asosiy fan</FormLabel>
+                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('majorGroup2', undefined);}} value={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{majorSubjectsList.filter(s => s !== watchedMajorSubject1).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}/>
+                                            <FormField control={form.control} name="majorGroup2" render={({field}) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage/>
+                                                </FormItem>
+                                            )}/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 className="text-sm font-medium mb-2">Majburiy fanlar (3 ta tanlang)</h4>
+                                     <div className="grid grid-cols-3 gap-4">
+                                        <div className="space-y-2">
+                                            <FormField control={form.control} name="compulsorySubject1" render={({field}) => (
+                                                <FormItem>
+                                                    <FormLabel className="text-xs">1-majburiy fan</FormLabel>
+                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup1', undefined);}} value={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject2 && s !== watchedCompulsorySubject3).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}/>
+                                            <FormField control={form.control} name="compulsoryGroup1" render={({field}) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedCompulsorySubject1}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{compulsoryGroups.filter(g => g.subject === watchedCompulsorySubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage/>
+                                                </FormItem>
+                                            )}/>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <FormField control={form.control} name="compulsorySubject2" render={({field}) => (
+                                                <FormItem>
+                                                    <FormLabel className="text-xs">2-majburiy fan</FormLabel>
+                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup2', undefined);}} value={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                         <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1 && s !== watchedCompulsorySubject3).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}/>
+                                            <FormField control={form.control} name="compulsoryGroup2" render={({field}) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedCompulsorySubject2}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{compulsoryGroups.filter(g => g.subject === watchedCompulsorySubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage/>
+                                                </FormItem>
+                                            )}/>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <FormField control={form.control} name="compulsorySubject3" render={({field}) => (
+                                                <FormItem>
+                                                    <FormLabel className="text-xs">3-majburiy fan</FormLabel>
+                                                    <Select onValueChange={(value) => {field.onChange(value); form.setValue('compulsoryGroup3', undefined);}} value={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Fanni tanlang"/></SelectTrigger></FormControl>
+                                                         <SelectContent>{compulsorySubjectsList.filter(s => s !== watchedCompulsorySubject1 && s !== watchedCompulsorySubject2).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}/>
+                                            <FormField control={form.control} name="compulsoryGroup3" render={({field}) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedCompulsorySubject3}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
+                                                        <SelectContent>{compulsoryGroups.filter(g => g.subject === watchedCompulsorySubject3).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage/>
+                                                </FormItem>
+                                            )}/>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -531,7 +631,6 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                     </div>
                 </div>
               </div>
-            </ScrollArea>
             <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
                 <Button type="submit" disabled={isSubmitting}>
