@@ -43,7 +43,8 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
         try {
           const q = query(collection(db, "students"), where("classId", "==", "waiting_list"));
           const snapshot = await getDocs(q);
-          const students = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+          const students = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student))
+            .sort((a,b) => a.lastName.localeCompare(b.lastName));
           setWaitingList(students);
         } catch (error) {
           console.error("Error fetching waiting list:", error);
@@ -75,7 +76,7 @@ export function AddFromWaitingListDialog({ classId, onStudentAdded }: AddFromWai
 
     selectedStudentIds.forEach(studentId => {
       const studentRef = doc(db, "students", studentId);
-      batch.update(studentRef, { classId: classId });
+      batch.update(studentRef, { classId: classId, status: 'active' });
     });
 
     try {

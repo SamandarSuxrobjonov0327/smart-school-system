@@ -87,7 +87,7 @@ const studentSchema = z.object({
     const compulsoryCount = data.compulsorySubjects?.length || 0;
     return compulsoryCount >= 1 && compulsoryCount <= 3;
 }, {
-    message: "O'zbekiston OTMlariga topshirish yo'nalishi uchun 2 ta asosiy va 1-3 ta majburiy fan tanlanishi shart.",
+    message: "O'zbekiston OTMlariga topshirish uchun 2 ta asosiy va 1-3 ta majburiy fan tanlanishi shart.",
     path: ["majorSubject1"],
 });
 
@@ -381,6 +381,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                             )}/>
                                             <FormField control={form.control} name="majorGroup1" render={({field}) => (
                                                 <FormItem>
+                                                    <FormLabel className="text-xs">Guruh</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
@@ -401,6 +402,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                             )}/>
                                             <FormField control={form.control} name="majorGroup2" render={({field}) => (
                                                 <FormItem>
+                                                    <FormLabel className="text-xs">Guruh</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
