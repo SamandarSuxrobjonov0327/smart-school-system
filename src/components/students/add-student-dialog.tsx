@@ -2,11 +2,11 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDoc, collection, getDocs, query, getDoc, writeBatch, doc, where, arrayUnion } from "firebase/firestore";
-import { UserPlus, Wand2, Eye, EyeOff, Trash2, Plus } from "lucide-react";
+import { UserPlus, Wand2, Eye, EyeOff } from "lucide-react";
 import { format, parse } from 'date-fns';
 import { fetchSignInMethodsForEmail } from "firebase/auth";
 
@@ -36,14 +36,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import type { Class, StudentGroup, Student, Teacher } from "@/lib/types";
-import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { capitalizeWords } from "@/lib/utils";
 
-
-const compulsorySubjectSchema = z.object({
-  subject: z.string().min(1, "Fan tanlanishi shart."),
-  groupId: z.string().min(1, "Guruh tanlanishi shart."),
-});
 
 const studentSchema = z.object({
   firstName: z.string().min(1, "Ism kiritilishi shart"),
@@ -149,14 +143,14 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
 
   const getTeacherName = (teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
-    return teacher ? capitalizeWords(`${''}${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
+    return teacher ? capitalizeWords(`${teacher.firstName} ${teacher.lastName}`) : 'Noma\'lum';
   };
 
   const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>, fieldChange: (value: string) => void) => {
     let value = e.target.value.replace(/[^\d]/g, '');
     if (value.length > 8) value = value.slice(0, 8);
-    if (value.length > 4) value = `${''}${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
-    else if (value.length > 2) value = `${''}${value.slice(0, 2)}.${value.slice(2)}`;
+    if (value.length > 4) value = `${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4)}`;
+    else if (value.length > 2) value = `${value.slice(0, 2)}.${value.slice(2)}`;
     fieldChange(value);
   };
   
@@ -183,7 +177,7 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
     
     const baseLogin = transliterate(fatherName);
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
-    const generatedEmail = `${''}${baseLogin}${randomNumber}@zukko.uz`;
+    const generatedEmail = `${baseLogin}${randomNumber}@zukko.uz`;
     
     try {
         const methods = await fetchSignInMethodsForEmail(auth, generatedEmail);
@@ -291,8 +285,9 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
             <ScrollArea className="max-h-[70vh] pr-6">
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+              <div className="space-y-4 py-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="firstName" render={({ field }) => (
                         <FormItem><FormLabel>Ism</FormLabel><FormControl><Input placeholder="Ali" {...field} /></FormControl><FormMessage /></FormItem>
@@ -429,7 +424,6 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                     </div>
                 )}
 
-
                 <div className="border-t pt-4 mt-2">
                     <div className="flex justify-between items-center mb-2">
                         <h4 className="text-sm font-medium">Ota-ona uchun kirish ma'lumotlari</h4>
@@ -473,10 +467,10 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                             <FormItem><FormLabel>Telefon raqam 1</FormLabel><FormControl><Input placeholder="+998901234567" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="phone2" render={({ field }) => (
-                            <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormMessage>
+                            <FormItem><FormLabel>Telefon raqam 2 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998917654321" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField control={form.control} name="phone3" render={({ field }) => (
-                            <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormMessage>
+                            <FormItem><FormLabel>Telefon raqam 3 (ixtiyoriy)</FormLabel><FormControl><Input placeholder="+998931112233" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <div className="md:col-span-2">
                             <FormField control={form.control} name="address" render={({ field }) => (
@@ -485,17 +479,19 @@ export function AddStudentDialog({ classes: propClasses, onStudentAdded }: AddSt
                         </div>
                     </div>
                 </div>
-
-                <div className="flex justify-end gap-2 pt-4">
-                    <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
-                    <Button type="submit" disabled={isSubmitting}>
-                      {isSubmitting ? "Qo'shilmoqda..." : "O'quvchini qo'shish"}
-                    </Button>
-                </div>
-              </form>
+              </div>
             </ScrollArea>
+            <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Bekor qilish</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Qo'shilmoqda..." : "O'quvchini qo'shish"}
+                </Button>
+            </div>
+          </form>
         </Form>
       </DialogContent>
     </Dialog>
   );
 }
+
+    
