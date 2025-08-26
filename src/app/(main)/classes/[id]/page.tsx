@@ -283,7 +283,7 @@ export default function ClassDetailsPage() {
 
                                                 {userRole === 'admin' && (
                                                     <>
-                                                        <EditStudentDialog student={student} onStudentUpdated={() => fetchData(auth.currentUser)}>
+                                                        <EditStudentDialog student={student} classes={allClasses} onStudentUpdated={() => fetchData(auth.currentUser)}>
                                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>{t('dropdown_edit')}</DropdownMenuItem>
                                                         </EditStudentDialog>
                                                         <TransferStudentDialog student={student} classes={allClasses} onStudentTransferred={() => fetchData(auth.currentUser)}>
