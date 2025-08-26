@@ -75,7 +75,7 @@ const studentSchema = z.object({
     if (data.academicTrack !== 'abroad') return true;
     const allMajorFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
     if (!allMajorFieldsSelected) return false;
-    const compulsoryCount = data.compulsorySubjects?.length || 0;
+    const compulsoryCount = data.compulsorySubjects?.filter(cs => cs.subject && cs.groupId).length || 0;
     return compulsoryCount >= 1 && compulsoryCount <= 2;
 }, {
     message: "Xorijga topshirish yo'nalishi uchun 2 ta asosiy va 1-2 ta majburiy fan tanlanishi shart.",
@@ -84,7 +84,7 @@ const studentSchema = z.object({
     if (data.academicTrack !== 'local') return true;
     const allMajorFieldsSelected = !!data.majorSubject1 && !!data.majorGroup1 && !!data.majorSubject2 && !!data.majorGroup2;
     if (!allMajorFieldsSelected) return false;
-    const compulsoryCount = data.compulsorySubjects?.length || 0;
+    const compulsoryCount = data.compulsorySubjects?.filter(cs => cs.subject && cs.groupId).length || 0;
     return compulsoryCount >= 1 && compulsoryCount <= 3;
 }, {
     message: "O'zbekiston OTMlariga topshirish uchun 2 ta asosiy va 1-3 ta majburiy fan tanlanishi shart.",
@@ -223,16 +223,44 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
 
   const onSubmit = async (data: StudentFormData) => {
     setIsSubmitting(true);
-    const batch = writeBatch(db);
 
     try {
+      // Check for duplicates
+      const q = query(collection(db, "students"), 
+        where("firstName", "==", capitalizeWords(data.firstName)),
+        where("lastName", "==", capitalizeWords(data.lastName)),
+        where("fatherName", "==", capitalizeWords(data.fatherName)),
+        where("motherName", "==", capitalizeWords(data.motherName)),
+        where("dateOfBirth", "==", data.dateOfBirth)
+      );
+
+      const querySnapshot = await getDocs(q);
+      if (!querySnapshot.empty) {
+        toast({
+          variant: "destructive",
+          title: "Takrorlanish aniqlandi!",
+          description: "Bunday o'quvchi tizimda allaqachon mavjud.",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+      
+      const batch = writeBatch(db);
       const phoneNumbers = [data.phone1, data.phone2, data.phone3].filter(Boolean) as string[];
       const studentDocRef = doc(collection(db, "students"));
 
       const studentData: any = {
-        classId: data.destinationClassId, firstName: data.firstName, lastName: data.lastName, dateOfBirth: data.dateOfBirth,
-        fatherName: data.fatherName, motherName: data.motherName, phoneNumbers: phoneNumbers, address: data.address,
-        parentEmail: data.parentEmail, admissionDate: format(new Date(), 'yyyy-MM-dd'), avatarUrl: `https://placehold.co/100x100.png`,
+        classId: data.destinationClassId, 
+        firstName: capitalizeWords(data.firstName), 
+        lastName: capitalizeWords(data.lastName), 
+        dateOfBirth: data.dateOfBirth,
+        fatherName: capitalizeWords(data.fatherName), 
+        motherName: capitalizeWords(data.motherName), 
+        phoneNumbers: phoneNumbers, 
+        address: data.address,
+        parentEmail: data.parentEmail, 
+        admissionDate: format(new Date(), 'yyyy-MM-dd'), 
+        avatarUrl: `https://placehold.co/100x100.png`,
         status: data.destinationClassId === 'waiting_list' ? 'waiting_list' : 'active',
       };
 
@@ -381,7 +409,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                             )}/>
                                             <FormField control={form.control} name="majorGroup1" render={({field}) => (
                                                 <FormItem>
-                                                    <FormLabel className="text-xs">Guruh</FormLabel>
+                                                     <FormLabel className="text-xs text-white">.</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject1}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject1).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
@@ -402,7 +430,7 @@ export function AddStudentDialog({ classes, onStudentAdded }: AddStudentDialogPr
                                             )}/>
                                             <FormField control={form.control} name="majorGroup2" render={({field}) => (
                                                 <FormItem>
-                                                    <FormLabel className="text-xs">Guruh</FormLabel>
+                                                     <FormLabel className="text-xs text-white">.</FormLabel>
                                                     <Select onValueChange={field.onChange} value={field.value} disabled={!watchedMajorSubject2}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Guruhni tanlang"/></SelectTrigger></FormControl>
                                                         <SelectContent>{majorGroups.filter(g => g.subject === watchedMajorSubject2).map(g => <SelectItem key={g.id} value={g.id}>{g.name} ({getTeacherName(g.teacherId)})</SelectItem>)}</SelectContent>
