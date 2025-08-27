@@ -5,7 +5,7 @@ import Link from "next/link"
 import { School, Eye, EyeOff } from "lucide-react"
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword, getAuth } from "firebase/auth";
+import { signInWithEmailAndPassword, getAuth, AuthErrorCodes } from "firebase/auth";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -67,10 +67,17 @@ export default function LoginPage() {
 
     } catch (error: any) {
       console.error(error);
+      let description = t('toast_login_error_description');
+      if (error.code === AuthErrorCodes.INVALID_CREDENTIAL) {
+        description = "Email yoki parol xato. Iltimos, ma'lumotlaringizni tekshirib, qayta urinib ko'ring.";
+      } else if (error.code === 'auth/user-not-found') {
+        description = "Bunday foydalanuvchi topilmadi. Email manzilingizni tekshiring.";
+      }
+
       toast({
         variant: "destructive",
         title: t('toast_error_title'),
-        description: t('toast_login_error_description'),
+        description: description,
       });
     } finally {
       setIsLoading(false);
