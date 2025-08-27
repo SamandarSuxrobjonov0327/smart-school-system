@@ -1,16 +1,16 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle } from "lucide-react";
-import { format, startOfMonth, getDay, isAfter, isBefore, set, parse } from 'date-fns';
+import { format, startOfMonth, getDay, isAfter, isBefore, set, parse, endOfMonth, eachDayOfInterval } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade } from "@/lib/types";
+import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,11 +19,10 @@ import { BirthdayNotification } from "@/components/dashboard/birthday-notificati
 import { Button } from "@/components/ui/button";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { createNotification } from "@/ai/flows/create-notification";
 import { StatCard } from "@/components/dashboard/stat-card";
 
-type TeacherClass = Class & { studentCount: number };
 type Lesson = {
     key: string;
     startTime: string;
@@ -40,6 +39,7 @@ type Lesson = {
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const lessonDurationMinutes = 45;
 const timeSlots = [ "08:20", "09:15", "10:10", "11:05", "12:50", "13:45", "14:40", "15:35" ];
+const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 
 
 export default function TeacherDashboardPage() {
@@ -51,7 +51,41 @@ export default function TeacherDashboardPage() {
     const [monthlySalary, setMonthlySalary] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedAttendance, setSelectedAttendance] = useState<(Lesson & { date: Date }) | null>(null);
+    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
+    const [studentCounts, setStudentCounts] = useState<{ [key: string]: number }>({});
     const router = useRouter();
+
+    const calculateLessonSalary = useCallback((lesson: Lesson, studentCount: number): number => {
+        if (lesson.groupType === 'compulsory') {
+            return studentCount * lesson.teacherRate;
+        }
+
+        if (lesson.groupType === 'major' && lesson.groupLessons && lesson.groupLessons.length > 0) {
+            const date = new Date();
+            const monthStart = startOfMonth(date);
+            const monthEnd = endOfMonth(date);
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
+
+            let totalLessonsInMonth = 0;
+            let currentDate = new Date(monthStart);
+            while(currentDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentDate)];
+                const lessonsOnThisDay = lesson.groupLessons.filter(l => l.day === dayName).length;
+                totalLessonsInMonth += lessonsOnThisDay;
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+
+            if (totalLessonsInMonth === 0) return 0;
+            
+            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
+            return Math.round(feePerLessonPerStudent * studentCount);
+        }
+
+        // Default for regular classes
+        return studentCount * lesson.teacherRate;
+    }, [schoolSettings]);
+
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
         setIsLoading(true);
@@ -73,7 +107,7 @@ export default function TeacherDashboardPage() {
             const dayName = dayMap[getDay(today)];
             
             const [
-                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, salaryTransactionsSnap
+                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, salaryTransactionsSnap, studentsSnap, settingsSnap
             ] = await Promise.all([
                 getDocs(collection(db, "classes")),
                 getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", currentUser.uid))),
@@ -81,18 +115,32 @@ export default function TeacherDashboardPage() {
                 getDocs(query(collection(db, "attendance"), where("updatedBy", "==", currentUser.uid), where("date", "==", todayStr))),
                 getDocs(collection(db, "salaryGrades")),
                 getDocs(query(collection(db, "classes"), where("teacherId", "==", currentUser.uid))),
-                getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)))
+                getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`))),
+                getDocs(collection(db, "students")),
+                getDoc(doc(db, "schoolSettings", "main")),
             ]);
 
             const allClasses = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
             const salaryGrades = salaryGradesSnap.docs.map(d => ({id: d.id, ...d.data()} as SalaryGrade));
+            const allStudents = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student));
+            const currentSchoolSettings = settingsSnap.exists() ? settingsSnap.data() as SchoolSettings : null;
+            setSchoolSettings(currentSchoolSettings);
+            
+            const counts: { [key: string]: number } = {};
+            allClasses.forEach(c => {
+                counts[c.id] = allStudents.filter(s => s.classId === c.id).length;
+            });
+            groupsSnap.docs.forEach(d => {
+                counts[d.id] = (d.data().studentIds || []).length;
+            });
+            setStudentCounts(counts);
+
             const teacherRate = salaryGrades.find(sg => sg.id === teacher.salaryGradeId)?.rate || 0;
 
             if (!classesForSupervisionSnap.empty) {
                 const classDoc = classesForSupervisionSnap.docs[0];
                 const classData = { id: classDoc.id, ...classDoc.data() } as Class;
-                const studentsSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classData.id)));
-                setTeacherClass({ ...classData, studentCount: studentsSnap.size });
+                setTeacherClass({ ...classData, studentCount: counts[classData.id] || 0 });
             }
 
             const todayLessons: Lesson[] = [];
@@ -128,7 +176,7 @@ export default function TeacherDashboardPage() {
             attendanceSnap.forEach(doc => {
                 const record = doc.data();
                 const key = record.groupId ? `${record.groupId}_1` : `${record.classId}_${Object.keys(record.saveCounts || {})[0] || ''}`;
-                if(key.split('_')[1]) attended.add(key); // Ensure key is valid before adding
+                if(key.split('_')[1]) attended.add(key);
             });
             setAttendedLessons(attended);
             
@@ -174,7 +222,6 @@ export default function TeacherDashboardPage() {
                 
                 if (isAfter(now, endTimeDate) && !attendedLessons.has(lesson.key)) {
                     missed.push(lesson);
-                    // Check if notification for this missed lesson was already sent to avoid duplicates
                     const notifQuery = query(collection(db, "notifications"), 
                         where("type", "==", "alert"),
                         where("metadata.teacherId", "==", teacherData.id),
@@ -205,16 +252,11 @@ export default function TeacherDashboardPage() {
         };
 
         const timer = setInterval(() => {
-             // We run this less frequently to avoid performance issues
              checkMissedLessons();
-        }, 5 * 60 * 1000); // Check every 5 minutes
-
-        // Initial check
+        }, 5 * 60 * 1000); 
         checkMissedLessons();
-
         return () => clearInterval(timer);
     }, [dailyLessons, attendedLessons, teacherData, isLoading]);
-
 
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const now = new Date();
@@ -350,13 +392,29 @@ export default function TeacherDashboardPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                             {missedLessons.map(lesson => (
-                                <div key={lesson.key} className="p-3 rounded-lg bg-secondary">
-                                    <p className="text-xs text-muted-foreground">{lesson.startTime} - {lesson.endTime}</p>
-                                    <p className="font-semibold">{capitalizeWords(lesson.subject)}</p>
-                                    <p className="text-sm">{capitalizeWords(lesson.classOrGroupName)}</p>
-                                </div>
-                            ))}
+                             {missedLessons.map(lesson => {
+                                const studentId = lesson.classId || lesson.groupId;
+                                const studentCount = studentId ? studentCounts[studentId] || 0 : 0;
+                                const potentialSalary = calculateLessonSalary(lesson, studentCount);
+
+                                return (
+                                    <div key={lesson.key} className="p-3 rounded-lg bg-secondary">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <p className="text-xs text-muted-foreground">{lesson.startTime} - {lesson.endTime}</p>
+                                                <p className="font-semibold">{capitalizeWords(lesson.subject)}</p>
+                                                <p className="text-sm">{capitalizeWords(lesson.classOrGroupName)}</p>
+                                            </div>
+                                            {potentialSalary > 0 && (
+                                                <div className="text-right">
+                                                    <p className="text-sm font-semibold text-destructive">-{potentialSalary.toLocaleString('uz-UZ')}</p>
+                                                    <p className="text-xs text-muted-foreground">so'm</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )
+                             })}
                         </div>
                     </CardContent>
                 </Card>
@@ -392,4 +450,5 @@ export default function TeacherDashboardPage() {
     );
 }
 
-    
+// Define the TeacherClass type locally if it's only used here
+type TeacherClass = Class & { studentCount: number };
