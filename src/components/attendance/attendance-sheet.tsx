@@ -318,7 +318,7 @@ export function AttendanceSheet({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-4xl">
+            <DialogContent className="max-w-xl">
                 <DialogHeader>
                     <DialogTitle>Davomat olish: {capitalizeWords(lesson?.subject || '')} ({capitalizeWords(lesson?.classOrGroupName || '')})</DialogTitle>
                     <DialogDescription>
@@ -330,7 +330,7 @@ export function AttendanceSheet({
                          <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="min-w-[200px]">Student</TableHead>
+                                    <TableHead className="w-[250px]">O'quvchi</TableHead>
                                     {periodsToRender.map((i) => (
                                          <TableHead key={i}><Skeleton className="h-5 w-20" /></TableHead>
                                     ))}
@@ -358,11 +358,11 @@ export function AttendanceSheet({
                                     </AlertDescription>
                                 </Alert>
                             )}
-                            <ScrollArea className="w-full whitespace-nowrap">
+                            <ScrollArea className="w-full">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
+                                            <TableHead className="w-[250px]">O'quvchi</TableHead>
                                             {periodsToRender.map((i) => (
                                                 <TableHead key={i}>{getColumnHeader(i)}</TableHead>
                                             ))}
@@ -374,15 +374,13 @@ export function AttendanceSheet({
                                                 const isInactive = student.status === 'inactive';
                                                 return (
                                                 <TableRow key={student.id} className={cn(isInactive && 'bg-red-100/50 dark:bg-red-900/20 opacity-60')}>
-                                                    <TableCell className="sticky left-0 bg-card z-10">
-                                                        <div className="flex items-start gap-3">
-                                                            <Avatar className="w-8 h-8 mt-1">
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-3">
+                                                            <Avatar className="w-8 h-8">
                                                                 <AvatarImage src={student.avatarUrl} alt={student.firstName} />
                                                                 <AvatarFallback>{capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}</AvatarFallback>
                                                             </Avatar>
-                                                            <div>
-                                                                <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
-                                                            </div>
+                                                            <div className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</div>
                                                         </div>
                                                     </TableCell>
                                                     {periodsToRender.map((i) => (
