@@ -61,11 +61,6 @@ export default function TeacherDashboardPage() {
     
     const notifiedLessonsRef = useRef<Set<string>>(new Set());
 
-    const getRoomInfo = useCallback((roomId: string) => {
-        const room = rooms.find(r => r.id === roomId);
-        return room ? `${room.number} - ${room.name}` : null;
-    }, [rooms]);
-
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 60000);
 
@@ -211,12 +206,17 @@ export default function TeacherDashboardPage() {
              clearInterval(timer);
              unsubscribe();
         }
-    }, []); // Empty dependency array ensures this runs only once
+    }, []); 
 
     const handleCloseAttendanceSheet = useCallback(() => {
         setSelectedAttendance(null);
     }, []);
-
+    
+    const getRoomInfo = useCallback((roomId: string) => {
+        const room = rooms.find(r => r.id === roomId);
+        return room ? `${room.number} - ${room.name}` : null;
+    }, [rooms]);
+    
     const getTimetableEntry = useCallback((day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);
     }, [timetable]);
@@ -480,4 +480,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
     
