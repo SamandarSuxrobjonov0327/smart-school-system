@@ -26,15 +26,10 @@ import type { Lesson } from "@/components/teachers/teacher-weekly-timetable";
 type AttendanceSheetProps = {
     lesson: Lesson | null;
     onClose: () => void;
-    onAttendanceSaved: (lessonKey: string) => void;
+    onAttendanceSaved: (lessonKey: string, lessonSalary: number) => void;
 };
 
-const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
-const timeSlots = [
-    "08:20", "09:15", "10:10", "11:05",
-    "12:50", "13:45", "14:40", "15:35"
-];
-const NUM_PERIODS = timeSlots.length;
+const NUM_PERIODS = 8;
 const MAX_SAVES_PER_LESSON = 2;
 
 export function AttendanceSheet({ 
@@ -50,15 +45,13 @@ export function AttendanceSheet({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
-    const [calculationLog, setCalculationLog] = useState<string>("");
-    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
 
     const isOpen = !!lesson;
     const date = new Date(); // Always use current date when sheet is opened
 
-    const { classId, groupId, groupType, groupLessons, teacherRate } = lesson || {};
+    const { classId, groupId, groupType, groupLessons, teacherRate, salary: precalculatedSalary } = lesson || {};
 
     const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
     const activePeriod = classId ? lesson?.period : 1;
@@ -106,11 +99,6 @@ export function AttendanceSheet({
         try {
             let studentsData: Student[] = [];
             
-            const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
-            if (settingsDoc.exists()) {
-                setSchoolSettings(settingsDoc.data() as SchoolSettings);
-            }
-
             if (groupId) {
                 const groupDoc = await getDoc(doc(db, "studentGroups", groupId));
                 if (groupDoc.exists()) {
@@ -184,7 +172,7 @@ export function AttendanceSheet({
     };
 
     const lessonSalary = useMemo(() => {
-        if (!lesson || !activePeriod || !students.length || !teacherRate) return 0;
+        if (!lesson || !activePeriod || !students.length || !teacherRate) return precalculatedSalary || 0;
         
         const periodIndex = groupId ? 0 : activePeriod - 1;
 
@@ -194,46 +182,15 @@ export function AttendanceSheet({
         });
         const presentCount = presentStudents.length;
 
-        if (groupType === 'compulsory') {
-             const salary = presentCount * teacherRate;
-             setCalculationLog(`Majburiy fan: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
-             return salary;
-        }
+        // The salary is pre-calculated based on full attendance. 
+        // We adjust it based on actual attendance.
+        const fullAttendanceCount = students.length;
+        if (fullAttendanceCount === 0) return 0;
+        
+        const adjustedSalary = (precalculatedSalary || 0) * (presentCount / fullAttendanceCount);
+        return Math.round(adjustedSalary);
 
-        if (groupType === 'major' && groupLessons && groupLessons.length > 0) {
-            const monthStart = startOfMonth(date);
-            const monthEnd = endOfMonth(date);
-            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
-
-            let totalLessonsInMonth = 0;
-            let currentLoopDate = new Date(monthStart);
-            while(currentLoopDate <= monthEnd) {
-                const dayName = weekDaysInUz[getDay(currentLoopDate)];
-                const lessonsOnThisDay = groupLessons.filter(l => l.day === dayName).length;
-                totalLessonsInMonth += lessonsOnThisDay;
-                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
-            }
-
-            if (totalLessonsInMonth === 0) {
-                 setCalculationLog("Asosiy fan: Bu oyda darslar topilmadi.");
-                 return 0;
-            }
-            
-            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
-            const salary = Math.round(feePerLessonPerStudent * presentCount);
-            
-            setCalculationLog(`Asosiy fan: ${majorSubjectFee.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
-
-            return salary;
-        }
-
-        // Default for regular classes
-        const salary = presentCount * teacherRate;
-        setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
-        return salary;
-
-    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId, lesson]);
+    }, [attendance, lesson, activePeriod, students, teacherRate, precalculatedSalary, groupId]);
 
     const handleSaveAttendance = async () => {
         if (!currentUser || !lesson || !attendanceDocId) {
@@ -307,8 +264,7 @@ export function AttendanceSheet({
                 }
             }
             
-            onAttendanceSaved(lesson.key);
-            onClose();
+            onAttendanceSaved(lesson.key, lessonSalary);
 
         } catch (error) {
              console.error("Error saving attendance: ", error);
@@ -348,6 +304,10 @@ export function AttendanceSheet({
             }
              return <div className="text-center">Guruh darsi</div>;
         }
+        const timeSlots = [
+            "08:20", "09:15", "10:10", "11:05",
+            "12:50", "13:45", "14:40", "15:35"
+        ];
         return (
             <div className="text-center">
                 <div>{t('period_label').replace('{period}', (periodIndex + 1).toString())}</div>
@@ -461,9 +421,8 @@ export function AttendanceSheet({
                                 <div className="flex items-center gap-4">
                                     {activePeriod && teacherRate > 0 && (
                                         <div className="text-right">
-                                            <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
+                                            <p className="text-sm text-muted-foreground">Ushbu dars uchun hisoblangan ish haqi</p>
                                             <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
-                                            {calculationLog && <p className="text-xs text-muted-foreground font-mono">{calculationLog}</p>}
                                         </div>
                                     )}
                                     {isEditable(activePeriod ? activePeriod -1 : undefined) && (

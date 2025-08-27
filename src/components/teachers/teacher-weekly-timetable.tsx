@@ -2,13 +2,13 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { format, getDay, isToday } from 'date-fns';
+import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
+import { format, getDay, isToday, startOfMonth, endOfMonth } from 'date-fns';
 
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup } from "@/lib/types";
+import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup, SchoolSettings } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
@@ -22,6 +22,7 @@ export type Lesson = {
     subject: string;
     classOrGroupName: string;
     teacherRate: number;
+    salary: number; // Pre-calculated salary for this lesson
     period?: number;
     classId?: string;
     groupId?: string;
@@ -29,6 +30,8 @@ export type Lesson = {
     groupType?: 'major' | 'compulsory';
     groupLessons?: StudentGroup['lessons'];
 };
+
+const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 
 
 type TeacherWeeklyTimetableProps = {
@@ -57,9 +60,10 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
     const { t } = useTranslation();
     const [regularTimetable, setRegularTimetable] = useState<TimetableEntry[]>([]);
     const [groupTimetable, setGroupTimetable] = useState<StudentGroup[]>([]);
+    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    const todayIndex = getDay(new Date()); // Sunday is 0, Monday is 1
+    const todayIndex = getDay(new Date());
     const todayName = dayMap[todayIndex];
 
     const teacherRate = useMemo(() => {
@@ -73,12 +77,18 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
             try {
                 const timetableQuery = query(collection(db, "timetables"), where("teacherId", "==", teacher.id));
                 const groupQuery = query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id));
+                const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
+
 
                 const [timetableSnap, groupSnap] = await Promise.all([
                     getDocs(timetableQuery),
                     getDocs(groupQuery)
                 ]);
                 
+                if (settingsDoc.exists()) {
+                    setSchoolSettings(settingsDoc.data() as SchoolSettings);
+                }
+
                 const timetableData = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                 setRegularTimetable(timetableData);
                 
@@ -94,6 +104,40 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
         fetchTimetable();
     }, [teacher.id]);
 
+    const calculateLessonSalary = (lesson: Omit<Lesson, 'salary'>): number => {
+        if (!teacherRate || !lesson.classId) return 0;
+        
+        const studentCount = allClasses.find(c => c.id === lesson.classId)?.studentCount || 0;
+
+        if (lesson.groupType === 'compulsory') {
+            return studentCount * teacherRate;
+        }
+
+        if (lesson.groupType === 'major' && lesson.groupLessons && lesson.groupLessons.length > 0) {
+            const date = new Date();
+            const monthStart = startOfMonth(date);
+            const monthEnd = endOfMonth(date);
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
+
+            let totalLessonsInMonth = 0;
+            let currentLoopDate = new Date(monthStart);
+            while(currentLoopDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentLoopDate)];
+                const lessonsOnThisDay = lesson.groupLessons.filter(l => l.day === dayName).length;
+                totalLessonsInMonth += lessonsOnThisDay;
+                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
+            }
+
+            if (totalLessonsInMonth === 0) return 0;
+            
+            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
+            return Math.round(feePerLessonPerStudent * studentCount);
+        }
+
+        return studentCount * teacherRate;
+    };
+
 
     const getRoomInfo = (roomId: string) => {
         const room = allRooms.find(r => r.id === roomId);
@@ -104,7 +148,7 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
         const regularLesson = regularTimetable.find(e => e.day === day && e.period === period);
         if (regularLesson) {
              const className = allClasses.find(c => c.id === regularLesson.classId)?.name || 'N/A';
-             return {
+             const lessonBase: Omit<Lesson, 'salary'> = {
                 key: regularLesson.id,
                 startTime: timeSlots[period - 1],
                 endTime: timeSlotsEnd[period - 1],
@@ -114,7 +158,8 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                 period: regularLesson.period,
                 classId: regularLesson.classId,
                 roomId: regularLesson.roomId
-             } as Lesson;
+             };
+             return { ...lessonBase, salary: calculateLessonSalary(lessonBase) };
         }
         return null;
     }

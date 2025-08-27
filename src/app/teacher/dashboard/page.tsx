@@ -6,7 +6,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, getDocs, where } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Edit, Users, ArrowRight, Wallet, CalendarDays } from "lucide-react";
+import { Edit, Users, ArrowRight, Wallet } from "lucide-react";
 import { isAfter, startOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
@@ -38,7 +38,7 @@ export default function TeacherDashboardPage() {
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
 
     const router = useRouter();
-    
+
     const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
          const monthStart = startOfMonth(new Date());
          const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
@@ -48,6 +48,7 @@ export default function TeacherDashboardPage() {
              .reduce((sum, transaction) => sum + transaction.amount, 0);
          setMonthlySalary(totalSalary);
     }, []);
+    
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
         setIsLoading(true);
@@ -108,16 +109,15 @@ export default function TeacherDashboardPage() {
         return () => unsubscribe();
     }, [fetchDashboardData, fetchSalary, router]);
 
-    const handleLessonClick = (lesson: Lesson) => {
+    const handleLessonClick = useCallback((lesson: Lesson) => {
         setSelectedLesson(lesson);
-    };
+    }, []);
 
-    const handleAttendanceSaved = useCallback((lessonKey: string) => {
+    const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
-        if(auth.currentUser) {
-            fetchSalary(auth.currentUser);
-        }
-    }, [fetchSalary]);
+        setMonthlySalary(prev => prev + lessonSalary);
+        setSelectedLesson(null);
+    }, []);
     
     const handleCloseAttendanceSheet = useCallback(() => {
         setSelectedLesson(null);
@@ -189,4 +189,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
