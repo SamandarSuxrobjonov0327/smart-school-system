@@ -13,12 +13,13 @@ import type { Lesson } from "./teacher-weekly-timetable";
 type TakeAttendanceButtonProps = {
     lesson: Lesson;
     isAttended: boolean;
+    isToday: boolean;
     onTakeAttendance: (isMissed: boolean) => void;
 };
 
 const lessonDurationMinutes = 45;
 
-export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: TakeAttendanceButtonProps) {
+export function TakeAttendanceButton({ lesson, isAttended, isToday, onTakeAttendance }: TakeAttendanceButtonProps) {
     const [now, setNow] = useState(new Date());
 
     useEffect(() => {
@@ -38,8 +39,8 @@ export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: T
             derivedEndTime = new Date(derivedStartTime.getTime() + lessonDurationMinutes * 60000);
         }
 
-        const current = isAfter(now, derivedStartTime) && isBefore(now, derivedEndTime);
-        const missed = isAfter(now, derivedEndTime) && !isAttended;
+        const current = isToday && isAfter(now, derivedStartTime) && isBefore(now, derivedEndTime);
+        const missed = isToday && isAfter(now, derivedEndTime) && !isAttended;
 
         return {
             startTime: derivedStartTime,
@@ -47,7 +48,7 @@ export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: T
             isCurrent: current,
             isMissed: missed,
         };
-    }, [lesson.startTime, lesson.endTime, isAttended, now]);
+    }, [lesson.startTime, lesson.endTime, isAttended, now, isToday]);
 
     return (
         <Button
@@ -56,7 +57,7 @@ export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: T
                 isMissed && "border-destructive hover:bg-destructive/10"
             )}
             onClick={() => onTakeAttendance(isMissed)}
-            disabled={!isCurrent && !isMissed}
+            disabled={!isCurrent && !(isMissed && isToday)}
         >
             {isAttended && <div className="absolute top-2 right-2 p-1 bg-green-500 rounded-full text-white"><CheckCircle className="h-4 w-4" /></div>}
             {isMissed && !isAttended && <div className="absolute top-2 right-2 p-1 bg-destructive rounded-full text-white"><AlertTriangle className="h-4 w-4" /></div>}

@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
-import { format, getDay, isToday, startOfMonth, endOfMonth } from 'date-fns';
+import { format, getDay, isToday as checkIsToday, startOfMonth, endOfMonth } from 'date-fns';
 
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -174,16 +174,17 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                                 {days.map(day => {
                                     const lesson = getLessonForSlot(day, index + 1);
                                     const isAttended = lesson ? attendedLessons.has(lesson.key) : false;
-                                    const isCurrentDay = day === todayName;
+                                    const isToday = day === todayName;
                                     return (
                                         <TableCell 
                                             key={day} 
-                                            className={cn("p-2", isCurrentDay && "bg-primary/10")}
+                                            className={cn("p-2", isToday && "bg-primary/10")}
                                         >
                                             {lesson ? (
                                                 <TakeAttendanceButton 
                                                     lesson={lesson} 
-                                                    isAttended={isAttended} 
+                                                    isAttended={isAttended}
+                                                    isToday={isToday}
                                                     onTakeAttendance={(isMissed) => onLessonClick(lesson, isMissed)}
                                                 />
                                             ) : (
