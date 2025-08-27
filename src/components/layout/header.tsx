@@ -1,4 +1,3 @@
-
 "use client";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -38,11 +37,16 @@ export function Header() {
             }
 
             const q = role === 'admin' 
-                ? query(collection(db, "notifications"), where("read", "==", false), orderBy('createdAt', 'desc'))
-                : query(collection(db, "notifications"), where("read", "==", false), where("userId", "in", [user.uid, null]), orderBy('createdAt', 'desc'));
+                ? query(collection(db, "notifications"), where("read", "==", false))
+                : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
 
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-                setUnreadCount(snapshot.size);
+                if (role === 'admin') {
+                  setUnreadCount(snapshot.size);
+                } else {
+                  const unread = snapshot.docs.filter(d => !d.data().read).length;
+                  setUnreadCount(unread);
+                }
             });
             return () => unsubscribeSnapshot();
         } else {

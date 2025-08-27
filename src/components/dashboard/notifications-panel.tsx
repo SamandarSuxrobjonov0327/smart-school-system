@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -59,15 +58,8 @@ export function NotificationsPanel() {
         setUserRole(role);
         
         const notificationsQuery = role === 'admin' 
-            ? query(
-                collection(db, "notifications"),
-                orderBy('createdAt', 'desc')
-            )
-            : query(
-                collection(db, "notifications"), 
-                where("userId", "in", [user.uid, null]),
-                orderBy('createdAt', 'desc')
-            );
+            ? query(collection(db, "notifications"))
+            : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
             const fetchedNotifications = snapshot.docs.map(doc => ({
@@ -75,6 +67,9 @@ export function NotificationsPanel() {
                 ...doc.data(),
                 createdAt: doc.data().createdAt?.toDate() || new Date()
             } as Notification));
+            
+            // Sort client-side
+            fetchedNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
             
             setNotifications(fetchedNotifications);
             setIsLoading(false);
