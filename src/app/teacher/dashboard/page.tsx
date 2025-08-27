@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -32,13 +31,14 @@ export default function TeacherDashboardPage() {
     const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
     const [monthlySalary, setMonthlySalary] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
-    const [allClasses, setAllClasses] = useState<Class[]>([]);
+    const [allClasses, setAllClasses] = useState<(Class & { studentCount: number })[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
     const [allSalaryGrades, setAllSalaryGrades] = useState<SalaryGrade[]>([]);
     
     // State for Attendance Sheet
     const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
+    const [notifiedLessons, setNotifiedLessons] = useState<Set<string>>(new Set());
     const { toast } = useToast();
 
     const router = useRouter();
@@ -98,8 +98,8 @@ export default function TeacherDashboardPage() {
                 } else if (data.classId) {
                      const period = Object.keys(data.saveCounts || {})[0];
                      if (period) {
-                        const timetableEntry = doc(db, "timetables", `${data.classId}_${format(new Date(), 'EEEE')}_${period}`);
-                        attendedLessonKeys.add(timetableEntry.id);
+                        const timetableEntryKey = `${data.classId}_${format(new Date(data.date), 'EEEE')}_${period}`;
+                        attendedLessonKeys.add(timetableEntryKey);
                      }
                 }
             });
@@ -149,6 +149,14 @@ export default function TeacherDashboardPage() {
 
     const handleLessonClick = useCallback(async (lesson: Lesson, isMissed: boolean) => {
         if (isMissed) {
+             if (notifiedLessons.has(lesson.key)) {
+                toast({
+                    title: 'Xabar allaqachon yuborilgan',
+                    description: 'Ushbu dars uchun ma\'muriyatga bildirishnoma yuborilgan.',
+                    variant: 'default',
+                });
+                return;
+            }
              try {
                 const { flagForReview, reasoning } = await attendanceReasoning({
                     teacherId: teacherData?.id || 'N/A',
@@ -175,6 +183,7 @@ export default function TeacherDashboardPage() {
                         title: 'Davomat olinmadi!',
                         description: `Belgilangan vaqtda davomat olinmagani uchun ma'muriyatga xabar yuborildi.`
                     });
+                    setNotifiedLessons(prev => new Set(prev).add(lesson.key));
                 }
              } catch (error) {
                  console.error("Error creating missed attendance notification:", error);
@@ -183,7 +192,7 @@ export default function TeacherDashboardPage() {
         } else {
             setSelectedLesson(lesson);
         }
-    }, [teacherData, toast]);
+    }, [teacherData, toast, notifiedLessons]);
 
     const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
