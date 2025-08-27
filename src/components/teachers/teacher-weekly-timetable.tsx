@@ -14,6 +14,7 @@ import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { Home, CheckCircle } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
+import type { Lesson } from "./teacher-weekly-timetable";
 
 export type Lesson = {
     key: string;
@@ -150,60 +151,58 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                     Davomat olish uchun bugungi dars katakchasini bosing.
                 </CardDescription>
             </CardHeader>
-            <CardContent>
-                <ScrollArea className="w-full whitespace-nowrap">
-                    <Table className="border">
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="min-w-[120px]">Vaqt</TableHead>
-                                {days.map(day => 
-                                <TableHead key={day} className={cn("min-w-[170px]", day === todayName && "bg-primary/10")}>
-                                    {t(day.toLowerCase() as any)}
-                                </TableHead>
-                                )}
+            <ScrollArea className="w-full whitespace-nowrap px-6 pb-6">
+                <Table className="border">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="min-w-[120px]">Vaqt</TableHead>
+                            {days.map(day => 
+                            <TableHead key={day} className={cn("min-w-[170px]", day === todayName && "bg-primary/10")}>
+                                {t(day.toLowerCase() as any)}
+                            </TableHead>
+                            )}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {timeSlots.map((slot, index) => (
+                            <TableRow key={slot}>
+                                <TableCell className="font-medium">
+                                    <div className="text-sm">{index + 1}-soat</div>
+                                    <div className="text-xs text-muted-foreground">{slot} - {timeSlotsEnd[index]}</div>
+                                </TableCell>
+                                {days.map(day => {
+                                    const lesson = getLessonForSlot(day, index + 1);
+                                    const isAttended = lesson ? attendedLessons.has(lesson.key) : false;
+                                    const isCurrentDay = day === todayName;
+                                    return (
+                                        <TableCell 
+                                            key={day} 
+                                            className={cn("p-2", isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
+                                            onClick={() => (isCurrentDay && lesson) ? onLessonClick(lesson) : undefined}
+                                        >
+                                            {lesson ? (
+                                                <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative min-h-[70px]">
+                                                    {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
+                                                    <p className="font-bold text-sm whitespace-normal">{capitalizeWords(lesson.subject)}</p>
+                                                    <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
+                                                    {lesson.roomId && (
+                                                        <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
+                                                            <Home className="h-3 w-3"/>
+                                                            <span>{getRoomInfo(lesson.roomId)}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="p-2 text-center text-muted-foreground">-</div>
+                                            )}
+                                        </TableCell>
+                                    )
+                                })}
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {timeSlots.map((slot, index) => (
-                                <TableRow key={slot}>
-                                    <TableCell className="font-medium">
-                                        <div className="text-sm">{index + 1}-soat</div>
-                                        <div className="text-xs text-muted-foreground">{slot} - {timeSlotsEnd[index]}</div>
-                                    </TableCell>
-                                    {days.map(day => {
-                                        const lesson = getLessonForSlot(day, index + 1);
-                                        const isAttended = lesson ? attendedLessons.has(lesson.key) : false;
-                                        const isCurrentDay = day === todayName;
-                                        return (
-                                            <TableCell 
-                                                key={day} 
-                                                className={cn("p-2", isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
-                                                onClick={() => (isCurrentDay && lesson) ? onLessonClick(lesson) : undefined}
-                                            >
-                                                {lesson ? (
-                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative min-h-[70px]">
-                                                        {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
-                                                        <p className="font-bold text-sm whitespace-normal">{capitalizeWords(lesson.subject)}</p>
-                                                        <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
-                                                        {lesson.roomId && (
-                                                            <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
-                                                                <Home className="h-3 w-3"/>
-                                                                <span>{getRoomInfo(lesson.roomId)}</span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <div className="p-2 text-center text-muted-foreground">-</div>
-                                                )}
-                                            </TableCell>
-                                        )
-                                    })}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </ScrollArea>
-            </CardContent>
+                        ))}
+                    </TableBody>
+                </Table>
+            </ScrollArea>
         </Card>
     )
 }
