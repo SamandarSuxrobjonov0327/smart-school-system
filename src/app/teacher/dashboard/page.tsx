@@ -10,7 +10,7 @@ import { Edit, Users, ArrowRight, Wallet } from "lucide-react";
 import { isAfter, startOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, Room, SalaryGrade } from "@/lib/types";
+import type { Teacher, Class, Room, SalaryGrade, Transaction } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,9 +41,13 @@ export default function TeacherDashboardPage() {
 
     const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
          const monthStart = startOfMonth(new Date());
-         const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
+         const salarySnap = await getDocs(query(
+             collection(db, "transactions"), 
+             where("type", "==", "manual_salary_calculation"),
+             where("studentId", "==", `manual_salary_${currentUser.uid}`)
+         ));
          const totalSalary = salarySnap.docs
-             .map(doc => doc.data())
+             .map(doc => doc.data() as Transaction)
              .filter(transaction => isAfter(new Date(transaction.date), monthStart))
              .reduce((sum, transaction) => sum + transaction.amount, 0);
          setMonthlySalary(totalSalary);
@@ -73,13 +77,17 @@ export default function TeacherDashboardPage() {
                  getDocs(collection(db, "salaryGrades"))
             ]);
             
-            const allClassesData = classesSnap.docs.map(doc => ({id: doc.id, ...doc.data() as Class}));
+            const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
+            const allClassesData = classesSnap.docs.map(doc => {
+                 const classStudents = studentsData.filter(s => s.classId === doc.id);
+                 return {id: doc.id, ...doc.data() as Class, studentCount: classStudents.length}
+            });
+
             const allRoomsData = roomsSnap.docs.map(doc => ({id: doc.id, ...doc.data() as Room}));
             
             const assignedClass = allClassesData.find(c => c.teacherId === teacher.id);
             if (assignedClass) {
-                const studentCount = studentsSnap.docs.filter(s => s.data().classId === assignedClass.id).length;
-                setTeacherClass({ ...assignedClass, studentCount: studentCount } as any);
+                setTeacherClass(assignedClass);
             }
             
             setAllClasses(allClassesData);
@@ -116,7 +124,6 @@ export default function TeacherDashboardPage() {
     const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
         setMonthlySalary(prev => prev + lessonSalary);
-        setSelectedLesson(null);
     }, []);
     
     const handleCloseAttendanceSheet = useCallback(() => {

@@ -265,6 +265,7 @@ export function AttendanceSheet({
             }
             
             onAttendanceSaved(lesson.key, lessonSalary);
+            onClose();
 
         } catch (error) {
              console.error("Error saving attendance: ", error);

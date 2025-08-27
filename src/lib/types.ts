@@ -167,15 +167,15 @@ export type Transaction = {
     id: string;
     studentId: string;
     studentName: string;
-    classId: string;
+    classId: string | null;
     className: string;
     amount: number;
     date: string; // YYYY-MM-DD
     status: 'pending' | 'confirmed';
-    paymentMethod: 'cash' | 'click' | 'transfer' | 'terminal';
-    receivedBy: 'admin' | 'director';
+    paymentMethod: 'cash' | 'click' | 'transfer' | 'terminal' | 'system';
+    receivedBy: 'admin' | 'director' | 'system';
     createdAt: Timestamp;
-    type?: 'student_payment' | 'manual_salary_calculation';
+    type: 'student_payment' | 'manual_salary_calculation';
 }
 
 export type Announcement = {

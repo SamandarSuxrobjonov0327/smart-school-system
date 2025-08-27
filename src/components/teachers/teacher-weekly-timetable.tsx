@@ -8,7 +8,7 @@ import { format, getDay, isToday, startOfMonth, endOfMonth } from 'date-fns';
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup, SchoolSettings } from "@/lib/types";
+import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup, SchoolSettings, Student } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
@@ -36,7 +36,7 @@ const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 
 type TeacherWeeklyTimetableProps = {
     teacher: Teacher;
-    allClasses: Class[];
+    allClasses: (Class & { studentCount: number })[];
     allRooms: Room[];
     allSalaryGrades: SalaryGrade[];
     onLessonClick: (lesson: Lesson) => void;
@@ -105,11 +105,18 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
     }, [teacher.id]);
 
     const calculateLessonSalary = (lesson: Omit<Lesson, 'salary'>): number => {
-        if (!teacherRate || !lesson.classId) return 0;
+        if (!teacherRate && !lesson.groupType) return 0;
         
-        const studentCount = allClasses.find(c => c.id === lesson.classId)?.studentCount || 0;
+        let studentCount = 0;
+        if(lesson.classId) {
+             studentCount = allClasses.find(c => c.id === lesson.classId)?.studentCount || 0;
+        } else if (lesson.groupId) {
+             studentCount = groupTimetable.find(g => g.id === lesson.groupId)?.studentIds?.length || 0;
+        }
+        
+        if (studentCount === 0) return 0;
 
-        if (lesson.groupType === 'compulsory') {
+        if (lesson.groupType === 'compulsory' || lesson.period) {
             return studentCount * teacherRate;
         }
 
