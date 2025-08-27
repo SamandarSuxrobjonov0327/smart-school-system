@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { format, isAfter, isBefore, set } from 'date-fns';
 import { BookOpen, CheckCircle, AlertTriangle } from "lucide-react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
