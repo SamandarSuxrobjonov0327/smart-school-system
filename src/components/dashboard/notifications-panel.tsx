@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -58,39 +57,50 @@ export function NotificationsPanel() {
         }
         setUserRole(role);
         
-        let notificationsQuery;
+        let unsubscribe: (() => void) | null = null;
+        
         if (role === 'admin') {
-            notificationsQuery = query(collection(db, "notifications"), orderBy("createdAt", "desc"));
+            const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"));
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                const fetchedNotifications = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    createdAt: doc.data().createdAt?.toDate() || new Date()
+                } as Notification));
+                setNotifications(fetchedNotifications);
+                setIsLoading(false);
+            }, (error) => {
+                console.error("Error fetching admin notifications: ", error);
+                setIsLoading(false);
+            });
+        } else if (role === 'teacher') {
+            const personalQuery = query(collection(db, "notifications"), where("userId", "==", user.uid));
+            const roleQuery = query(collection(db, "notifications"), where("targetRole", "==", "teacher"));
+
+            const unsubPersonal = onSnapshot(personalQuery, () => {
+                // This is just a trigger, the main logic is in the combined fetch
+                fetchAllTeacherNotifications(user.uid);
+            });
+             const unsubRole = onSnapshot(roleQuery, () => {
+                fetchAllTeacherNotifications(user.uid);
+            });
+
+            fetchAllTeacherNotifications(user.uid); // Initial fetch
+
+            unsubscribe = () => {
+                unsubPersonal();
+                unsubRole();
+            };
         } else {
-            notificationsQuery = query(
-                collection(db, "notifications"), 
-                where("userId", "in", [user.uid, null]),
-            );
+            setIsLoading(false);
+            setNotifications([]);
         }
 
-        const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
-            const fetchedNotifications = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data(),
-                createdAt: doc.data().createdAt?.toDate() || new Date()
-            } as Notification));
-            
-            let finalNotifications = fetchedNotifications;
-
-            if (role === 'teacher') {
-                finalNotifications = fetchedNotifications.filter(n => n.userId === user.uid || (n.userId === null && n.targetRole === 'teacher'));
+        return () => {
+            if (unsubscribe) {
+                unsubscribe();
             }
-            
-            finalNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
-            
-            setNotifications(finalNotifications);
-            setIsLoading(false);
-        }, (error) => {
-            console.error("Error fetching notifications: ", error);
-            setIsLoading(false);
-        });
-
-        return () => unsubscribe();
+        };
 
       } else {
         setIsLoading(false);
@@ -98,6 +108,37 @@ export function NotificationsPanel() {
         setUserRole(null);
       }
     });
+
+    const fetchAllTeacherNotifications = async (uid: string) => {
+        setIsLoading(true);
+        try {
+            const personalQuery = query(collection(db, "notifications"), where("userId", "==", uid));
+            const roleQuery = query(collection(db, "notifications"), where("targetRole", "==", "teacher"));
+
+            const [personalSnapshot, roleSnapshot] = await Promise.all([
+                getDocs(personalQuery),
+                getDocs(roleQuery)
+            ]);
+
+            const personalNotifications = personalSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+            const roleNotifications = roleSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+            
+            const allNotifications = [...personalNotifications, ...roleNotifications].map(n => ({
+                ...n,
+                createdAt: (n.createdAt as any)?.toDate() || new Date()
+            }));
+
+            allNotifications.sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
+
+            setNotifications(allNotifications);
+        } catch (error) {
+            console.error("Error fetching teacher notifications:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+
     return () => unsubscribeAuth();
   }, []);
 
@@ -262,5 +303,3 @@ export function NotificationsPanel() {
     </div>
   )
 }
-
-    

@@ -1,9 +1,8 @@
-
 "use client";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, getDoc, doc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, getDoc, doc, orderBy, getDocs } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,19 +35,45 @@ export function Header() {
                     role = 'teacher';
                 }
             }
-            
-            const q = role === 'admin'
-              ? query(collection(db, "notifications"), where("read", "==", false))
-              : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
 
-            const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-                const unread = snapshot.docs.filter(d => !d.data().read).length;
-                setUnreadCount(unread);
-            }, (error) => {
-                console.error(`Error fetching notification count for role ${role}:`, error);
-            });
+            if (role === 'admin') {
+                const q = query(collection(db, "notifications"), where("read", "==", false));
+                const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                    setUnreadCount(snapshot.size);
+                });
+                return () => unsubscribeSnapshot();
+            } else if (role === 'teacher') {
+                 // Create two separate queries
+                const personalQuery = query(
+                    collection(db, "notifications"),
+                    where("userId", "==", user.uid),
+                    where("read", "==", false)
+                );
+                const roleQuery = query(
+                    collection(db, "notifications"),
+                    where("targetRole", "==", "teacher"),
+                    where("read", "==", false)
+                );
 
-            return () => unsubscribeSnapshot();
+                const unsubPersonal = onSnapshot(personalQuery, (personalSnapshot) => {
+                     onSnapshot(roleQuery, (roleSnapshot) => {
+                        const totalUnread = personalSnapshot.size + roleSnapshot.size;
+                        setUnreadCount(totalUnread);
+                    });
+                });
+                
+                const unsubRole = onSnapshot(roleQuery, (roleSnapshot) => {
+                    onSnapshot(personalQuery, (personalSnapshot) => {
+                        const totalUnread = personalSnapshot.size + roleSnapshot.size;
+                        setUnreadCount(totalUnread);
+                    });
+                });
+
+                return () => {
+                    unsubPersonal();
+                    unsubRole();
+                };
+            }
         } else {
             setUnreadCount(0);
         }
