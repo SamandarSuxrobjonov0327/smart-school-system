@@ -1,13 +1,13 @@
 
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle } from "lucide-react";
-import { format, startOfMonth, getDay, isAfter, isBefore, set, parse, endOfMonth, eachDayOfInterval } from 'date-fns';
+import { format, startOfMonth, getDay, isAfter, isBefore, set, endOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings, Room } from "@/lib/types";
@@ -45,7 +45,7 @@ const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 
 export default function TeacherDashboardPage() {
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
-    const [teacherClass, setTeacherClass] = useState<TeacherClass | null>(null);
+    const [teacherClass, setTeacherClass] = useState<Class | null>(null);
     const [dailyLessons, setDailyLessons] = useState<Lesson[]>([]);
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
     const [missedLessons, setMissedLessons] = useState<Lesson[]>([]);
@@ -58,38 +58,9 @@ export default function TeacherDashboardPage() {
     const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
+    const [now, setNow] = useState(new Date());
+    const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
     const router = useRouter();
-
-    const calculateLessonSalary = useCallback((lesson: Lesson, studentCount: number): number => {
-        if (lesson.groupType === 'compulsory') {
-            return studentCount * lesson.teacherRate;
-        }
-
-        if (lesson.groupType === 'major' && lesson.groupLessons && lesson.groupLessons.length > 0) {
-            const date = new Date();
-            const monthStart = startOfMonth(date);
-            const monthEnd = endOfMonth(date);
-            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
-
-            let totalLessonsInMonth = 0;
-            let currentDate = new Date(monthStart);
-            while(currentDate <= monthEnd) {
-                const dayName = weekDaysInUz[getDay(currentDate)];
-                const lessonsOnThisDay = lesson.groupLessons.filter(l => l.day === dayName).length;
-                totalLessonsInMonth += lessonsOnThisDay;
-                currentDate.setDate(currentDate.getDate() + 1);
-            }
-
-            if (totalLessonsInMonth === 0) return 0;
-            
-            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
-            return Math.round(feePerLessonPerStudent * studentCount);
-        }
-
-        // Default for regular classes
-        return studentCount * lesson.teacherRate;
-    }, [schoolSettings]);
 
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
@@ -142,6 +113,11 @@ export default function TeacherDashboardPage() {
             setTeacherGroups(teacherGroupData);
 
             const counts: { [key: string]: number } = {};
+            let totalStudentsSupervised = 0;
+            classesForSupervisionSnap.forEach(classDoc => {
+                const classStudents = allStudents.filter(s => s.classId === classDoc.id).length;
+                totalStudentsSupervised += classStudents;
+            });
             allClassesData.forEach(c => {
                 counts[c.id] = allStudents.filter(s => s.classId === c.id).length;
             });
@@ -154,8 +130,8 @@ export default function TeacherDashboardPage() {
 
             if (!classesForSupervisionSnap.empty) {
                 const classDoc = classesForSupervisionSnap.docs[0];
-                const classData = { id: classDoc.id, ...classDoc.data() } as Class;
-                setTeacherClass({ ...classData, studentCount: counts[classData.id] || 0 });
+                const classData = { id: classDoc.id, studentCount: counts[classDoc.id] || 0, ...classDoc.data() } as Class & { studentCount: number };
+                setTeacherClass(classData);
             }
 
             const todayLessons: Lesson[] = [];
@@ -194,7 +170,13 @@ export default function TeacherDashboardPage() {
             setAttendedLessons(attended);
             
             const monthStart = startOfMonth(today);
-            const totalSalary = salaryTransactionsSnap.docs
+            
+            const salaryQuery = query(collection(db, "transactions"), 
+                where("studentId", "==", `manual_salary_${currentUser.uid}`)
+            );
+            const salarySnap = await getDocs(salaryQuery);
+
+            const totalSalary = salarySnap.docs
                 .map(doc => doc.data())
                 .filter(transaction => isAfter(new Date(transaction.date), monthStart))
                 .reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -211,6 +193,7 @@ export default function TeacherDashboardPage() {
         }
     }, [router]);
 
+
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
@@ -219,22 +202,27 @@ export default function TeacherDashboardPage() {
                 router.push('/login');
             }
         });
-        return unsubscribe;
+
+        const timer = setInterval(() => setNow(new Date()), 60 * 1000); // Update every minute
+
+        return () => {
+            unsubscribe();
+            clearInterval(timer);
+        }
     }, [fetchDashboardData, router]);
 
      useEffect(() => {
         const checkMissedLessons = async () => {
             if (!teacherData || dailyLessons.length === 0 || isLoading) return;
             
-            const now = new Date();
-            const missed: Lesson[] = [];
+            const currentMissed: Lesson[] = [];
 
             for (const lesson of dailyLessons) {
                 const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
                 const endTimeDate = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
                 
                 if (isAfter(now, endTimeDate) && !attendedLessons.has(lesson.key)) {
-                    missed.push(lesson);
+                    currentMissed.push(lesson);
                     const notifQuery = query(collection(db, "notifications"), 
                         where("type", "==", "alert"),
                         where("metadata.teacherId", "==", teacherData.id),
@@ -261,18 +249,12 @@ export default function TeacherDashboardPage() {
                     }
                 }
             }
-            setMissedLessons(missed);
+            setMissedLessons(currentMissed);
         };
-
-        const timer = setInterval(() => {
-             checkMissedLessons();
-        }, 5 * 60 * 1000); 
         checkMissedLessons();
-        return () => clearInterval(timer);
-    }, [dailyLessons, attendedLessons, teacherData, isLoading]);
+    }, [dailyLessons, attendedLessons, teacherData, isLoading, now]);
 
     const handleLessonClick = useCallback((lesson: Lesson) => {
-        const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
@@ -281,7 +263,7 @@ export default function TeacherDashboardPage() {
         if (isAfter(now, startTime) && isBefore(now, endTime)) {
             setSelectedAttendance({ ...lesson, date: new Date() });
         }
-    }, []);
+    }, [now]);
     
     const handleAttendanceSaved = useCallback(() => {
        if (auth.currentUser) {
@@ -291,21 +273,49 @@ export default function TeacherDashboardPage() {
     }, [fetchDashboardData]);
 
     const isCurrentLesson = useCallback((lesson: Lesson): boolean => {
-        const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
         const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
         return isAfter(now, startTime) && isBefore(now, endTime);
-    }, []);
+    }, [now]);
+    
+    const calculateLessonSalary = useCallback((lesson: Lesson, studentCount: number): number => {
+        if (lesson.groupType === 'compulsory') {
+            return studentCount * lesson.teacherRate;
+        }
+
+        if (lesson.groupType === 'major' && lesson.groupLessons && lesson.groupLessons.length > 0) {
+            const date = new Date();
+            const monthStart = startOfMonth(date);
+            const monthEnd = endOfMonth(date);
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
+
+            let totalLessonsInMonth = 0;
+            let currentDate = new Date(monthStart);
+            while(currentDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentDate)];
+                const lessonsOnThisDay = lesson.groupLessons.filter(l => l.day === dayName).length;
+                totalLessonsInMonth += lessonsOnThisDay;
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+
+            if (totalLessonsInMonth === 0) return 0;
+            
+            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
+            return Math.round(feePerLessonPerStudent * studentCount);
+        }
+
+        // Default for regular classes
+        return studentCount * lesson.teacherRate;
+    }, [schoolSettings]);
 
     if (isLoading || !teacherData) {
         return (
             <div className="flex flex-col gap-8 p-4 md:p-8">
                 <PageHeader title={<Skeleton className="h-8 w-48" />} />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <Skeleton className="h-24 w-full" />
-                    <Skeleton className="h-24 w-full" />
                     <Skeleton className="h-24 w-full" />
                 </div>
                 <Skeleton className="h-48 w-full" />
@@ -342,7 +352,7 @@ export default function TeacherDashboardPage() {
                         <h3 className="text-2xl font-bold">{capitalizeWords(teacherClass.name)}</h3>
                         <div className="flex items-center text-muted-foreground mt-2">
                             <Users className="w-4 h-4 mr-2" />
-                            <span>{teacherClass.studentCount} nafar o'quvchi</span>
+                            <span>{(teacherClass as any).studentCount} nafar o'quvchi</span>
                         </div>
                     </CardContent>
                     <CardFooter>
@@ -397,12 +407,32 @@ export default function TeacherDashboardPage() {
                 </CardContent>
             </Card>
 
-            <TeacherWeeklyTimetable
-                regularTimetable={weeklyTimetable}
-                groupTimetable={teacherGroups}
-                allClasses={allClasses}
-                allRooms={allRooms}
-            />
+            <Card>
+                <CardHeader>
+                    <CardTitle>Haftalik Dars Jadvali</CardTitle>
+                    <CardDescription>
+                        To'liq dars jadvalingizni ko'rish yoki yashirish.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button 
+                        onClick={() => setIsWeeklyTimetableVisible(!isWeeklyTimetableVisible)}
+                        variant="outline"
+                    >
+                        {isWeeklyTimetableVisible ? "Jadvalni yopish" : "Haftalik jadvalni ko'rish"}
+                    </Button>
+                </CardContent>
+            </Card>
+            
+            {isWeeklyTimetableVisible && (
+                 <TeacherWeeklyTimetable
+                    regularTimetable={weeklyTimetable}
+                    groupTimetable={teacherGroups}
+                    allClasses={allClasses}
+                    allRooms={allRooms}
+                />
+            )}
+
 
             {missedLessons.length > 0 && (
                  <Card className="border-destructive">
@@ -450,7 +480,7 @@ export default function TeacherDashboardPage() {
                                     {format(selectedAttendance.date, 'dd MMMM yyyy')} uchun davomat varaqasi.
                                 </DialogDescription>
                             </DialogHeader>
-                            <div className="p-0 pt-4">
+                             <div className="p-0 pt-4">
                                 <AttendanceSheet 
                                     classId={selectedAttendance.classId}
                                     groupId={selectedAttendance.groupId}
@@ -469,6 +499,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-// Define the TeacherClass type locally if it's only used here
-type TeacherClass = Class & { studentCount: number };
