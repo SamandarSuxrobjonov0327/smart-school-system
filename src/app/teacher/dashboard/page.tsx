@@ -7,10 +7,10 @@ import { doc, getDoc, collection, query, where, getDocs } from "firebase/firesto
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle } from "lucide-react";
-import { format, startOfMonth, getDay } from 'date-fns';
+import { format, startOfMonth, getDay, isAfter, isBefore } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, StudentGroup, TimetableEntry, AttendanceRecord, SalaryGrade } from "@/lib/types";
+import type { Teacher, Class, StudentGroup, TimetableEntry, AttendanceRecord, SalaryGrade, Student } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,7 +53,7 @@ export default function TeacherDashboardPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [now, setNow] = useState(new Date());
     
-    const [selectedAttendance, setSelectedAttendance] = useState<Lesson & { date: Date } | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<(Lesson & { date: Date }) | null>(null);
     const router = useRouter();
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
@@ -71,8 +71,9 @@ export default function TeacherDashboardPage() {
             setTeacherData(teacher);
 
             // Fetch all necessary data in parallel
-            const todayStr = format(now, 'yyyy-MM-dd');
-            const dayName = dayMap[getDay(now)];
+            const today = new Date();
+            const todayStr = format(today, 'yyyy-MM-dd');
+            const dayName = dayMap[getDay(today)];
             
             const [
                 classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap
@@ -93,8 +94,8 @@ export default function TeacherDashboardPage() {
             if (!classesForSupervisionSnap.empty) {
                 const classDoc = classesForSupervisionSnap.docs[0];
                 const classData = { id: classDoc.id, ...classDoc.data() } as Class;
-                const studentsCountSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classData.id)));
-                setTeacherClass({ ...classData, studentCount: studentsCountSnap.size });
+                const studentsSnap = await getDocs(query(collection(db, "students"), where("classId", "==", classData.id)));
+                setTeacherClass({ ...classData, studentCount: studentsSnap.size });
             }
 
             // Process today's lessons
@@ -107,7 +108,7 @@ export default function TeacherDashboardPage() {
                 if (lessonClass) {
                     const startTime = timeSlots[entry.period - 1];
                     const [hour, minute] = startTime.split(':').map(Number);
-                    const endTimeDate = new Date(now);
+                    const endTimeDate = new Date(today);
                     endTimeDate.setHours(hour, minute + lessonDurationMinutes, 0, 0);
 
                     todayLessons.push({
@@ -143,7 +144,7 @@ export default function TeacherDashboardPage() {
             todayLessons.sort((a,b) => a.startTime.localeCompare(b.startTime));
             setDailyLessons(todayLessons);
 
-            // Process attendance and salary
+            // Process attendance
             const attended = new Set<string>();
             attendanceSnap.forEach(doc => {
                 const record = doc.data() as AttendanceRecord;
@@ -155,23 +156,33 @@ export default function TeacherDashboardPage() {
             setAttendedLessons(attended);
             
             // Calculate this month's salary
-            const monthStart = format(startOfMonth(now), 'yyyy-MM-dd');
+            const monthStart = startOfMonth(today);
+            const monthEnd = today;
+
             const salaryQuery = query(collection(db, "transactions"), 
-                where("studentId", "==", `manual_salary_${currentUser.uid}`),
-                where("date", ">=", monthStart),
-                where("date", "<=", todayStr)
+                where("studentId", "==", `manual_salary_${currentUser.uid}`)
             );
             const salarySnap = await getDocs(salaryQuery);
-            const totalSalary = salarySnap.docs.reduce((sum, doc) => sum + doc.data().amount, 0);
+            
+            const totalSalary = salarySnap.docs
+                .map(doc => doc.data())
+                .filter(transaction => {
+                    const transactionDate = new Date(transaction.date);
+                    return isAfter(transactionDate, monthStart) && isBefore(transactionDate, monthEnd);
+                })
+                .reduce((sum, transaction) => sum + transaction.amount, 0);
+
             setMonthlySalary(totalSalary);
 
         } catch (error) {
             console.error("Error fetching user data:", error);
-            if (currentUser.email !== 'samandarsuhrobjonov@gmail.com') router.push('/login');
+            if ((error as any).code === 'permission-denied' || (error as any).code === 'unauthenticated') {
+                router.push('/login');
+            }
         } finally {
             setIsLoading(false);
         }
-    }, [router, now]);
+    }, [router]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -186,7 +197,7 @@ export default function TeacherDashboardPage() {
             unsubscribe();
             clearInterval(timer);
         }
-    }, [fetchDashboardData]);
+    }, [fetchDashboardData, router]);
     
     useEffect(() => {
         const checkMissedLessons = async () => {
@@ -197,10 +208,10 @@ export default function TeacherDashboardPage() {
 
             for (const lesson of dailyLessons) {
                 const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-                const endTimeDate = new Date(now);
+                const endTimeDate = new Date();
                 endTimeDate.setHours(endHour, endMinute, 0, 0);
                 
-                const isMissed = now > endTimeDate && !attendedLessons.has(lesson.key);
+                const isMissed = isAfter(new Date(), endTimeDate) && !attendedLessons.has(lesson.key);
 
                 if (isMissed) {
                     missed.push(lesson);
@@ -209,7 +220,7 @@ export default function TeacherDashboardPage() {
                         where("type", "==", "alert"),
                         where("metadata.teacherId", "==", teacherData.id),
                         where("metadata.classId", "==", lesson.classId || null),
-                        where("metadata.date", "==", format(now, 'yyyy-MM-dd')),
+                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
                         where("metadata.subject", "==", lesson.subject)
                     );
                     const existingNotifs = await getDocs(notifQuery);
@@ -223,7 +234,7 @@ export default function TeacherDashboardPage() {
                             metadata: {
                                 teacherId: teacherData.id,
                                 classId: lesson.classId,
-                                date: format(now, 'yyyy-MM-dd'),
+                                date: format(new Date(), 'yyyy-MM-dd'),
                                 period: period,
                                 subject: lesson.subject
                             }
@@ -244,7 +255,7 @@ export default function TeacherDashboardPage() {
 
     const handleLessonClick = (lesson: Lesson, isCurrent: boolean) => {
         if (isCurrent) {
-            setSelectedAttendance({ ...lesson, date: now });
+            setSelectedAttendance({ ...lesson, date: new Date() });
         }
     };
     
@@ -256,16 +267,17 @@ export default function TeacherDashboardPage() {
     }
     
     const isCurrentLesson = useCallback((lesson: Lesson) => {
+        const currentTime = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
 
-        const startTime = new Date(now);
+        const startTime = new Date();
         startTime.setHours(startHour, startMinute, 0, 0);
-        const endTime = new Date(now);
+        const endTime = new Date();
         endTime.setHours(endHour, endMinute, 0, 0);
 
-        return now >= startTime && now <= endTime;
-    }, [now]);
+        return isAfter(currentTime, startTime) && isBefore(currentTime, endTime);
+    }, []);
 
 
     if (isLoading) {
@@ -289,7 +301,7 @@ export default function TeacherDashboardPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`}>
-                 <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => fetchDashboardData(auth.currentUser!)}>
+                 <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => auth.currentUser && fetchDashboardData(auth.currentUser)}>
                     <Button>
                         <Edit className="mr-2 h-4 w-4" />
                         Profilni tahrirlash
@@ -342,8 +354,7 @@ export default function TeacherDashboardPage() {
                             {dailyLessons.map(lesson => {
                                 const isCurrent = isCurrentLesson(lesson);
                                 const isAttended = attendedLessons.has(lesson.key);
-                                const isPast = now.toTimeString().split(' ')[0] > lesson.endTime;
-
+                                
                                 return (
                                     <Button
                                         key={lesson.key}
@@ -397,7 +408,7 @@ export default function TeacherDashboardPage() {
                                     {format(selectedAttendance.date, 'dd MMMM yyyy')} uchun davomat varaqasi.
                                 </DialogDescription>
                             </DialogHeader>
-                            <div className="pt-4">
+                            <div className="p-0 pt-4">
                                 <AttendanceSheet 
                                     classId={selectedAttendance.classId}
                                     groupId={selectedAttendance.groupId}
