@@ -58,7 +58,7 @@ export function NotificationsPanel() {
         setUserRole(role);
         
         const notificationsQuery = role === 'admin' 
-            ? query(collection(db, "notifications"))
+            ? query(collection(db, "notifications"), orderBy("createdAt", "desc"))
             : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
@@ -68,8 +68,10 @@ export function NotificationsPanel() {
                 createdAt: doc.data().createdAt?.toDate() || new Date()
             } as Notification));
             
-            // Sort client-side
-            fetchedNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            // For non-admins, client-side sorting is needed as we can't combine `in` with `orderBy`
+            if (role !== 'admin') {
+                fetchedNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            }
             
             setNotifications(fetchedNotifications);
             setIsLoading(false);
