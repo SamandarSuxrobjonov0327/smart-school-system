@@ -59,8 +59,6 @@ const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalaryGrades, onLessonClick, attendedLessons }: TeacherWeeklyTimetableProps) {
     const { t } = useTranslation();
     const [regularTimetable, setRegularTimetable] = useState<TimetableEntry[]>([]);
-    const [groupTimetable, setGroupTimetable] = useState<StudentGroup[]>([]);
-    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     const todayIndex = getDay(new Date());
@@ -76,24 +74,9 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
             setIsLoading(true);
             try {
                 const timetableQuery = query(collection(db, "timetables"), where("teacherId", "==", teacher.id));
-                const groupQuery = query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id));
-                const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
-
-
-                const [timetableSnap, groupSnap] = await Promise.all([
-                    getDocs(timetableQuery),
-                    getDocs(groupQuery)
-                ]);
-                
-                if (settingsDoc.exists()) {
-                    setSchoolSettings(settingsDoc.data() as SchoolSettings);
-                }
-
+                const timetableSnap = await getDocs(timetableQuery);
                 const timetableData = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                 setRegularTimetable(timetableData);
-                
-                const groupData = groupSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup));
-                setGroupTimetable(groupData);
 
             } catch (error) {
                 console.error("Error fetching weekly timetable for teacher:", error);
@@ -105,42 +88,14 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
     }, [teacher.id]);
 
     const calculateLessonSalary = (lesson: Omit<Lesson, 'salary'>): number => {
-        if (!teacherRate && !lesson.groupType) return 0;
+        if (!teacherRate) return 0;
         
         let studentCount = 0;
         if(lesson.classId) {
              studentCount = allClasses.find(c => c.id === lesson.classId)?.studentCount || 0;
-        } else if (lesson.groupId) {
-             studentCount = groupTimetable.find(g => g.id === lesson.groupId)?.studentIds?.length || 0;
         }
         
         if (studentCount === 0) return 0;
-
-        if (lesson.groupType === 'compulsory' || lesson.period) {
-            return studentCount * teacherRate;
-        }
-
-        if (lesson.groupType === 'major' && lesson.groupLessons && lesson.groupLessons.length > 0) {
-            const date = new Date();
-            const monthStart = startOfMonth(date);
-            const monthEnd = endOfMonth(date);
-            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
-
-            let totalLessonsInMonth = 0;
-            let currentLoopDate = new Date(monthStart);
-            while(currentLoopDate <= monthEnd) {
-                const dayName = weekDaysInUz[getDay(currentLoopDate)];
-                const lessonsOnThisDay = lesson.groupLessons.filter(l => l.day === dayName).length;
-                totalLessonsInMonth += lessonsOnThisDay;
-                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
-            }
-
-            if (totalLessonsInMonth === 0) return 0;
-            
-            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
-            return Math.round(feePerLessonPerStudent * studentCount);
-        }
 
         return studentCount * teacherRate;
     };
@@ -185,6 +140,8 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
         )
     }
 
+    if (regularTimetable.length === 0) return null;
+
     return (
         <Card>
             <CardHeader>
@@ -220,16 +177,16 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                                         return (
                                             <TableCell 
                                                 key={day} 
-                                                className={cn(isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
+                                                className={cn("p-2", isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
                                                 onClick={() => (isCurrentDay && lesson) ? onLessonClick(lesson) : undefined}
                                             >
                                                 {lesson ? (
-                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative">
+                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative min-h-[70px]">
                                                         {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
-                                                        <p className="font-bold text-sm">{capitalizeWords(lesson.subject)}</p>
+                                                        <p className="font-bold text-sm whitespace-normal">{capitalizeWords(lesson.subject)}</p>
                                                         <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
                                                         {lesson.roomId && (
-                                                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                            <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
                                                                 <Home className="h-3 w-3"/>
                                                                 <span>{getRoomInfo(lesson.roomId)}</span>
                                                             </div>
