@@ -63,7 +63,7 @@ export default function TeacherDashboardPage() {
     
     const notifiedLessonsRef = useRef<Set<string>>(new Set());
 
-     useEffect(() => {
+    useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 60000);
 
         const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
@@ -481,4 +481,5 @@ export default function TeacherDashboardPage() {
 
         </div>
     );
-}
+
+    
