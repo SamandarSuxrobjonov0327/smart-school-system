@@ -112,11 +112,6 @@ export default function TeacherDashboardPage() {
                         const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
                         setMyClass(teacherClass);
 
-                        if(teacherClass) {
-                            const studentCount = studentsData.filter(s => s.classId === teacherClass.id).length;
-                            const myClassStudents = studentsData.filter(s => s.classId === teacherClass.id);
-                        }
-
                         const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                         setTimetable(teacherTimetable);
                         
