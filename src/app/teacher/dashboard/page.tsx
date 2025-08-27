@@ -66,14 +66,9 @@ export default function TeacherDashboardPage() {
         return missedLessons.filter(l => !l.exceptionGranted).reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
     }, [missedLessons]);
 
-    // Timer effect
     useEffect(() => {
-        const timer = setInterval(() => setNow(new Date()), 60000);
-        return () => clearInterval(timer);
-    }, []); 
+        const timerId = setInterval(() => setNow(new Date()), 60000);
 
-    // Data fetching and processing effect
-    useEffect(() => {
         const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
             if (!currentUser) {
                 setUser(null);
@@ -206,9 +201,12 @@ export default function TeacherDashboardPage() {
                 setIsLoading(false);
             }
         });
-        
-        return () => unsubscribeAuth();
-    }, []); 
+
+        return () => {
+            unsubscribeAuth();
+            clearInterval(timerId);
+        };
+    }, []);
 
     const getRoomInfo = useCallback((roomId: string) => {
         const room = rooms.find(r => r.id === roomId);
