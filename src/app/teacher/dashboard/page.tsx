@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -46,7 +46,7 @@ export default function TeacherDashboardPage() {
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [teacherClass, setTeacherClass] = useState<Class | null>(null);
     const [dailyLessons, setDailyLessons] = useState<Lesson[]>([]);
-    const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
+    const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set<string>());
     const [missedLessons, setMissedLessons] = useState<Lesson[]>([]);
     const [monthlySalary, setMonthlySalary] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
@@ -60,7 +60,6 @@ export default function TeacherDashboardPage() {
     const [now, setNow] = useState(new Date());
     const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
     const router = useRouter();
-
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
         setIsLoading(true);
@@ -184,6 +183,41 @@ export default function TeacherDashboardPage() {
 
             setMonthlySalary(totalSalary);
 
+             // Check for missed lessons
+            const currentMissed: Lesson[] = [];
+            for (const lesson of todayLessons) {
+                const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
+                const endTimeDate = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+                
+                if (isAfter(new Date(), endTimeDate) && !attended.has(lesson.key)) {
+                    currentMissed.push(lesson);
+                     const notifQuery = query(collection(db, "notifications"), 
+                        where("type", "==", "alert"),
+                        where("metadata.teacherId", "==", teacher.id),
+                        where("metadata.classId", "==", lesson.classId || null),
+                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
+                        where("metadata.subject", "==", lesson.subject)
+                    );
+                    const existingNotifs = await getDocs(notifQuery);
+                    if (existingNotifs.empty) {
+                        const period = lesson.classId ? parseInt(lesson.key.split('_')[1]) : 1;
+                        await createNotification({
+                            title: "O'tilmagan dars haqida ogohlantirish",
+                            description: `${teacher.firstName} ${teacher.lastName} bugun ${lesson.classOrGroupName}da ${lesson.subject} darsini o'tmadi. Shu sababli, bu dars uchun maosh hisoblanmadi.`,
+                            type: 'alert',
+                            metadata: {
+                                teacherId: teacher.id,
+                                classId: lesson.classId,
+                                date: format(new Date(), 'yyyy-MM-dd'),
+                                period: period,
+                                subject: lesson.subject
+                            }
+                        });
+                    }
+                }
+            }
+            setMissedLessons(currentMissed);
+
         } catch (error) {
             console.error("Error fetching user data:", error);
             if ((error as any).code === 'permission-denied' || (error as any).code === 'unauthenticated') {
@@ -211,60 +245,17 @@ export default function TeacherDashboardPage() {
             clearInterval(timer);
         }
     }, [fetchDashboardData, router]);
-
-     useEffect(() => {
-        const checkMissedLessons = async () => {
-            if (!teacherData || dailyLessons.length === 0 || isLoading) return;
-            
-            const currentMissed: Lesson[] = [];
-
-            for (const lesson of dailyLessons) {
-                const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-                const endTimeDate = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
-                
-                if (isAfter(now, endTimeDate) && !attendedLessons.has(lesson.key)) {
-                    currentMissed.push(lesson);
-                    const notifQuery = query(collection(db, "notifications"), 
-                        where("type", "==", "alert"),
-                        where("metadata.teacherId", "==", teacherData.id),
-                        where("metadata.classId", "==", lesson.classId || null),
-                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
-                        where("metadata.subject", "==", lesson.subject)
-                    );
-                    const existingNotifs = await getDocs(notifQuery);
-                    
-                    if (existingNotifs.empty) {
-                         const period = lesson.classId ? parseInt(lesson.key.split('_')[1]) : 1;
-                         createNotification({
-                            title: "O'tilmagan dars haqida ogohlantirish",
-                            description: `${teacherData.firstName} ${teacherData.lastName} bugun ${lesson.classOrGroupName}da ${lesson.subject} darsini o'tmadi. Shu sababli, bu dars uchun maosh hisoblanmadi.`,
-                            type: 'alert',
-                            metadata: {
-                                teacherId: teacherData.id,
-                                classId: lesson.classId,
-                                date: format(new Date(), 'yyyy-MM-dd'),
-                                period: period,
-                                subject: lesson.subject
-                            }
-                        }).catch(console.error);
-                    }
-                }
-            }
-            setMissedLessons(currentMissed);
-        };
-        checkMissedLessons();
-    }, [dailyLessons, attendedLessons, teacherData, isLoading, now]);
-
+    
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-        const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
-        const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+        const startTime = set(new Date(), { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
+        const endTime = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
 
-        if (isAfter(now, startTime) && isBefore(now, endTime)) {
+        if (isAfter(new Date(), startTime) && isBefore(new Date(), endTime)) {
             setSelectedAttendance({ ...lesson, date: new Date() });
         }
-    }, [now]);
+    }, []);
     
     const handleAttendanceSaved = useCallback(() => {
        if (auth.currentUser) {
