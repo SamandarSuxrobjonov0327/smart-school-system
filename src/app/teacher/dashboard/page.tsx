@@ -155,7 +155,10 @@ export default function TeacherDashboardPage() {
                 setTeacherClass(assignedClass);
             }
             
-            const teacherRate = allSalaryGrades.docs.find(g => g.id === teacher.salaryGradeId)?.data()?.rate || 0;
+            const gradesData = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+            setAllSalaryGrades(gradesData);
+            
+            const teacherRate = gradesData.find(g => g.id === teacher.salaryGradeId)?.rate || 0;
             const todayName = dayMap[getDay(new Date())];
             const now = new Date();
 
@@ -199,8 +202,7 @@ export default function TeacherDashboardPage() {
 
             setAllClasses(allClassesData);
             setAllRooms(allRoomsData);
-            setAllSalaryGrades(salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade)));
-
+            
             const groupData = groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup));
             setTeacherGroups(groupData);
 
@@ -227,8 +229,20 @@ export default function TeacherDashboardPage() {
     }, [fetchDashboardData, fetchSalary, router]);
 
     const handleLessonClick = useCallback((lesson: Lesson) => {
-        setSelectedLesson(lesson);
-    }, []);
+        const now = new Date();
+        const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
+        const startTime = set(now, { hours: startHour, minutes: startMinute });
+
+        if (isAfter(now, startTime)) {
+            setSelectedLesson(lesson);
+        } else {
+            toast({
+                variant: 'default',
+                title: "Dars hali boshlanmadi",
+                description: "Davomatni faqat dars vaqtida yoki darsdan keyin olishingiz mumkin."
+            });
+        }
+    }, [toast]);
 
     const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
