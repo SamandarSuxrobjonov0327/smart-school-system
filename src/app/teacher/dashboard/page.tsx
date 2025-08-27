@@ -41,7 +41,6 @@ export default function TeacherDashboardPage() {
     const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
-    const [now, setNow] = useState(new Date());
     const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
     const router = useRouter();
 
@@ -192,11 +191,8 @@ export default function TeacherDashboardPage() {
             }
         });
 
-        const timer = setInterval(() => setNow(new Date()), 60 * 1000); // Update every minute
-
         return () => {
             unsubscribe();
-            clearInterval(timer);
         }
     }, [fetchDashboardData, router]);
 
@@ -232,12 +228,13 @@ export default function TeacherDashboardPage() {
     }, [schoolSettings]);
 
     const missedLessons = useMemo(() => {
+        const now = new Date();
         return dailyLessons.filter(lesson => {
             const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
             const endTimeDate = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
             return isAfter(now, endTimeDate) && !attendedLessons.has(lesson.key);
         });
-    }, [dailyLessons, attendedLessons, now]);
+    }, [dailyLessons, attendedLessons]);
 
 
     if (isLoading || !teacherData) {
@@ -309,9 +306,8 @@ export default function TeacherDashboardPage() {
                                 <TakeAttendanceButton
                                     key={lesson.key}
                                     lesson={lesson}
-                                    now={now}
+                                    isMissed={missedLessons.some(missed => missed.key === lesson.key)}
                                     attendedLessons={attendedLessons}
-                                    missedLessons={missedLessons}
                                     onAttendanceSaved={handleAttendanceSaved}
                                 />
                             ))}

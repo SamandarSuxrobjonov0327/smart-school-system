@@ -31,26 +31,25 @@ export type Lesson = {
 
 type TakeAttendanceButtonProps = {
     lesson: Lesson;
-    now: Date;
+    isMissed: boolean;
     attendedLessons: Set<string>;
-    missedLessons: Lesson[];
     onAttendanceSaved: () => void;
 };
 
 
-export function TakeAttendanceButton({ lesson, now, attendedLessons, missedLessons, onAttendanceSaved }: TakeAttendanceButtonProps) {
+export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAttendanceSaved }: TakeAttendanceButtonProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
-
+    
     const isCurrent = useMemo(() => {
+        const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
         const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
         return isAfter(now, startTime) && isBefore(now, endTime);
-    }, [now, lesson.startTime, lesson.endTime]);
+    }, [lesson.startTime, lesson.endTime]);
 
     const isAttended = useMemo(() => attendedLessons.has(lesson.key), [attendedLessons, lesson.key]);
-    const isMissed = useMemo(() => missedLessons.some(missed => missed.key === lesson.key), [missedLessons, lesson.key]);
 
     const handleLessonClick = useCallback(() => {
         if (isCurrent && !isAttended) {
@@ -92,7 +91,7 @@ export function TakeAttendanceButton({ lesson, now, attendedLessons, missedLesso
             }
         }
         checkMissedLessons();
-    }, [isMissed, lesson, auth.currentUser]);
+    }, [isMissed, lesson]);
     
     const handleCloseDialog = () => {
         setIsDialogOpen(false);
@@ -124,14 +123,14 @@ export function TakeAttendanceButton({ lesson, now, attendedLessons, missedLesso
                      <DialogHeader>
                         <DialogTitle>Davomat olish: {capitalizeWords(lesson.subject)} ({capitalizeWords(lesson.classOrGroupName)})</DialogTitle>
                         <DialogDescription>
-                            {format(now, 'dd MMMM yyyy')} uchun davomat varaqasi.
+                            {format(new Date(), 'dd MMMM yyyy')} uchun davomat varaqasi.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="p-0 pt-4">
                         <AttendanceSheet 
                             classId={lesson.classId}
                             groupId={lesson.groupId}
-                            date={now}
+                            date={new Date()}
                             activePeriod={lesson.classId ? lesson.period : 1}
                             teacherRate={lesson.teacherRate}
                             onClose={handleCloseDialog}
