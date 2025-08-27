@@ -19,20 +19,14 @@ import { Terminal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { sendMessage } from "@/ai/flows/send-message";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { Lesson } from "@/components/teachers/take-attendance-button";
 
-
-type AttendanceStatus = "present" | "absent" | "late";
-type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
 
 type AttendanceSheetProps = {
-    classId?: string;
-    groupId?: string;
-    date: Date;
-    activePeriod?: number; // Period is 1-based index
-    teacherRate?: number;
-    onClose?: () => void;
-    groupType?: 'major' | 'compulsory';
-    groupLessons?: StudentGroup['lessons'];
+    lesson: Lesson;
+    isOpen: boolean;
+    onClose: () => void;
 };
 
 const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
@@ -44,15 +38,13 @@ const NUM_PERIODS = timeSlots.length;
 const MAX_SAVES_PER_LESSON = 2;
 
 export function AttendanceSheet({ 
-    classId, 
-    groupId, 
-    date, 
-    activePeriod, 
-    teacherRate = 0, 
+    lesson,
+    isOpen,
     onClose,
-    groupType,
-    groupLessons = []
 }: AttendanceSheetProps) {
+    const { classId, groupId, groupType, groupLessons, teacherRate } = lesson;
+    const date = new Date(); // Use current date when sheet is opened
+
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
@@ -66,18 +58,18 @@ export function AttendanceSheet({
     const { t } = useTranslation();
 
     const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
+    const activePeriod = classId ? lesson.period : 1;
     
     const savesForCurrentPeriod = (activePeriod && saveCounts[activePeriod]) || 0;
     const canSave = savesForCurrentPeriod < MAX_SAVES_PER_LESSON;
     
+    type HourlyAttendanceState = Record<string, AttendanceStatus[]>;
+    type AttendanceStatus = "present" | "absent" | "late";
+    
     const attendanceDocId = useMemo(() => {
         const formattedDate = format(date, 'yyyy-MM-dd');
-        if (groupId) {
-             return `${groupId}_${formattedDate}`;
-        }
-        if (classId) {
-             return `${classId}_${formattedDate}`;
-        }
+        if (groupId) return `${groupId}_${formattedDate}`;
+        if (classId) return `${classId}_${formattedDate}`;
         return null;
     }, [classId, groupId, date]);
 
@@ -104,7 +96,7 @@ export function AttendanceSheet({
     }, []);
 
     const fetchAttendanceAndStudents = useCallback(async () => {
-        if (!classId && !groupId) return;
+        if (!isOpen || (!classId && !groupId)) return;
         setIsLoading(true);
 
         try {
@@ -162,7 +154,7 @@ export function AttendanceSheet({
         } finally {
             setIsLoading(false);
         }
-    }, [classId, groupId, attendanceDocId, toast]);
+    }, [classId, groupId, attendanceDocId, toast, isOpen]);
 
     useEffect(() => {
         fetchAttendanceAndStudents();
@@ -171,8 +163,6 @@ export function AttendanceSheet({
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {
             const newAttendance = { ...prev };
-            // For groups, there's only one period (index 0) in the array.
-            // For classes, there are multiple periods.
             const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
@@ -224,7 +214,6 @@ export function AttendanceSheet({
                 description: "Attendance has been saved successfully.",
             });
 
-            // Send notifications to parents
             if (activePeriod) {
                 let subject = "dars";
                 let teacherName = "O'qituvchi";
@@ -300,22 +289,19 @@ export function AttendanceSheet({
         return false;
     }
     
-    // For regular classes, render all periods unless one is active.
-    // For groups, there is only one "period" (index 0).
     const periodsToRender = groupId ? [0] : (activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i));
 
     const getColumnHeader = (periodIndex: number) => {
         if (groupId && groupLessons && groupLessons.length > 0) {
             const todayDay = format(date, "EEEE");
-            const lesson = groupLessons.find(l => l.day === todayDay);
-            if (lesson) {
+            const lessonForDay = groupLessons.find(l => l.day === todayDay);
+            if (lessonForDay) {
                 return (
                     <div className="text-center">
-                        <div>{lesson.startTime} - {lesson.endTime}</div>
+                        <div>{lessonForDay.startTime} - {lessonForDay.endTime}</div>
                     </div>
                 )
             }
-            // Fallback if no lesson found for the day (should not happen if logic is correct)
              return <div className="text-center">Guruh darsi</div>;
         }
         return (
@@ -350,12 +336,12 @@ export function AttendanceSheet({
             const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
 
             let totalLessonsInMonth = 0;
-            let currentDate = new Date(monthStart);
-            while(currentDate <= monthEnd) {
-                const dayName = weekDaysInUz[getDay(currentDate)];
+            let currentLoopDate = new Date(monthStart);
+            while(currentLoopDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentLoopDate)];
                 const lessonsOnThisDay = groupLessons.filter(l => l.day === dayName).length;
                 totalLessonsInMonth += lessonsOnThisDay;
-                currentDate.setDate(currentDate.getDate() + 1);
+                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
             }
 
             if (totalLessonsInMonth === 0) {
@@ -378,157 +364,126 @@ export function AttendanceSheet({
 
     }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId]);
 
-    if (isLoading) {
-        return (
-             <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="min-w-[200px]">Student</TableHead>
-                        {periodsToRender.map((i) => (
-                             <TableHead key={i}><Skeleton className="h-5 w-20" /></TableHead>
-                        ))}
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                        <TableRow key={i}>
-                            <TableCell><Skeleton className="h-10 w-48" /></TableCell>
-                            {periodsToRender.map((j) => (
-                                <TableCell key={j}><Skeleton className="h-10 w-24" /></TableCell>
-                            ))}
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        )
-    }
-
-    const sheetTitle = t('attendance_sheet_title').replace('{date}', date.toLocaleDateString());
-
     return (
-        <div className="border rounded-lg p-4">
-            {!activePeriod && <h3 className="font-bold mb-4">{sheetTitle}</h3>}
-
-            {!isEditable(activePeriod ? activePeriod - 1 : undefined) && !activePeriod && (
-                 <Alert>
-                    <Terminal className="h-4 w-4" />
-                    <AlertTitle>Tahrirlash cheklangan</AlertTitle>
-                    <AlertDescription>
-                       Davomat saqlangan. O'zgartirish uchun adminga so'rov yuboring.
-                    </AlertDescription>
-                </Alert>
-            )}
-            
-            {activePeriod && !canSave && userRole === 'teacher' && (
-                 <Alert variant="destructive">
-                    <Terminal className="h-4 w-4" />
-                    <AlertTitle>Saqlash Cheklovi</AlertTitle>
-                    <AlertDescription>
-                       Siz bu dars uchun davomatni {MAX_SAVES_PER_LESSON} marta saqladingiz. Boshqa o'zgartirish kirita olmaysiz.
-                    </AlertDescription>
-                </Alert>
-            )}
-
-            <ScrollArea className="w-full whitespace-nowrap mt-4">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
-                            {periodsToRender.map((i) => (
-                                <TableHead key={i}>
-                                    {getColumnHeader(i)}
-                                </TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {students.length > 0 ? (
-                            students.map(student => {
-                                const isNew = differenceInDays(new Date(), new Date(student.admissionDate)) <= 30;
-                                const isInactive = student.status === 'inactive';
-
-                                return (
-                                <TableRow 
-                                    key={student.id} 
-                                    className={cn(
-                                        isNew && 'bg-green-100/50 hover:bg-green-100/70 dark:bg-green-900/20 dark:hover:bg-green-900/30',
-                                        isInactive && 'bg-red-100/50 hover:bg-red-100/70 dark:bg-red-900/20 dark:hover:bg-red-900/30 opacity-60'
-                                    )}
-                                >
-                                    <TableCell className="sticky left-0 bg-card z-10">
-                                        <div className="flex items-start gap-3">
-                                            <Avatar className="w-8 h-8 mt-1">
-                                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
-                                                <AvatarFallback>
-                                                    {capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <div>
-                                                <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
-                                                {isInactive && (
-                                                    <p className="text-xs text-muted-foreground">{student.phoneNumbers?.join(', ')}</p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </TableCell>
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-4xl">
+                <DialogHeader>
+                    <DialogTitle>Davomat olish: {capitalizeWords(lesson.subject)} ({capitalizeWords(lesson.classOrGroupName)})</DialogTitle>
+                    <DialogDescription>
+                        {format(date, 'dd MMMM yyyy')} uchun davomat varaqasi.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-0 pt-4">
+                    {isLoading ? (
+                         <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="min-w-[200px]">Student</TableHead>
                                     {periodsToRender.map((i) => (
-                                        <TableCell key={i}>
-                                            <RadioGroup
-                                                value={attendance[student.id]?.[i] || 'present'}
-                                                onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
-                                                className="flex justify-center gap-2"
-                                                disabled={!isEditable(i, student.status)}
-                                            >
-                                                <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
-                                                <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
-                                                <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
-                                            </RadioGroup>
-                                        </TableCell>
+                                         <TableHead key={i}><Skeleton className="h-5 w-20" /></TableHead>
                                     ))}
                                 </TableRow>
-                                )
-                            })
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
-                                    Ushbu guruhda o'quvchilar topilmadi.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </ScrollArea>
-             <div className="flex justify-between items-center mt-6">
-                 <div className="flex items-center gap-6 pl-4">
-                    <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500 ring-1 ring-green-500/30"></div>
-                        <span className="text-sm text-muted-foreground">{t('status_present')}</span>
-                    </div>
-                     <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500 ring-1 ring-red-500/30"></div>
-                        <span className="text-sm text-muted-foreground">{t('status_absent')}</span>
-                    </div>
-                     <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500 ring-1 ring-yellow-500/30"></div>
-                        <span className="text-sm text-muted-foreground">{t('status_late')}</span>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-4">
-                    {activePeriod && teacherRate > 0 && (
-                        <div className="text-right">
-                           <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
-                           <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
-                           {calculationLog && <p className="text-xs text-muted-foreground font-mono">{calculationLog}</p>}
-                        </div>
+                            </TableHeader>
+                            <TableBody>
+                                {Array.from({ length: 5 }).map((_, i) => (
+                                    <TableRow key={i}>
+                                        <TableCell><Skeleton className="h-10 w-48" /></TableCell>
+                                        {periodsToRender.map((j) => (
+                                            <TableCell key={j}><Skeleton className="h-10 w-24" /></TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <>
+                            {activePeriod && !canSave && userRole === 'teacher' && (
+                                <Alert variant="destructive" className="mb-4">
+                                    <Terminal className="h-4 w-4" />
+                                    <AlertTitle>Saqlash Cheklovi</AlertTitle>
+                                    <AlertDescription>
+                                    Siz bu dars uchun davomatni {MAX_SAVES_PER_LESSON} marta saqladingiz. Boshqa o'zgartirish kirita olmaysiz.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                            <ScrollArea className="w-full whitespace-nowrap">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
+                                            {periodsToRender.map((i) => (
+                                                <TableHead key={i}>{getColumnHeader(i)}</TableHead>
+                                            ))}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {students.length > 0 ? (
+                                            students.map(student => {
+                                                const isInactive = student.status === 'inactive';
+                                                return (
+                                                <TableRow key={student.id} className={cn(isInactive && 'bg-red-100/50 dark:bg-red-900/20 opacity-60')}>
+                                                    <TableCell className="sticky left-0 bg-card z-10">
+                                                        <div className="flex items-start gap-3">
+                                                            <Avatar className="w-8 h-8 mt-1">
+                                                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
+                                                                <AvatarFallback>{capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}</AvatarFallback>
+                                                            </Avatar>
+                                                            <div>
+                                                                <span className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</span>
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    {periodsToRender.map((i) => (
+                                                        <TableCell key={i}>
+                                                            <RadioGroup
+                                                                value={attendance[student.id]?.[i] || 'present'}
+                                                                onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
+                                                                className="flex justify-center gap-2"
+                                                                disabled={!isEditable(i, student.status)}
+                                                            >
+                                                                <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
+                                                                <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
+                                                                <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
+                                                            </RadioGroup>
+                                                        </TableCell>
+                                                    ))}
+                                                </TableRow>
+                                                )
+                                            })
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
+                                                    Ushbu guruhda o'quvchilar topilmadi.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </ScrollArea>
+                            <div className="flex justify-between items-center mt-6">
+                                <div className="flex items-center gap-6 pl-4">
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div><span className="text-sm text-muted-foreground">{t('status_present')}</span></div>
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div><span className="text-sm text-muted-foreground">{t('status_absent')}</span></div>
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                    {activePeriod && teacherRate > 0 && (
+                                        <div className="text-right">
+                                            <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
+                                            <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
+                                            {calculationLog && <p className="text-xs text-muted-foreground font-mono">{calculationLog}</p>}
+                                        </div>
+                                    )}
+                                    {isEditable(activePeriod ? activePeriod -1 : undefined) && (
+                                        <Button onClick={handleSaveAttendance} disabled={isSubmitting}>{isSubmitting ? t('saving_button') : t('save_attendance_button')}</Button>
+                                    )}
+                                </div>
+                            </div>
+                        </>
                     )}
-                    {isEditable(activePeriod ? activePeriod -1 : undefined) && (
-                        <Button onClick={handleSaveAttendance} disabled={isSubmitting}>
-                            {isSubmitting ? t('saving_button') : t('save_attendance_button')}
-                        </Button>
-                    )}
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
+

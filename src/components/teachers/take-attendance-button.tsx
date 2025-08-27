@@ -9,7 +9,6 @@ import { doc, getDoc, collection, query, where, getDocs } from "firebase/firesto
 
 import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn, capitalizeWords } from "@/lib/utils";
 import type { StudentGroup } from "@/lib/types";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
@@ -39,17 +38,15 @@ type TakeAttendanceButtonProps = {
 
 export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAttendanceSaved }: TakeAttendanceButtonProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
-    // Create a stable date object for the current render.
-    // This prevents creating a new Date() object on every render.
-    const [now] = useState(new Date());
     
     const isCurrent = useMemo(() => {
+        const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
         const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
         return isAfter(now, startTime) && isBefore(now, endTime);
-    }, [lesson.startTime, lesson.endTime, now]);
+    }, [lesson.startTime, lesson.endTime]);
 
     const isAttended = useMemo(() => attendedLessons.has(lesson.key), [attendedLessons, lesson.key]);
 
@@ -59,7 +56,6 @@ export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAtte
         }
     }, [isCurrent, isAttended]);
 
-    // This useEffect handles missed lesson checks and notifications.
     useEffect(() => {
         const checkMissedLessons = async () => {
             const user = auth.currentUser;
@@ -100,7 +96,6 @@ export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAtte
         onAttendanceSaved();
     }
 
-
     return (
         <>
             <Button
@@ -120,28 +115,14 @@ export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAtte
                     <p>{capitalizeWords(lesson.classOrGroupName)}</p>
                 </div>
             </Button>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="max-w-4xl">
-                     <DialogHeader>
-                        <DialogTitle>Davomat olish: {capitalizeWords(lesson.subject)} ({capitalizeWords(lesson.classOrGroupName)})</DialogTitle>
-                        <DialogDescription>
-                            {format(now, 'dd MMMM yyyy')} uchun davomat varaqasi.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="p-0 pt-4">
-                        <AttendanceSheet 
-                            classId={lesson.classId}
-                            groupId={lesson.groupId}
-                            date={now}
-                            activePeriod={lesson.classId ? lesson.period : 1}
-                            teacherRate={lesson.teacherRate}
-                            onClose={handleCloseDialog}
-                            groupType={lesson.groupType}
-                            groupLessons={lesson.groupLessons}
-                        />
-                    </div>
-                </DialogContent>
-            </Dialog>
+            
+            {isDialogOpen && (
+                <AttendanceSheet 
+                    lesson={lesson}
+                    isOpen={isDialogOpen}
+                    onClose={handleCloseDialog}
+                />
+            )}
         </>
     )
 }
