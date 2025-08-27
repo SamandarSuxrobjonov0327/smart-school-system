@@ -6,11 +6,11 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Edit, Users, ArrowRight, Wallet } from "lucide-react";
+import { Edit, Users, ArrowRight, Wallet, CalendarDays, BookOpen, Clock } from "lucide-react";
 import { format, startOfMonth, getDay, isAfter, isBefore, set } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings, Room } from "@/lib/types";
+import type { Teacher, Class, StudentGroup, TimetableEntry, Room } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,8 +20,9 @@ import { Button } from "@/components/ui/button";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TeacherWeeklyTimetable } from "@/components/teachers/teacher-weekly-timetable";
-import { TakeAttendanceButton, type Lesson } from "@/components/teachers/take-attendance-button";
+import { TakeAttendanceButton } from "@/components/teachers/take-attendance-button";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
+import { Lesson } from "@/components/teachers/take-attendance-button";
 
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const timeSlots = [ "08:20", "09:15", "10:10", "11:05", "12:50", "13:45", "14:40", "15:35" ];
@@ -37,6 +38,8 @@ export default function TeacherDashboardPage() {
     const [allRooms, setAllRooms] = useState<Room[]>([]);
     const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
     const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+    const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
+
     const router = useRouter();
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
@@ -54,12 +57,10 @@ export default function TeacherDashboardPage() {
             const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
             setTeacherData(teacher);
 
-            const today = new Date();
-            const todayStr = format(today, 'yyyy-MM-dd');
-            const dayName = dayMap[getDay(today)];
+            const todayStr = format(new Date(), 'yyyy-MM-dd');
             
             const [
-                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, salaryTransactionsSnap, studentsSnap, settingsSnap, roomsSnap
+                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, studentsSnap, roomsSnap
             ] = await Promise.all([
                 getDocs(collection(db, "classes")),
                 getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", currentUser.uid))),
@@ -67,15 +68,13 @@ export default function TeacherDashboardPage() {
                 getDocs(query(collection(db, "attendance"), where("updatedBy", "==", currentUser.uid), where("date", "==", todayStr))),
                 getDocs(collection(db, "salaryGrades")),
                 getDocs(query(collection(db, "classes"), where("teacherId", "==", currentUser.uid))),
-                getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`))),
                 getDocs(collection(db, "students")),
-                getDoc(doc(db, "schoolSettings", "main")),
                 getDocs(collection(db, "rooms")),
             ]);
 
             const allClassesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
-            const salaryGrades = salaryGradesSnap.docs.map(d => ({id: d.id, ...d.data()} as SalaryGrade));
-            const allStudents = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student));
+            const salaryGrades = salaryGradesSnap.docs.map(d => ({id: d.id, ...d.data()} as any));
+            const allStudents = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as any));
             const roomsData = roomsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Room));
             
             setAllClasses(allClassesData);
@@ -83,26 +82,25 @@ export default function TeacherDashboardPage() {
             
             const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
             const teacherGroupData = groupsSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup));
+            setTeacherGroups(teacherGroupData);
 
             if (!classesForSupervisionSnap.empty) {
                 const classDoc = classesForSupervisionSnap.docs[0];
-                const studentCount = allStudents.filter(s => s.classId === classDoc.id).length;
+                const studentCount = allStudents.filter((s: any) => s.classId === classDoc.id).length;
                 const classData = { id: classDoc.id, studentCount, ...classDoc.data() } as Class & { studentCount: number };
                 setTeacherClass(classData);
             }
 
-            const lessonDurationMinutes = 45;
+            const today = new Date();
+            const dayName = dayMap[getDay(today)];
             const lessons: Lesson[] = [];
+            
             teacherTimetable.filter(entry => entry.day === dayName).forEach(entry => {
                 const lessonClass = allClassesData.find(c => c.id === entry.classId);
                 if (lessonClass) {
-                    const startTime = timeSlots[entry.period - 1];
-                    const [hour, minute] = startTime.split(':').map(Number);
-                    const endTimeDate = set(new Date(), { hours: hour, minutes: minute + lessonDurationMinutes, seconds: 0, milliseconds: 0 });
-
                     lessons.push({
-                        key: `${entry.classId}_${entry.period}`, startTime, endTime: format(endTimeDate, 'HH:mm'), period: entry.period,
-                        subject: entry.subject, classOrGroupName: lessonClass.name, classId: entry.classId, teacherRate: salaryGrades.find(sg => sg.id === teacher.salaryGradeId)?.rate || 0
+                        key: `${entry.classId}_${entry.period}`, startTime: timeSlots[entry.period - 1], period: entry.period,
+                        subject: entry.subject, classOrGroupName: lessonClass.name, classId: entry.classId, teacherRate: salaryGrades.find((sg: any) => sg.id === teacher.salaryGradeId)?.rate || 0
                     });
                 }
             });
@@ -111,11 +109,11 @@ export default function TeacherDashboardPage() {
                 (group.lessons || []).filter(l => l.day === dayName).forEach(lesson => {
                     lessons.push({
                         key: `${group.id}_1`, startTime: lesson.startTime, endTime: lesson.endTime, subject: group.subject,
-                        classOrGroupName: group.name, groupId: group.id, teacherRate: salaryGrades.find(sg => sg.id === teacher.salaryGradeId)?.rate || 0, groupType: group.type, groupLessons: group.lessons
+                        classOrGroupName: group.name, groupId: group.id, teacherRate: salaryGrades.find((sg: any) => sg.id === teacher.salaryGradeId)?.rate || 0, groupType: group.type, groupLessons: group.lessons
                     });
                 });
             });
-            setDailyLessons(lessons.sort((a,b) => a.startTime.localeCompare(b.startTime)));
+            setDailyLessons(lessons.sort((a,b) => (a.startTime || '').localeCompare(b.startTime || '')));
 
             const attended = new Set<string>();
             attendanceSnap.forEach(doc => {
@@ -124,14 +122,6 @@ export default function TeacherDashboardPage() {
                 if(key.split('_')[1]) attended.add(key);
             });
             setAttendedLessons(attended);
-            
-            const monthStart = startOfMonth(today);
-            const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
-            const totalSalary = salarySnap.docs
-                .map(doc => doc.data())
-                .filter(transaction => isAfter(new Date(transaction.date), monthStart))
-                .reduce((sum, transaction) => sum + transaction.amount, 0);
-            setMonthlySalary(totalSalary);
 
         } catch (error) {
             console.error("Error fetching user data:", error);
@@ -143,62 +133,51 @@ export default function TeacherDashboardPage() {
         }
     }, [router]);
     
-    const handleAttendanceSaved = useCallback((lessonKey: string) => {
-        setAttendedLessons(prev => new Set(prev).add(lessonKey));
-        setSelectedLesson(null); // Close the dialog
-        if(auth.currentUser) {
-            // Only refetch salary, not everything
-            const fetchSalary = async () => {
-                const monthStart = startOfMonth(new Date());
-                const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${auth.currentUser!.uid}`)));
-                const totalSalary = salarySnap.docs
-                    .map(doc => doc.data())
-                    .filter(transaction => isAfter(new Date(transaction.date), monthStart))
-                    .reduce((sum, transaction) => sum + transaction.amount, 0);
-                setMonthlySalary(totalSalary);
-            };
-            fetchSalary();
-        }
+    const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
+         const monthStart = startOfMonth(new Date());
+         const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
+         const totalSalary = salarySnap.docs
+             .map(doc => doc.data())
+             .filter(transaction => isAfter(new Date(transaction.date), monthStart))
+             .reduce((sum, transaction) => sum + transaction.amount, 0);
+         setMonthlySalary(totalSalary);
     }, []);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
                 fetchDashboardData(currentUser);
+                fetchSalary(currentUser);
             } else {
                 router.push('/login');
             }
         });
         return () => unsubscribe();
-    }, [fetchDashboardData, router]);
+    }, [fetchDashboardData, fetchSalary, router]);
 
-    if (isLoading || !teacherData) {
-        return (
-            <div className="flex flex-col gap-8 p-4 md:p-8">
-                <PageHeader title={<Skeleton className="h-8 w-48" />} />
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <Skeleton className="h-24 w-full" />
-                </div>
-                <Skeleton className="h-48 w-full" />
-            </div>
-        );
-    }
+    const handleAttendanceSaved = (lessonKey: string) => {
+        setAttendedLessons(prev => new Set(prev).add(lessonKey));
+        setSelectedLesson(null);
+        if(auth.currentUser) {
+            fetchSalary(auth.currentUser);
+        }
+    };
     
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`}>
-                 <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => auth.currentUser && fetchDashboardData(auth.currentUser)}>
+            <PageHeader title={isLoading ? <Skeleton className="h-8 w-48"/> : `Xush kelibsiz, ${capitalizeWords(teacherData?.firstName || '')}!`}>
+                 {teacherData && <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => auth.currentUser && fetchDashboardData(auth.currentUser)}>
                     <Button>
                         <Edit className="mr-2 h-4 w-4" />
                         Profilni tahrirlash
                     </Button>
-                </EditMyProfileDialog>
+                </EditMyProfileDialog>}
             </PageHeader>
             <BirthdayNotification />
             
             <StatCard
                 title="Shu oydagi jami hisoblangan maoshingiz"
-                value={`${monthlySalary.toLocaleString('uz-UZ')} so'm`}
+                value={isLoading ? <Skeleton className="h-8 w-32" /> : `${monthlySalary.toLocaleString('uz-UZ')} so'm`}
                 icon={Wallet}
                 cardClassName="bg-green-100 dark:bg-green-900/50 border-green-500/50"
              />
@@ -233,7 +212,11 @@ export default function TeacherDashboardPage() {
                     <CardDescription>Davomat olish uchun dars ustiga bosing.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {dailyLessons.length === 0 ? (
+                    {isLoading ? (
+                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-24"/>)}
+                         </div>
+                    ) : dailyLessons.length === 0 ? (
                         <p className="text-muted-foreground text-center py-8">Bugun sizda darslar mavjud emas.</p>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -250,18 +233,11 @@ export default function TeacherDashboardPage() {
                 </CardContent>
             </Card>
 
-            {selectedLesson && (
-                <AttendanceSheet
-                    lesson={selectedLesson}
-                    onClose={() => handleAttendanceSaved(selectedLesson.key)}
-                />
-            )}
-            
             <Card>
                 <CardHeader>
-                    <CardTitle>An'anaviy Haftalik Dars Jadvali</CardTitle>
+                    <CardTitle>Haftalik Dars Jadvali</CardTitle>
                     <CardDescription>
-                        To'liq dars jadvalingizni ko'rish yoki yashirish. Bu yerda faqat oddiy sinflardagi darslar ko'rsatiladi.
+                        To'liq dars jadvalingizni ko'rish yoki yashirish.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -269,16 +245,58 @@ export default function TeacherDashboardPage() {
                         onClick={() => setIsWeeklyTimetableVisible(!isWeeklyTimetableVisible)}
                         variant="outline"
                     >
+                        <CalendarDays className="mr-2 h-4 w-4" />
                         {isWeeklyTimetableVisible ? "Jadvalni yopish" : "Haftalik jadvalni ko'rish"}
                     </Button>
                 </CardContent>
             </Card>
             
-            {isWeeklyTimetableVisible && (
-                 <TeacherWeeklyTimetable
-                    teacherId={teacherData.id}
-                    allClasses={allClasses}
-                    allRooms={allRooms}
+            {isWeeklyTimetableVisible && teacherData && (
+                <>
+                    <TeacherWeeklyTimetable
+                        teacherId={teacherData.id}
+                        allClasses={allClasses}
+                        allRooms={allRooms}
+                    />
+                    <Card>
+                        <CardHeader>
+                             <CardTitle>Yuqori sinflar uchun guruh darslari</CardTitle>
+                             <CardDescription>Sizning hafta davomidagi moslashuvchan guruh darslaringiz.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {teacherGroups.length === 0 ? (
+                                <p className="text-muted-foreground">Sizga biriktirilgan guruhlar mavjud emas.</p>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {teacherGroups.map(group => (
+                                    <div key={group.id} className="p-4 border rounded-lg space-y-2">
+                                        <div className="flex justify-between items-start">
+                                            <h4 className="font-bold">{capitalizeWords(group.name)}</h4>
+                                            <div className="text-xs px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{group.type === 'major' ? 'Asosiy' : "Majburiy"}</div>
+                                        </div>
+                                        <div className="text-sm text-muted-foreground flex items-center gap-2"><BookOpen className="h-4 w-4" /> {capitalizeWords(group.subject)}</div>
+                                        <div className="text-sm text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> {group.studentIds?.length || 0} o'quvchi</div>
+                                        <div className="border-t pt-2 mt-2 space-y-1">
+                                            {(group.lessons || []).map((l, i) => (
+                                                <div key={i} className="text-xs text-muted-foreground flex items-center gap-2">
+                                                    <Clock className="h-3 w-3" />
+                                                    <span>{l.day}: {l.startTime} - {l.endTime}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </>
+            )}
+
+            {selectedLesson && (
+                <AttendanceSheet
+                    lesson={selectedLesson}
+                    onClose={() => handleAttendanceSaved(selectedLesson.key)}
                 />
             )}
         </div>

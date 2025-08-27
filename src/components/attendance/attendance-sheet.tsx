@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, setDoc, getDoc, addDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, TimetableEntry, Class, Teacher } from "@/lib/types";
+import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, Class } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -12,20 +12,20 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { format, startOfDay, differenceInDays, startOfMonth, endOfMonth, getDay } from 'date-fns';
+import { format, startOfDay, getDay, startOfMonth, endOfMonth } from 'date-fns';
 import { useTranslation } from "@/hooks/use-translation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { sendMessage } from "@/ai/flows/send-message";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import type { Lesson } from "@/components/teachers/take-attendance-button";
 
 
 type AttendanceSheetProps = {
     lesson: Lesson | null;
-    onClose: () => void;
+    onClose: (lessonKey: string) => void;
 };
 
 const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
@@ -283,49 +283,29 @@ export function AttendanceSheet({
             });
         }
 
-
         try {
             await batch.commit();
 
             toast({
-                title: "Success!",
-                description: "Attendance has been saved successfully.",
+                title: "Muvaffaqiyatli!",
+                description: "Davomat muvaffaqiyatli saqlandi.",
             });
 
             if (activePeriod) {
-                let subject = "dars";
-                let teacherName = "O'qituvchi";
-
-                if (auth.currentUser) {
-                    const teacherDoc = await getDoc(doc(db, "teachers", auth.currentUser.uid));
-                    if (teacherDoc.exists()) {
-                        const teacher = teacherDoc.data() as Teacher;
-                        teacherName = `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)}`;
-                    }
-                }
-
-                subject = lesson.subject;
-                
                 const periodToNotify = groupId ? 0 : activePeriod - 1;
-
                 for (const student of students) {
                     if (student.telegramChatId) {
                         const status = attendance[student.id]?.[periodToNotify];
                         if (status) {
-                            const statusText = {
-                                present: "qatnashmoqda",
-                                absent: "qatnashmadi",
-                                late: "kechikdi"
-                            }[status];
-
-                            const message = `Hurmatli ota-ona, sizning farzandingiz *${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}* bugun *${capitalizeWords(subject)}* darsida *${statusText}* deb belgilandi.\n\n_O'qituvchi: ${teacherName}_`;
+                            const statusText = { present: "qatnashmoqda", absent: "qatnashmadi", late: "kechikdi" }[status];
+                            const message = `Hurmatli ota-ona, sizning farzandingiz *${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}* bugun *${capitalizeWords(lesson.subject)}* darsida *${statusText}* deb belgilandi.`;
                             await sendMessage({ chatId: student.telegramChatId, text: message });
                         }
                     }
                 }
             }
             
-            onClose();
+            onClose(lesson.key);
 
         } catch (error) {
              console.error("Error saving attendance: ", error);
@@ -346,15 +326,11 @@ export function AttendanceSheet({
         if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
              return (periodIndex !== undefined && periodIndex === activePeriod - 1 && canSave);
         }
-
-        if (userRole === 'teacher' && isToday && Object.keys(saveCounts).length === 0 && activePeriod === undefined) {
-            return true;
-        }
         
         return false;
     }
     
-    const periodsToRender = groupId ? [0] : (activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i));
+    const periodsToRender = groupId ? [0] : (activePeriod ? [activePeriod - 1] : []);
 
     const getColumnHeader = (periodIndex: number) => {
         if (groupId && lesson?.groupLessons && lesson.groupLessons.length > 0) {
@@ -378,7 +354,7 @@ export function AttendanceSheet({
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose('')}>
             <DialogContent className="max-w-4xl">
                 <DialogHeader>
                     <DialogTitle>Davomat olish: {capitalizeWords(lesson?.subject || '')} ({capitalizeWords(lesson?.classOrGroupName || '')})</DialogTitle>
@@ -480,7 +456,7 @@ export function AttendanceSheet({
                                     <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
                                 </div>
                                 <div className="flex items-center gap-4">
-                                    {activePeriod && teacherRate && teacherRate > 0 && (
+                                    {activePeriod && teacherRate > 0 && (
                                         <div className="text-right">
                                             <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
                                             <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
@@ -499,3 +475,4 @@ export function AttendanceSheet({
         </Dialog>
     );
 }
+
