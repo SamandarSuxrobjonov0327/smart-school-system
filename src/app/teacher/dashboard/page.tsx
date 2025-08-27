@@ -171,7 +171,7 @@ export default function TeacherDashboardPage() {
             
             const monthStart = startOfMonth(today);
             
-            const salaryQuery = query(collection(db, "transactions"), 
+             const salaryQuery = query(collection(db, "transactions"), 
                 where("studentId", "==", `manual_salary_${currentUser.uid}`)
             );
             const salarySnap = await getDocs(salaryQuery);
@@ -254,12 +254,12 @@ export default function TeacherDashboardPage() {
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-        const now = new Date();
-        const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
-        const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+        const currentTime = new Date();
+        const startTime = set(currentTime, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
+        const endTime = set(currentTime, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
 
-        if (isAfter(now, startTime) && isBefore(now, endTime)) {
-            setSelectedAttendance({ ...lesson, date: now });
+        if (isAfter(currentTime, startTime) && isBefore(currentTime, endTime)) {
+            setSelectedAttendance({ ...lesson, date: currentTime });
             setIsAttendanceSheetOpen(true);
         }
     }, []);
