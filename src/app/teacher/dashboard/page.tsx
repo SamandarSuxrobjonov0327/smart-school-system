@@ -1,12 +1,12 @@
 
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
-import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown, Group } from "lucide-react";
-import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, setHours, setMinutes, addMinutes } from 'date-fns';
+import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, AlertTriangle, CheckCircle, ChevronDown } from "lucide-react";
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, setHours, setMinutes, addMinutes } from 'date-fns';
 import { uz } from 'date-fns/locale';
 
 import { db, auth } from "@/lib/firebase";
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/collapsible"
 import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 
 const timeSlots = [
@@ -62,10 +62,9 @@ export default function TeacherDashboardPage() {
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
     const notifiedLessonsRef = useRef<Set<string>>(new Set());
-
+    
+    // Fetch data effect
     useEffect(() => {
-        const timer = setInterval(() => setNow(new Date()), 60000);
-
         const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
             if (!currentUser) {
                 setUser(null);
@@ -102,19 +101,12 @@ export default function TeacherDashboardPage() {
 
                 const classesData = classesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Class));
                 setAllClasses(classesData);
-
-                const roomsData = roomsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Room));
-                setRooms(roomsData);
-
+                setRooms(roomsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Room)));
                 const groupsData = groupsSnap.docs.map(d => ({ id: d.id, ...d.data() } as StudentGroup));
                 setStudentGroups(groupsData);
-                
                 const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
                 setStudents(studentsData);
-
-                const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
-                setMyClass(teacherClass);
-
+                setMyClass(classesData.find(c => c.teacherId === teacher.id) || null);
                 const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                 setTimetable(teacherTimetable);
                 
@@ -167,7 +159,7 @@ export default function TeacherDashboardPage() {
                                 const presentStudentCount = studentIds.filter(studentId => (attendanceRecord.records[studentId]?.[lesson.period - 1] || '') !== 'absent').length;
                                 totalSalary += presentStudentCount * rate;
                             } else if (isBefore(new Date(), lessonEndDateTime)) {
-                                // Lesson is not over yet
+                                // Lesson is not over yet, do nothing
                             } else { 
                                 const adminException = transactionsSnap.docs.some(tDoc => {
                                     const tData = tDoc.data() as Transaction;
@@ -196,7 +188,6 @@ export default function TeacherDashboardPage() {
                     setMissedLessons(newMissedLessons.sort((a, b) => b.date.getTime() - a.date.getTime()));
                 }
 
-
             } catch (error) {
                 console.error("Error fetching teacher data:", error);
             } finally {
@@ -204,6 +195,9 @@ export default function TeacherDashboardPage() {
             }
         });
 
+        // Timer effect
+        const timer = setInterval(() => setNow(new Date()), 60000);
+        
         return () => {
              clearInterval(timer);
              unsubscribeAuth();
@@ -224,7 +218,7 @@ export default function TeacherDashboardPage() {
         if (day !== dayName) return false;
     
         const [startHour, startMinute] = timeSlots[periodIndex].split(':').map(Number);
-        const lessonStartTime = setMinutes(setHours(now, startHour), startMinute);
+        const lessonStartTime = setMinutes(setHours(new Date(now), startHour), startMinute);
         const lessonEndTime = addMinutes(lessonStartTime, LESSON_DURATION_MINUTES); 
     
         return now >= lessonStartTime && now < lessonEndTime;
@@ -243,8 +237,8 @@ export default function TeacherDashboardPage() {
 
         const [startHour, startMinute] = startTime.split(':').map(Number);
         const [endHour, endMinute] = endTime.split(':').map(Number);
-        const lessonStartTime = setMinutes(setHours(now, startHour), startMinute);
-        const lessonEndTime = setMinutes(setHours(now, endHour), endMinute);
+        const lessonStartTime = setMinutes(setHours(new Date(now), startHour), startMinute);
+        const lessonEndTime = setMinutes(setHours(new Date(now), endHour), endMinute);
 
         return now >= lessonStartTime && now < lessonEndTime;
     }, [now]);
@@ -257,11 +251,15 @@ export default function TeacherDashboardPage() {
         }
     }, [studentGroups]);
     
-    const totalMissedSalary = missedLessons.filter(l => !l.exceptionGranted).reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
-        
-    const highSchoolTimetable = studentGroups.flatMap(group =>
-        (group.lessons || []).map(lesson => ({ ...lesson, groupName: group.name, subject: group.subject, groupId: group.id, groupType: group.type }))
-    ).sort((a,b) => days.indexOf(a.day) - days.indexOf(b.day) || a.startTime.localeCompare(b.startTime));
+    const highSchoolTimetable = useMemo(() => {
+        return studentGroups.flatMap(group =>
+            (group.lessons || []).map(lesson => ({ ...lesson, groupName: group.name, subject: group.subject, groupId: group.id, groupType: group.type }))
+        ).sort((a,b) => days.indexOf(a.day) - days.indexOf(b.day) || a.startTime.localeCompare(b.startTime));
+    }, [studentGroups]);
+    
+    const totalMissedSalary = useMemo(() => {
+        return missedLessons.filter(l => !l.exceptionGranted).reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
+    }, [missedLessons]);
 
     if (isLoading) {
         return (
@@ -366,7 +364,7 @@ export default function TeacherDashboardPage() {
                                             return (
                                                 <TableCell 
                                                     key={`${day}-${i}`}
-                                                    className={cn(entry && isActive && "bg-primary/10 border-l-4 border-primary cursor-pointer hover:bg-primary/20", entry && !isActive && "opacity-70", entry && isActive && "cursor-pointer")}
+                                                    className={cn("cursor-pointer", entry && isActive ? "bg-primary/10 border-l-4 border-primary hover:bg-primary/20" : "opacity-70")}
                                                     onClick={() => entry && handleLessonClick(entry, isActive)}>
                                                     {entry ? (
                                                         <div className="flex items-start gap-2">
@@ -464,16 +462,18 @@ export default function TeacherDashboardPage() {
                                     }
                                 </DialogDescription>
                             </DialogHeader>
-                            <AttendanceSheet 
-                                classId={selectedAttendance.classId}
-                                groupId={selectedAttendance.groupId}
-                                date={selectedAttendance.date}
-                                activePeriod={selectedAttendance.period}
-                                teacherRate={teacherRate}
-                                onClose={() => setIsAttendanceDialogOpen(false)}
-                                groupType={selectedAttendance.groupType}
-                                groupLessons={selectedAttendance.groupLessons}
-                            />
+                            <CardContent>
+                                <AttendanceSheet 
+                                    classId={selectedAttendance.classId}
+                                    groupId={selectedAttendance.groupId}
+                                    date={selectedAttendance.date}
+                                    activePeriod={selectedAttendance.period}
+                                    teacherRate={teacherRate}
+                                    onClose={() => setIsAttendanceDialogOpen(false)}
+                                    groupType={selectedAttendance.groupType}
+                                    groupLessons={selectedAttendance.groupLessons}
+                                />
+                            </CardContent>
                          </>
                      )}
                 </DialogContent>
@@ -481,5 +481,6 @@ export default function TeacherDashboardPage() {
 
         </div>
     );
+}
 
     
