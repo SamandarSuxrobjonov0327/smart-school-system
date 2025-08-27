@@ -3,7 +3,7 @@
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { collection, query, where, onSnapshot, getDoc, doc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,12 +25,22 @@ export function Header() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
         if (user) {
-            const q = query(
-                collection(db, "notifications"), 
-                where("read", "==", false),
-            );
+            let role: 'admin' | 'teacher' | 'parent' = 'parent';
+            if (user.email === 'samandarsuhrobjonov@gmail.com') {
+                role = 'admin';
+            } else {
+                const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
+                if (teacherDoc.exists()) {
+                    role = 'teacher';
+                }
+            }
+
+            const q = role === 'admin' 
+                ? query(collection(db, "notifications"), where("read", "==", false))
+                : query(collection(db, "notifications"), where("read", "==", false), where("userId", "in", [user.uid, null]));
+
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
                 setUnreadCount(snapshot.size);
             });

@@ -140,7 +140,7 @@ export type Notification = {
   userId?: string | null; // Target user ID for this notification
   metadata?: {
     teacherId?: string;
-    classId?: string;
+    classId?: string | null;
     date?: string; // YYYY-MM-DD
     period?: number;
     subject?: string;

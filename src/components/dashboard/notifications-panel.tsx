@@ -42,15 +42,30 @@ export function NotificationsPanel() {
   const { t, locale } = useTranslation();
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        const notificationsQuery = query(
-            collection(db, "notifications"),
-            // No user based filtering for admin
-            // where("userId", "in", [user.uid, null])
-        );
+        let role: 'admin' | 'teacher' | 'parent' = 'parent';
+        if (user.email === 'samandarsuhrobjonov@gmail.com') {
+            role = 'admin';
+        } else {
+            const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
+            if (teacherDoc.exists()) {
+                role = 'teacher';
+            }
+        }
+        setUserRole(role);
+        
+        const notificationsQuery = role === 'admin' 
+            ? query(
+                collection(db, "notifications")
+            )
+            : query(
+                collection(db, "notifications"), 
+                where("userId", "in", [user.uid, null])
+            );
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
             const fetchedNotifications = snapshot.docs.map(doc => ({
@@ -73,6 +88,7 @@ export function NotificationsPanel() {
       } else {
         setIsLoading(false);
         setNotifications([]);
+        setUserRole(null);
       }
     });
     return () => unsubscribeAuth();
@@ -212,7 +228,7 @@ export function NotificationsPanel() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                              <AlertDialogCancel disabled={isProcessing}>Yopish</AlertDialogCancel>
-                             {notification.type === 'alert' && notification.metadata?.teacherId && (
+                             {notification.type === 'alert' && notification.metadata?.teacherId && userRole === 'admin' && (
                                 <AlertDialogAction
                                     disabled={isProcessing}
                                     onClick={(e) => {
