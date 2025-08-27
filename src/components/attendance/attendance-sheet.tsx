@@ -171,10 +171,12 @@ export function AttendanceSheet({
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {
             const newAttendance = { ...prev };
+            // For groups, there's only one period (index 0) in the array.
+            // For classes, there are multiple periods.
             const studentStatuses = [...(newAttendance[studentId] || Array(NUM_PERIODS).fill("present"))];
             studentStatuses[periodIndex] = status;
 
-            if(!activePeriod) {
+            if(!activePeriod && !groupId) {
                 for (let i = periodIndex + 1; i < NUM_PERIODS; i++) {
                     studentStatuses[i] = status;
                 }
@@ -247,10 +249,12 @@ export function AttendanceSheet({
                         subject = (groupSnap.data() as StudentGroup).subject;
                     }
                 }
+                
+                const periodToNotify = groupId ? 0 : activePeriod - 1;
 
                 for (const student of students) {
                     if (student.telegramChatId) {
-                        const status = attendance[student.id]?.[activePeriod - 1];
+                        const status = attendance[student.id]?.[periodToNotify];
                         if (status) {
                             const statusText = {
                                 present: "qatnashmoqda",
@@ -258,7 +262,7 @@ export function AttendanceSheet({
                                 late: "kechikdi"
                             }[status];
 
-                            const message = `Hurmatli ota-ona, sizning farzandingiz *${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}* bugun ${activePeriod}-soat *${capitalizeWords(subject)}* darsida *${statusText}* deb belgilandi.\n\n_O'qituvchi: ${teacherName}_`;
+                            const message = `Hurmatli ota-ona, sizning farzandingiz *${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}* bugun *${capitalizeWords(subject)}* darsida *${statusText}* deb belgilandi.\n\n_O'qituvchi: ${teacherName}_`;
                             await sendMessage({ chatId: student.telegramChatId, text: message });
                         }
                     }
@@ -295,14 +299,38 @@ export function AttendanceSheet({
         
         return false;
     }
+    
+    // For regular classes, render all periods unless one is active.
+    // For groups, there is only one "period" (index 0).
+    const periodsToRender = groupId ? [0] : (activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i));
 
-    const periodsToRender = activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i);
+    const getColumnHeader = (periodIndex: number) => {
+        if (groupId && groupLessons && groupLessons.length > 0) {
+            const todayDay = format(date, "EEEE");
+            const lesson = groupLessons.find(l => l.day === todayDay);
+            if (lesson) {
+                return (
+                    <div className="text-center">
+                        <div>{lesson.startTime} - {lesson.endTime}</div>
+                    </div>
+                )
+            }
+        }
+        return (
+            <div className="text-center">
+                <div>{t('period_label').replace('{period}', (periodIndex + 1).toString())}</div>
+                <div className="text-xs font-normal text-muted-foreground">{timeSlots[periodIndex]}</div>
+            </div>
+        )
+    }
     
     const lessonSalary = useMemo(() => {
         if (!activePeriod || !students.length) return 0;
+        
+        const periodIndex = groupId ? 0 : activePeriod - 1;
 
         const presentStudents = students.filter(student => {
-            const status = attendance[student.id]?.[activePeriod - 1];
+            const status = attendance[student.id]?.[periodIndex];
             return status === 'present' || status === 'late';
         });
         const presentCount = presentStudents.length;
@@ -346,7 +374,7 @@ export function AttendanceSheet({
         setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
         return salary;
 
-    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings]);
+    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId]);
 
     if (isLoading) {
         return (
@@ -405,9 +433,8 @@ export function AttendanceSheet({
                         <TableRow>
                             <TableHead className="sticky left-0 bg-card min-w-[200px] z-10">Student</TableHead>
                             {periodsToRender.map((i) => (
-                                <TableHead key={i} className="text-center">
-                                    <div>{t('period_label').replace('{period}', (i + 1).toString())}</div>
-                                    <div className="text-xs font-normal text-muted-foreground">{timeSlots[i]}</div>
+                                <TableHead key={i}>
+                                    {getColumnHeader(i)}
                                 </TableHead>
                             ))}
                         </TableRow>
