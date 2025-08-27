@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
@@ -63,7 +62,17 @@ export default function TeacherDashboardPage() {
     
     const notifiedLessonsRef = useRef<Set<string>>(new Set());
     
-    // Fetch data effect
+    const totalMissedSalary = useMemo(() => {
+        return missedLessons.filter(l => !l.exceptionGranted).reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
+    }, [missedLessons]);
+
+    // Timer effect
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 60000);
+        return () => clearInterval(timer);
+    }, []); 
+
+    // Data fetching and processing effect
     useEffect(() => {
         const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
             if (!currentUser) {
@@ -100,21 +109,24 @@ export default function TeacherDashboardPage() {
                 ]);
 
                 const classesData = classesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Class));
-                setAllClasses(classesData);
-                setRooms(roomsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Room)));
+                const roomsData = roomsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Room));
                 const groupsData = groupsSnap.docs.map(d => ({ id: d.id, ...d.data() } as StudentGroup));
-                setStudentGroups(groupsData);
                 const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
+                const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
+                const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+
+                setAllClasses(classesData);
+                setRooms(roomsData);
+                setStudentGroups(groupsData);
                 setStudents(studentsData);
                 setMyClass(classesData.find(c => c.teacherId === teacher.id) || null);
-                const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                 setTimetable(teacherTimetable);
                 
-                const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
                 const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
                 const rate = teacherGrade?.rate || 0;
                 setTeacherRate(rate);
                 
+                // Salary and Missed Lessons Calculation
                 if (rate > 0 || groupsData.length > 0) {
                      const today = new Date();
                      const startDate = startOfMonth(today);
@@ -194,14 +206,8 @@ export default function TeacherDashboardPage() {
                 setIsLoading(false);
             }
         });
-
-        // Timer effect
-        const timer = setInterval(() => setNow(new Date()), 60000);
         
-        return () => {
-             clearInterval(timer);
-             unsubscribeAuth();
-        }
+        return () => unsubscribeAuth();
     }, []); 
 
     const getRoomInfo = useCallback((roomId: string) => {
@@ -257,10 +263,6 @@ export default function TeacherDashboardPage() {
         ).sort((a,b) => days.indexOf(a.day) - days.indexOf(b.day) || a.startTime.localeCompare(b.startTime));
     }, [studentGroups]);
     
-    const totalMissedSalary = useMemo(() => {
-        return missedLessons.filter(l => !l.exceptionGranted).reduce((sum, lesson) => sum + lesson.potentialSalary, 0);
-    }, [missedLessons]);
-
     if (isLoading) {
         return (
             <div className="flex flex-col gap-8 p-4 md:p-8">
@@ -294,7 +296,12 @@ export default function TeacherDashboardPage() {
                 <Card className="lg:col-span-1">
                     <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Mening profilim</CardTitle>
-                        <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => {}}>
+                        <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => {
+                            // Quick refresh without a full reload
+                             getDoc(doc(db, "teachers", teacherData.id)).then(snap => {
+                                 if (snap.exists()) setTeacherData({id: snap.id, ...snap.data()} as Teacher)
+                             })
+                        }}>
                             <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
                         </EditMyProfileDialog>
                     </CardHeader>
@@ -462,7 +469,7 @@ export default function TeacherDashboardPage() {
                                     }
                                 </DialogDescription>
                             </DialogHeader>
-                            <CardContent>
+                            <CardContent className="p-0 pt-4">
                                 <AttendanceSheet 
                                     classId={selectedAttendance.classId}
                                     groupId={selectedAttendance.groupId}
@@ -482,5 +489,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    
