@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, setDoc, getDoc, addDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import type { Student, AttendanceRecord, StudentGroup, SchoolSettings, TimetableEntry, Class, Teacher } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -159,8 +159,10 @@ export function AttendanceSheet({
     }, [classId, groupId, attendanceDocId, toast, lesson]);
 
     useEffect(() => {
-        fetchAttendanceAndStudents();
-    }, [fetchAttendanceAndStudents]);
+        if(isOpen) {
+            fetchAttendanceAndStudents();
+        }
+    }, [isOpen, fetchAttendanceAndStudents]);
 
     const handleStatusChange = (studentId: string, periodIndex: number, status: AttendanceStatus) => {
         setAttendance(prev => {
@@ -179,8 +181,60 @@ export function AttendanceSheet({
         });
     };
 
+    const lessonSalary = useMemo(() => {
+        if (!lesson || !activePeriod || !students.length || !teacherRate) return 0;
+        
+        const periodIndex = groupId ? 0 : activePeriod - 1;
+
+        const presentStudents = students.filter(student => {
+            const status = attendance[student.id]?.[periodIndex];
+            return status === 'present' || status === 'late';
+        });
+        const presentCount = presentStudents.length;
+
+        if (groupType === 'compulsory') {
+             const salary = presentCount * teacherRate;
+             setCalculationLog(`Majburiy fan: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
+             return salary;
+        }
+
+        if (groupType === 'major' && groupLessons && groupLessons.length > 0) {
+            const monthStart = startOfMonth(date);
+            const monthEnd = endOfMonth(date);
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
+
+            let totalLessonsInMonth = 0;
+            let currentLoopDate = new Date(monthStart);
+            while(currentLoopDate <= monthEnd) {
+                const dayName = weekDaysInUz[getDay(currentLoopDate)];
+                const lessonsOnThisDay = groupLessons.filter(l => l.day === dayName).length;
+                totalLessonsInMonth += lessonsOnThisDay;
+                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
+            }
+
+            if (totalLessonsInMonth === 0) {
+                 setCalculationLog("Asosiy fan: Bu oyda darslar topilmadi.");
+                 return 0;
+            }
+            
+            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
+            const salary = Math.round(feePerLessonPerStudent * presentCount);
+            
+            setCalculationLog(`Asosiy fan: ${majorSubjectFee.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
+
+            return salary;
+        }
+
+        // Default for regular classes
+        const salary = presentCount * teacherRate;
+        setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
+        return salary;
+
+    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId, lesson]);
+
     const handleSaveAttendance = async () => {
-        if (!currentUser || !lesson) {
+        if (!currentUser || !lesson || !attendanceDocId) {
             toast({ variant: "destructive", title: "You must be logged in to save." });
             return;
         }
@@ -189,10 +243,9 @@ export function AttendanceSheet({
             toast({ variant: "destructive", title: "Cheklovga yetildi", description: "Siz bu dars uchun davomatni 2 martadan ortiq saqlay olmaysiz." });
             return;
         }
-        
-        if (!attendanceDocId) return;
 
         setIsSubmitting(true);
+        const batch = writeBatch(db);
         const attendanceDocRef = doc(db, "attendance", attendanceDocId);
 
         const newSaveCounts = { ...saveCounts };
@@ -200,16 +253,39 @@ export function AttendanceSheet({
             newSaveCounts[activePeriod] = (newSaveCounts[activePeriod] || 0) + 1;
         }
 
-        try {
-            await setDoc(attendanceDocRef, {
+        batch.set(attendanceDocRef, {
+            classId: classId || null,
+            groupId: groupId || null,
+            date: format(date, 'yyyy-MM-dd'),
+            records: attendance,
+            saveCounts: newSaveCounts,
+            lastUpdated: new Date().toISOString(),
+            updatedBy: currentUser.uid,
+        }, { merge: true });
+
+        // Add transaction for salary calculation
+        if (lessonSalary > 0 && currentUser.uid) {
+            const transactionDocRef = doc(collection(db, "transactions"));
+            const className = classId ? (await getDoc(doc(db, "classes", classId))).data()?.name : lesson.classOrGroupName;
+            
+            batch.set(transactionDocRef, {
+                amount: lessonSalary,
                 classId: classId || null,
-                groupId: groupId || null,
+                className: className || "Group Lesson",
+                createdAt: serverTimestamp(),
                 date: format(date, 'yyyy-MM-dd'),
-                records: attendance,
-                saveCounts: newSaveCounts,
-                lastUpdated: new Date().toISOString(),
-                updatedBy: currentUser.uid,
-            }, { merge: true });
+                paymentMethod: 'system', // Indicates an internal transaction
+                receivedBy: 'system',
+                status: 'confirmed',
+                studentId: `manual_salary_${currentUser.uid}`,
+                studentName: `Salary: ${lesson.subject}`,
+                type: 'manual_salary_calculation'
+            });
+        }
+
+
+        try {
+            await batch.commit();
 
             toast({
                 title: "Success!",
@@ -300,58 +376,6 @@ export function AttendanceSheet({
             </div>
         )
     }
-    
-    const lessonSalary = useMemo(() => {
-        if (!lesson || !activePeriod || !students.length || !teacherRate) return 0;
-        
-        const periodIndex = groupId ? 0 : activePeriod - 1;
-
-        const presentStudents = students.filter(student => {
-            const status = attendance[student.id]?.[periodIndex];
-            return status === 'present' || status === 'late';
-        });
-        const presentCount = presentStudents.length;
-
-        if (groupType === 'compulsory') {
-             const salary = presentCount * teacherRate;
-             setCalculationLog(`Majburiy fan: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
-             return salary;
-        }
-
-        if (groupType === 'major' && groupLessons && groupLessons.length > 0) {
-            const monthStart = startOfMonth(date);
-            const monthEnd = endOfMonth(date);
-            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            const majorSubjectFee = schoolSettings?.majorSubjectFee || DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH;
-
-            let totalLessonsInMonth = 0;
-            let currentLoopDate = new Date(monthStart);
-            while(currentLoopDate <= monthEnd) {
-                const dayName = weekDaysInUz[getDay(currentLoopDate)];
-                const lessonsOnThisDay = groupLessons.filter(l => l.day === dayName).length;
-                totalLessonsInMonth += lessonsOnThisDay;
-                currentLoopDate.setDate(currentLoopDate.getDate() + 1);
-            }
-
-            if (totalLessonsInMonth === 0) {
-                 setCalculationLog("Asosiy fan: Bu oyda darslar topilmadi.");
-                 return 0;
-            }
-            
-            const feePerLessonPerStudent = majorSubjectFee / totalLessonsInMonth;
-            const salary = Math.round(feePerLessonPerStudent * presentCount);
-            
-            setCalculationLog(`Asosiy fan: ${majorSubjectFee.toLocaleString('uz-UZ')} so'm (oylik) / ${totalLessonsInMonth} dars * ${presentCount} o'quvchi = ${salary.toLocaleString('uz-UZ')} so'm`);
-
-            return salary;
-        }
-
-        // Default for regular classes
-        const salary = presentCount * teacherRate;
-        setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
-        return salary;
-
-    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId, lesson]);
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

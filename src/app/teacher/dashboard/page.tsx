@@ -6,8 +6,8 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, Home } from "lucide-react";
-import { format, startOfMonth, getDay, isAfter, isBefore, set, endOfMonth } from 'date-fns';
+import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet } from "lucide-react";
+import { format, startOfMonth, getDay, isAfter, isBefore, set } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings, Room } from "@/lib/types";
@@ -148,12 +148,11 @@ export default function TeacherDashboardPage() {
         }
     }, [router]);
     
-    const handleAttendanceSaved = useCallback(() => {
-       setSelectedLesson(null);
-       if (auth.currentUser) {
-            fetchDashboardData(auth.currentUser);
-       }
-    }, [fetchDashboardData]);
+    const handleAttendanceSaved = useCallback((lessonKey: string) => {
+        setAttendedLessons(prev => new Set(prev).add(lessonKey));
+        setSelectedLesson(null);
+        // We only update the state, no full refetch to avoid re-renders.
+    }, []);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -309,7 +308,7 @@ export default function TeacherDashboardPage() {
             {selectedLesson && (
                 <AttendanceSheet
                     lesson={selectedLesson}
-                    onClose={() => handleAttendanceSaved()}
+                    onClose={() => handleAttendanceSaved(selectedLesson.key)}
                 />
             )}
         </div>
