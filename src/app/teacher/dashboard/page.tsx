@@ -6,7 +6,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle, Home } from "lucide-react";
+import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, Home } from "lucide-react";
 import { format, startOfMonth, getDay, isAfter, isBefore, set, endOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
@@ -18,24 +18,10 @@ import { capitalizeWords, cn } from "@/lib/utils";
 import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
 import { Button } from "@/components/ui/button";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
-import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { createNotification } from "@/ai/flows/create-notification";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TeacherWeeklyTimetable } from "@/components/teachers/teacher-weekly-timetable";
+import { TakeAttendanceButton, type Lesson } from "@/components/teachers/take-attendance-button";
 
-type Lesson = {
-    key: string;
-    startTime: string;
-    endTime: string;
-    subject: string;
-    classOrGroupName: string;
-    classId?: string;
-    groupId?: string;
-    teacherRate: number;
-    groupType?: 'major' | 'compulsory';
-    groupLessons?: StudentGroup['lessons'];
-};
 
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const timeSlots = [ "08:20", "09:15", "10:10", "11:05", "12:50", "13:45", "14:40", "15:35" ];
@@ -49,8 +35,6 @@ export default function TeacherDashboardPage() {
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set<string>());
     const [monthlySalary, setMonthlySalary] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
-    const [selectedAttendance, setSelectedAttendance] = useState<(Lesson & { date: Date }) | null>(null);
-    const [isAttendanceSheetOpen, setIsAttendanceSheetOpen] = useState(false);
     const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const [studentCounts, setStudentCounts] = useState<{ [key: string]: number }>({});
     const [weeklyTimetable, setWeeklyTimetable] = useState<TimetableEntry[]>([]);
@@ -143,7 +127,7 @@ export default function TeacherDashboardPage() {
                     const endTimeDate = set(new Date(), { hours: hour, minutes: minute + lessonDurationMinutes, seconds: 0, milliseconds: 0 });
 
                     todayLessons.push({
-                        key: `${entry.classId}_${entry.period}`, startTime, endTime: format(endTimeDate, 'HH:mm'),
+                        key: `${entry.classId}_${entry.period}`, startTime, endTime: format(endTimeDate, 'HH:mm'), period: entry.period,
                         subject: entry.subject, classOrGroupName: lessonClass.name, classId: entry.classId, teacherRate
                     });
                 }
@@ -192,47 +176,12 @@ export default function TeacherDashboardPage() {
             setIsLoading(false);
         }
     }, [router]);
-
-    // This useEffect handles missed lesson checks and notifications.
-    // It runs only when dailyLessons or attendedLessons change.
-    useEffect(() => {
-        if (!teacherData || dailyLessons.length === 0) return;
-        
-        const checkMissedLessons = async () => {
-            for (const lesson of dailyLessons) {
-                const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-                const endTimeDate = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
-                
-                if (isAfter(new Date(), endTimeDate) && !attendedLessons.has(lesson.key)) {
-                    const notifQuery = query(collection(db, "notifications"), 
-                        where("type", "==", "alert"),
-                        where("metadata.teacherId", "==", teacherData.id),
-                        where("metadata.classId", "==", lesson.classId || null),
-                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
-                        where("metadata.subject", "==", lesson.subject)
-                    );
-                    const existingNotifs = await getDocs(notifQuery);
-                    if (existingNotifs.empty) {
-                        const period = lesson.classId ? parseInt(lesson.key.split('_')[1]) : 1;
-                        await createNotification({
-                            title: "O'tilmagan dars haqida ogohlantirish",
-                            description: `${teacherData.firstName} ${teacherData.lastName} bugun ${lesson.classOrGroupName}da ${lesson.subject} darsini o'tmadi. Shu sababli, bu dars uchun maosh hisoblanmadi.`,
-                            type: 'alert',
-                            metadata: {
-                                teacherId: teacherData.id,
-                                classId: lesson.classId,
-                                date: format(new Date(), 'yyyy-MM-dd'),
-                                period: period,
-                                subject: lesson.subject
-                            }
-                        });
-                    }
-                }
-            }
-        }
-        checkMissedLessons();
-    }, [dailyLessons, attendedLessons, teacherData]);
-
+    
+    const handleAttendanceSaved = useCallback(() => {
+       if (auth.currentUser) {
+            fetchDashboardData(auth.currentUser);
+       }
+    }, [fetchDashboardData]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -250,36 +199,7 @@ export default function TeacherDashboardPage() {
             clearInterval(timer);
         }
     }, [fetchDashboardData, router]);
-    
-    const handleLessonClick = useCallback((lesson: Lesson) => {
-        const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
-        const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-        const currentTime = new Date();
-        const startTime = set(currentTime, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
-        const endTime = set(currentTime, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
 
-        if (isAfter(currentTime, startTime) && isBefore(currentTime, endTime)) {
-            setSelectedAttendance({ ...lesson, date: currentTime });
-            setIsAttendanceSheetOpen(true);
-        }
-    }, []);
-    
-    const handleAttendanceSaved = useCallback(() => {
-       if (auth.currentUser) {
-            fetchDashboardData(auth.currentUser);
-       }
-       setIsAttendanceSheetOpen(false);
-       setSelectedAttendance(null);
-    }, [fetchDashboardData]);
-
-    const isCurrentLesson = useCallback((lesson: Lesson): boolean => {
-        const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
-        const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-        const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
-        const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
-        return isAfter(now, startTime) && isBefore(now, endTime);
-    }, [now]);
-    
     const calculateLessonSalary = useCallback((lesson: Lesson, studentCount: number): number => {
         if (lesson.groupType === 'compulsory') {
             return studentCount * lesson.teacherRate;
@@ -385,32 +305,16 @@ export default function TeacherDashboardPage() {
                         <p className="text-muted-foreground text-center py-8">Bugun sizda darslar mavjud emas.</p>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {dailyLessons.map(lesson => {
-                                const isCurrent = isCurrentLesson(lesson);
-                                const isAttended = attendedLessons.has(lesson.key);
-                                const isMissed = missedLessons.some(missed => missed.key === lesson.key);
-
-                                return (
-                                    <Button
-                                        key={lesson.key}
-                                        variant={isCurrent ? "default" : isAttended ? "outline" : "secondary"}
-                                        className={cn("h-auto p-4 text-left flex flex-col items-start justify-start relative",
-                                            isMissed && "border-destructive hover:bg-destructive/10"
-                                        )}
-                                        onClick={() => handleLessonClick(lesson)}
-                                        disabled={!isCurrent || isAttended}
-                                    >
-                                        {isAttended && <div className="absolute top-2 right-2 p-1 bg-green-500 rounded-full text-white"><CheckCircle className="h-4 w-4"/></div>}
-                                        {isMissed && <div className="absolute top-2 right-2 p-1 bg-destructive rounded-full text-white"><AlertTriangle className="h-4 w-4"/></div>}
-                                        <p className="text-xs text-muted-foreground">{lesson.startTime} - {lesson.endTime}</p>
-                                        <p className="font-bold text-lg">{capitalizeWords(lesson.subject)}</p>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <BookOpen className="h-4 w-4"/>
-                                            <p>{capitalizeWords(lesson.classOrGroupName)}</p>
-                                        </div>
-                                    </Button>
-                                )
-                            })}
+                            {dailyLessons.map(lesson => (
+                                <TakeAttendanceButton
+                                    key={lesson.key}
+                                    lesson={lesson}
+                                    now={now}
+                                    attendedLessons={attendedLessons}
+                                    missedLessons={missedLessons}
+                                    onAttendanceSaved={handleAttendanceSaved}
+                                />
+                            ))}
                         </div>
                     )}
                 </CardContent>
@@ -471,7 +375,6 @@ export default function TeacherDashboardPage() {
                 />
             )}
 
-
             {missedLessons.length > 0 && (
                  <Card className="border-destructive">
                     <CardHeader>
@@ -507,33 +410,6 @@ export default function TeacherDashboardPage() {
                     </CardContent>
                 </Card>
             )}
-
-            <Dialog open={isAttendanceSheetOpen} onOpenChange={setIsAttendanceSheetOpen}>
-                <DialogContent className="max-w-4xl">
-                     {selectedAttendance && (
-                        <>
-                            <DialogHeader>
-                                <DialogTitle>Davomat olish: {capitalizeWords(selectedAttendance.subject)} ({capitalizeWords(selectedAttendance.classOrGroupName)})</DialogTitle>
-                                <DialogDescription>
-                                    {format(selectedAttendance.date, 'dd MMMM yyyy')} uchun davomat varaqasi.
-                                </DialogDescription>
-                            </DialogHeader>
-                             <div className="p-0 pt-4">
-                                <AttendanceSheet 
-                                    classId={selectedAttendance.classId}
-                                    groupId={selectedAttendance.groupId}
-                                    date={selectedAttendance.date}
-                                    activePeriod={selectedAttendance.classId ? parseInt(selectedAttendance.key.split('_')[1]) : 1}
-                                    teacherRate={selectedAttendance.teacherRate}
-                                    onClose={handleAttendanceSaved}
-                                    groupType={selectedAttendance.groupType}
-                                    groupLessons={selectedAttendance.groupLessons}
-                                />
-                            </div>
-                        </>
-                    )}
-                </DialogContent>
-            </Dialog>
         </div>
     );
 }
