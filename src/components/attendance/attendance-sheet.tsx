@@ -24,8 +24,7 @@ import type { Lesson } from "@/components/teachers/take-attendance-button";
 
 
 type AttendanceSheetProps = {
-    lesson: Lesson;
-    isOpen: boolean;
+    lesson: Lesson | null;
     onClose: () => void;
 };
 
@@ -39,12 +38,9 @@ const MAX_SAVES_PER_LESSON = 2;
 
 export function AttendanceSheet({ 
     lesson,
-    isOpen,
     onClose,
 }: AttendanceSheetProps) {
-    const { classId, groupId, groupType, groupLessons, teacherRate } = lesson;
-    const date = new Date(); // Use current date when sheet is opened
-
+    
     const [students, setStudents] = useState<Student[]>([]);
     const [attendance, setAttendance] = useState<HourlyAttendanceState>({});
     const [saveCounts, setSaveCounts] = useState<Record<number, number>>({});
@@ -57,8 +53,13 @@ export function AttendanceSheet({
     const { toast } = useToast();
     const { t } = useTranslation();
 
+    const isOpen = !!lesson;
+    const date = new Date(); // Always use current date when sheet is opened
+
+    const { classId, groupId, groupType, groupLessons, teacherRate } = lesson || {};
+
     const isToday = startOfDay(date).getTime() === startOfDay(new Date()).getTime();
-    const activePeriod = classId ? lesson.period : 1;
+    const activePeriod = classId ? lesson?.period : 1;
     
     const savesForCurrentPeriod = (activePeriod && saveCounts[activePeriod]) || 0;
     const canSave = savesForCurrentPeriod < MAX_SAVES_PER_LESSON;
@@ -67,11 +68,12 @@ export function AttendanceSheet({
     type AttendanceStatus = "present" | "absent" | "late";
     
     const attendanceDocId = useMemo(() => {
+        if (!lesson) return null;
         const formattedDate = format(date, 'yyyy-MM-dd');
-        if (groupId) return `${groupId}_${formattedDate}`;
-        if (classId) return `${classId}_${formattedDate}`;
+        if (lesson.groupId) return `${lesson.groupId}_${formattedDate}`;
+        if (lesson.classId) return `${lesson.classId}_${formattedDate}`;
         return null;
-    }, [classId, groupId, date]);
+    }, [lesson, date]);
 
 
     useEffect(() => {
@@ -96,7 +98,7 @@ export function AttendanceSheet({
     }, []);
 
     const fetchAttendanceAndStudents = useCallback(async () => {
-        if (!isOpen || (!classId && !groupId)) return;
+        if (!lesson || (!classId && !groupId)) return;
         setIsLoading(true);
 
         try {
@@ -154,7 +156,7 @@ export function AttendanceSheet({
         } finally {
             setIsLoading(false);
         }
-    }, [classId, groupId, attendanceDocId, toast, isOpen]);
+    }, [classId, groupId, attendanceDocId, toast, lesson]);
 
     useEffect(() => {
         fetchAttendanceAndStudents();
@@ -178,7 +180,7 @@ export function AttendanceSheet({
     };
 
     const handleSaveAttendance = async () => {
-        if (!currentUser) {
+        if (!currentUser || !lesson) {
             toast({ variant: "destructive", title: "You must be logged in to save." });
             return;
         }
@@ -226,18 +228,7 @@ export function AttendanceSheet({
                     }
                 }
 
-                if(classId) {
-                    const timetableQuery = query(collection(db, "timetables"), where("classId", "==", classId), where("day", "==", format(date, "EEEE")), where("period", "==", activePeriod));
-                    const timetableSnap = await getDocs(timetableQuery);
-                    if (!timetableSnap.empty) {
-                        subject = (timetableSnap.docs[0].data() as TimetableEntry).subject;
-                    }
-                } else if(groupId) {
-                    const groupSnap = await getDoc(doc(db, "studentGroups", groupId));
-                    if (groupSnap.exists()) {
-                        subject = (groupSnap.data() as StudentGroup).subject;
-                    }
-                }
+                subject = lesson.subject;
                 
                 const periodToNotify = groupId ? 0 : activePeriod - 1;
 
@@ -258,9 +249,7 @@ export function AttendanceSheet({
                 }
             }
             
-            if (onClose) {
-                onClose();
-            }
+            onClose();
 
         } catch (error) {
              console.error("Error saving attendance: ", error);
@@ -279,7 +268,7 @@ export function AttendanceSheet({
         if (userRole === 'admin') return true;
         
         if (userRole === 'teacher' && isToday && activePeriod !== undefined) {
-             return (periodIndex !== undefined && periodIndex === activePeriod -1 && canSave);
+             return (periodIndex !== undefined && periodIndex === activePeriod - 1 && canSave);
         }
 
         if (userRole === 'teacher' && isToday && Object.keys(saveCounts).length === 0 && activePeriod === undefined) {
@@ -292,9 +281,9 @@ export function AttendanceSheet({
     const periodsToRender = groupId ? [0] : (activePeriod ? [activePeriod - 1] : timeSlots.map((_, i) => i));
 
     const getColumnHeader = (periodIndex: number) => {
-        if (groupId && groupLessons && groupLessons.length > 0) {
+        if (groupId && lesson?.groupLessons && lesson.groupLessons.length > 0) {
             const todayDay = format(date, "EEEE");
-            const lessonForDay = groupLessons.find(l => l.day === todayDay);
+            const lessonForDay = lesson.groupLessons.find(l => l.day === todayDay);
             if (lessonForDay) {
                 return (
                     <div className="text-center">
@@ -313,7 +302,7 @@ export function AttendanceSheet({
     }
     
     const lessonSalary = useMemo(() => {
-        if (!activePeriod || !students.length) return 0;
+        if (!lesson || !activePeriod || !students.length || !teacherRate) return 0;
         
         const periodIndex = groupId ? 0 : activePeriod - 1;
 
@@ -362,13 +351,13 @@ export function AttendanceSheet({
         setCalculationLog(`Oddiy sinf: ${presentCount} o'quvchi * ${teacherRate.toLocaleString('uz-UZ')} so'm (stavka) = ${salary.toLocaleString('uz-UZ')} so'm`);
         return salary;
 
-    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId]);
+    }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings, groupId, lesson]);
 
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="max-w-4xl">
                 <DialogHeader>
-                    <DialogTitle>Davomat olish: {capitalizeWords(lesson.subject)} ({capitalizeWords(lesson.classOrGroupName)})</DialogTitle>
+                    <DialogTitle>Davomat olish: {capitalizeWords(lesson?.subject || '')} ({capitalizeWords(lesson?.classOrGroupName || '')})</DialogTitle>
                     <DialogDescription>
                         {format(date, 'dd MMMM yyyy')} uchun davomat varaqasi.
                     </DialogDescription>
@@ -467,7 +456,7 @@ export function AttendanceSheet({
                                     <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
                                 </div>
                                 <div className="flex items-center gap-4">
-                                    {activePeriod && teacherRate > 0 && (
+                                    {activePeriod && teacherRate && teacherRate > 0 && (
                                         <div className="text-right">
                                             <p className="text-sm text-muted-foreground">Ushbu dars uchun ish haqi</p>
                                             <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
@@ -486,5 +475,3 @@ export function AttendanceSheet({
         </Dialog>
     );
 }
-
-    

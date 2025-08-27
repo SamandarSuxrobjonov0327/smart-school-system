@@ -1,6 +1,9 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TimetableEntry, Class, Room } from "@/lib/types";
@@ -8,9 +11,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { Home } from "lucide-react";
+import { Skeleton } from "../ui/skeleton";
 
 type TeacherWeeklyTimetableProps = {
-    regularTimetable: TimetableEntry[];
+    teacherId: string;
     allClasses: Class[];
     allRooms: Room[];
 }
@@ -21,8 +25,28 @@ const timeSlots = [
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-export function TeacherWeeklyTimetable({ regularTimetable, allClasses, allRooms }: TeacherWeeklyTimetableProps) {
+export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: TeacherWeeklyTimetableProps) {
     const { t } = useTranslation();
+    const [regularTimetable, setRegularTimetable] = useState<TimetableEntry[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchTimetable = async () => {
+            setIsLoading(true);
+            try {
+                const timetableQuery = query(collection(db, "timetables"), where("teacherId", "==", teacherId));
+                const timetableSnap = await getDocs(timetableQuery);
+                const timetableData = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
+                setRegularTimetable(timetableData);
+            } catch (error) {
+                console.error("Error fetching weekly timetable for teacher:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchTimetable();
+    }, [teacherId]);
+
 
     const getRoomInfo = (roomId: string) => {
         const room = allRooms.find(r => r.id === roomId);
@@ -42,6 +66,20 @@ export function TeacherWeeklyTimetable({ regularTimetable, allClasses, allRooms 
              };
         }
         return null;
+    }
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-6 w-1/2" />
+                    <Skeleton className="h-4 w-3/4 mt-2" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-64 w-full" />
+                </CardContent>
+            </Card>
+        )
     }
 
     return (
@@ -98,5 +136,3 @@ export function TeacherWeeklyTimetable({ regularTimetable, allClasses, allRooms 
         </Card>
     )
 }
-
-    
