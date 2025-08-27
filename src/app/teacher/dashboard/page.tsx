@@ -258,7 +258,7 @@ export default function TeacherDashboardPage() {
                 />
             )}
             
-            {teacherData && teacherGroups.length > 0 && (
+            {teacherData && teacherGroups.length > 0 && teacherGroups.some(g => g.lessons && g.lessons.length > 0) && (
                 <TeacherGroupTimetable
                     teacher={teacherData}
                     groups={teacherGroups}
