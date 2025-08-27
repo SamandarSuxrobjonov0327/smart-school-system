@@ -47,10 +47,10 @@ export default function TeacherDashboardPage() {
     const [teacherClass, setTeacherClass] = useState<Class | null>(null);
     const [dailyLessons, setDailyLessons] = useState<Lesson[]>([]);
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set<string>());
-    const [missedLessons, setMissedLessons] = useState<Lesson[]>([]);
     const [monthlySalary, setMonthlySalary] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedAttendance, setSelectedAttendance] = useState<(Lesson & { date: Date }) | null>(null);
+    const [isAttendanceSheetOpen, setIsAttendanceSheetOpen] = useState(false);
     const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const [studentCounts, setStudentCounts] = useState<{ [key: string]: number }>({});
     const [weeklyTimetable, setWeeklyTimetable] = useState<TimetableEntry[]>([]);
@@ -183,41 +183,6 @@ export default function TeacherDashboardPage() {
 
             setMonthlySalary(totalSalary);
 
-             // Check for missed lessons
-            const currentMissed: Lesson[] = [];
-            for (const lesson of todayLessons) {
-                const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-                const endTimeDate = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
-                
-                if (isAfter(new Date(), endTimeDate) && !attended.has(lesson.key)) {
-                    currentMissed.push(lesson);
-                     const notifQuery = query(collection(db, "notifications"), 
-                        where("type", "==", "alert"),
-                        where("metadata.teacherId", "==", teacher.id),
-                        where("metadata.classId", "==", lesson.classId || null),
-                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
-                        where("metadata.subject", "==", lesson.subject)
-                    );
-                    const existingNotifs = await getDocs(notifQuery);
-                    if (existingNotifs.empty) {
-                        const period = lesson.classId ? parseInt(lesson.key.split('_')[1]) : 1;
-                        await createNotification({
-                            title: "O'tilmagan dars haqida ogohlantirish",
-                            description: `${teacher.firstName} ${teacher.lastName} bugun ${lesson.classOrGroupName}da ${lesson.subject} darsini o'tmadi. Shu sababli, bu dars uchun maosh hisoblanmadi.`,
-                            type: 'alert',
-                            metadata: {
-                                teacherId: teacher.id,
-                                classId: lesson.classId,
-                                date: format(new Date(), 'yyyy-MM-dd'),
-                                period: period,
-                                subject: lesson.subject
-                            }
-                        });
-                    }
-                }
-            }
-            setMissedLessons(currentMissed);
-
         } catch (error) {
             console.error("Error fetching user data:", error);
             if ((error as any).code === 'permission-denied' || (error as any).code === 'unauthenticated') {
@@ -227,6 +192,46 @@ export default function TeacherDashboardPage() {
             setIsLoading(false);
         }
     }, [router]);
+
+    // This useEffect handles missed lesson checks and notifications.
+    // It runs only when dailyLessons or attendedLessons change.
+    useEffect(() => {
+        if (!teacherData || dailyLessons.length === 0) return;
+        
+        const checkMissedLessons = async () => {
+            for (const lesson of dailyLessons) {
+                const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
+                const endTimeDate = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+                
+                if (isAfter(new Date(), endTimeDate) && !attendedLessons.has(lesson.key)) {
+                    const notifQuery = query(collection(db, "notifications"), 
+                        where("type", "==", "alert"),
+                        where("metadata.teacherId", "==", teacherData.id),
+                        where("metadata.classId", "==", lesson.classId || null),
+                        where("metadata.date", "==", format(new Date(), 'yyyy-MM-dd')),
+                        where("metadata.subject", "==", lesson.subject)
+                    );
+                    const existingNotifs = await getDocs(notifQuery);
+                    if (existingNotifs.empty) {
+                        const period = lesson.classId ? parseInt(lesson.key.split('_')[1]) : 1;
+                        await createNotification({
+                            title: "O'tilmagan dars haqida ogohlantirish",
+                            description: `${teacherData.firstName} ${teacherData.lastName} bugun ${lesson.classOrGroupName}da ${lesson.subject} darsini o'tmadi. Shu sababli, bu dars uchun maosh hisoblanmadi.`,
+                            type: 'alert',
+                            metadata: {
+                                teacherId: teacherData.id,
+                                classId: lesson.classId,
+                                date: format(new Date(), 'yyyy-MM-dd'),
+                                period: period,
+                                subject: lesson.subject
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        checkMissedLessons();
+    }, [dailyLessons, attendedLessons, teacherData]);
 
 
     useEffect(() => {
@@ -249,11 +254,13 @@ export default function TeacherDashboardPage() {
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
-        const startTime = set(new Date(), { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
-        const endTime = set(new Date(), { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+        const now = new Date();
+        const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
+        const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
 
-        if (isAfter(new Date(), startTime) && isBefore(new Date(), endTime)) {
-            setSelectedAttendance({ ...lesson, date: new Date() });
+        if (isAfter(now, startTime) && isBefore(now, endTime)) {
+            setSelectedAttendance({ ...lesson, date: now });
+            setIsAttendanceSheetOpen(true);
         }
     }, []);
     
@@ -261,6 +268,7 @@ export default function TeacherDashboardPage() {
        if (auth.currentUser) {
             fetchDashboardData(auth.currentUser);
        }
+       setIsAttendanceSheetOpen(false);
        setSelectedAttendance(null);
     }, [fetchDashboardData]);
 
@@ -302,6 +310,15 @@ export default function TeacherDashboardPage() {
         // Default for regular classes
         return studentCount * lesson.teacherRate;
     }, [schoolSettings]);
+
+    const missedLessons = useMemo(() => {
+        return dailyLessons.filter(lesson => {
+            const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
+            const endTimeDate = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
+            return isAfter(now, endTimeDate) && !attendedLessons.has(lesson.key);
+        });
+    }, [dailyLessons, attendedLessons, now]);
+
 
     if (isLoading || !teacherData) {
         return (
@@ -491,7 +508,7 @@ export default function TeacherDashboardPage() {
                 </Card>
             )}
 
-            <Dialog open={!!selectedAttendance} onOpenChange={(open) => !open && setSelectedAttendance(null)}>
+            <Dialog open={isAttendanceSheetOpen} onOpenChange={setIsAttendanceSheetOpen}>
                 <DialogContent className="max-w-4xl">
                      {selectedAttendance && (
                         <>

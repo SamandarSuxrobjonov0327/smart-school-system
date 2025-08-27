@@ -315,6 +315,8 @@ export function AttendanceSheet({
                     </div>
                 )
             }
+            // Fallback if no lesson found for the day (should not happen if logic is correct)
+             return <div className="text-center">Guruh darsi</div>;
         }
         return (
             <div className="text-center">
