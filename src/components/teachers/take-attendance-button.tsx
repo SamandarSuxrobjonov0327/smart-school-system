@@ -57,7 +57,7 @@ export function TakeAttendanceButton({ lesson, isAttended, isToday, onTakeAttend
                 isMissed && "border-destructive hover:bg-destructive/10"
             )}
             onClick={() => onTakeAttendance(isMissed)}
-            disabled={!isCurrent && !(isMissed && isToday)}
+            disabled={!isCurrent}
         >
             {isAttended && <div className="absolute top-2 right-2 p-1 bg-green-500 rounded-full text-white"><CheckCircle className="h-4 w-4" /></div>}
             {isMissed && !isAttended && <div className="absolute top-2 right-2 p-1 bg-destructive rounded-full text-white"><AlertTriangle className="h-4 w-4" /></div>}
