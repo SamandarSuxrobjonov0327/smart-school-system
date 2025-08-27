@@ -138,6 +138,7 @@ export type Notification = {
   read: boolean;
   type: 'alert' | 'info' | 'request';
   userId?: string | null; // Target user ID for this notification
+  targetRole?: 'teacher' | 'parent'; // Target role if userId is null
   metadata?: {
     teacherId?: string;
     classId?: string | null;
@@ -182,3 +183,5 @@ export type SchoolSettings = {
     id: 'main';
     majorSubjectFee: number;
 }
+
+    

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, getDocs, addDoc, serverTimestamp, query, writeBatch } from "firebase/firestore";
+import { collection, getDocs, addDoc, serverTimestamp, query, writeBatch, doc } from "firebase/firestore";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -126,7 +126,8 @@ export default function AnnouncementsPage() {
                 title: data.title,
                 description: data.message,
                 type: 'info',
-                userId: null, // For all users
+                userId: null,
+                targetRole: 'teacher',
             });
             toast({
                 title: "E'lon yuborildi!",
@@ -359,3 +360,5 @@ export default function AnnouncementsPage() {
     </div>
   );
 }
+
+    

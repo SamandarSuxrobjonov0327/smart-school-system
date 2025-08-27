@@ -58,9 +58,15 @@ export function NotificationsPanel() {
         }
         setUserRole(role);
         
-        const notificationsQuery = role === 'admin' 
-            ? query(collection(db, "notifications"), orderBy("createdAt", "desc"))
-            : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
+        let notificationsQuery;
+        if (role === 'admin') {
+            notificationsQuery = query(collection(db, "notifications"), orderBy("createdAt", "desc"));
+        } else {
+            notificationsQuery = query(
+                collection(db, "notifications"), 
+                where("userId", "in", [user.uid, null]),
+            );
+        }
 
         const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
             const fetchedNotifications = snapshot.docs.map(doc => ({
@@ -69,12 +75,15 @@ export function NotificationsPanel() {
                 createdAt: doc.data().createdAt?.toDate() || new Date()
             } as Notification));
             
-            // For non-admins, client-side sorting is needed as we can't combine `in` with `orderBy`
-            if (role !== 'admin') {
-                fetchedNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            let finalNotifications = fetchedNotifications;
+
+            if (role === 'teacher') {
+                finalNotifications = fetchedNotifications.filter(n => n.userId === user.uid || (n.userId === null && n.targetRole === 'teacher'));
             }
             
-            setNotifications(fetchedNotifications);
+            finalNotifications.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            
+            setNotifications(finalNotifications);
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching notifications: ", error);
@@ -253,3 +262,5 @@ export function NotificationsPanel() {
     </div>
   )
 }
+
+    
