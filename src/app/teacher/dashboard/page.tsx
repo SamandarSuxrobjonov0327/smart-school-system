@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/collapsible"
 import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 
 
 const timeSlots = [
@@ -56,15 +57,16 @@ export default function TeacherDashboardPage() {
     const [teacherRate, setTeacherRate] = useState(0);
     
     const [now, setNow] = useState(new Date());
+    const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory', groupLessons?: StudentGroup['lessons'] } | null>(null);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
     const notifiedLessonsRef = useRef<Set<string>>(new Set());
 
-    useEffect(() => {
+     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 60000);
 
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
             if (!currentUser) {
                 setUser(null);
                 setTeacherData(null);
@@ -204,14 +206,10 @@ export default function TeacherDashboardPage() {
 
         return () => {
              clearInterval(timer);
-             unsubscribe();
+             unsubscribeAuth();
         }
     }, []); 
 
-    const handleCloseAttendanceSheet = useCallback(() => {
-        setSelectedAttendance(null);
-    }, []);
-    
     const getRoomInfo = useCallback((roomId: string) => {
         const room = rooms.find(r => r.id === roomId);
         return room ? `${room.number} - ${room.name}` : null;
@@ -235,6 +233,7 @@ export default function TeacherDashboardPage() {
     const handleLessonClick = useCallback((entry: TimetableEntry, isActive: boolean) => {
         if (isActive) {
             setSelectedAttendance({ classId: entry.classId, date: new Date(), period: entry.period });
+            setIsAttendanceDialogOpen(true);
         }
     }, []);
     
@@ -254,6 +253,7 @@ export default function TeacherDashboardPage() {
         const group = studentGroups.find(g => g.id === lesson.groupId);
         if (isActive && group) {
             setSelectedAttendance({ groupId: lesson.groupId, date: new Date(), period: 1, groupType: lesson.groupType, groupLessons: group.lessons });
+            setIsAttendanceDialogOpen(true);
         }
     }, [studentGroups]);
     
@@ -451,34 +451,34 @@ export default function TeacherDashboardPage() {
                 </Collapsible>
             )}
 
-            {selectedAttendance && (
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                         <div>
-                            <CardTitle>Davomat varaqasi</CardTitle>
-                            <CardDescription>
-                                {selectedAttendance.classId ? `${allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.` : `${studentGroups.find(g => g.id === selectedAttendance.groupId)?.name} guruhi uchun davomat.`}
-                            </CardDescription>
-                         </div>
-                         <Button variant="ghost" size="icon" onClick={handleCloseAttendanceSheet}><XCircle className="h-5 w-5"/></Button>
-                    </CardHeader>
-                    <CardContent>
-                        <AttendanceSheet 
-                            classId={selectedAttendance.classId}
-                            groupId={selectedAttendance.groupId}
-                            date={selectedAttendance.date}
-                            activePeriod={selectedAttendance.period}
-                            teacherRate={teacherRate}
-                            onClose={handleCloseAttendanceSheet}
-                            groupType={selectedAttendance.groupType}
-                            groupLessons={selectedAttendance.groupLessons}
-                         />
-                    </CardContent>
-                </Card>
-            )}
+            <Dialog open={isAttendanceDialogOpen} onOpenChange={setIsAttendanceDialogOpen}>
+                <DialogContent className="max-w-4xl">
+                     {selectedAttendance && (
+                         <>
+                            <DialogHeader>
+                                <DialogTitle>Davomat varaqasi</DialogTitle>
+                                <DialogDescription>
+                                    {selectedAttendance.classId 
+                                        ? `${allClasses.find(c => c.id === selectedAttendance.classId)?.name} sinfi uchun davomat.` 
+                                        : `${studentGroups.find(g => g.id === selectedAttendance.groupId)?.name} guruhi uchun davomat.`
+                                    }
+                                </DialogDescription>
+                            </DialogHeader>
+                            <AttendanceSheet 
+                                classId={selectedAttendance.classId}
+                                groupId={selectedAttendance.groupId}
+                                date={selectedAttendance.date}
+                                activePeriod={selectedAttendance.period}
+                                teacherRate={teacherRate}
+                                onClose={() => setIsAttendanceDialogOpen(false)}
+                                groupType={selectedAttendance.groupType}
+                                groupLessons={selectedAttendance.groupLessons}
+                            />
+                         </>
+                     )}
+                </DialogContent>
+            </Dialog>
 
         </div>
     );
 }
-
-    

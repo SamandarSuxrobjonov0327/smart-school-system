@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -376,7 +377,7 @@ export function AttendanceSheet({
 
     return (
         <div className="border rounded-lg p-4">
-            <h3 className="font-bold mb-4">{sheetTitle}</h3>
+            {!activePeriod && <h3 className="font-bold mb-4">{sheetTitle}</h3>}
 
             {!isEditable(activePeriod ? activePeriod - 1 : undefined) && !activePeriod && (
                  <Alert>
