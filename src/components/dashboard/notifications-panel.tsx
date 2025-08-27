@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, getDocs, where, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, getDocs, where, addDoc, serverTimestamp, getDoc } from "firebase/firestore";
 import { Bell, AlertTriangle, CheckCircle, Info, HandCoins } from 'lucide-react'
 import { formatDistanceToNow, format } from 'date-fns';
 import { uz, ru, enUS } from 'date-fns/locale';
@@ -143,11 +143,11 @@ export function NotificationsPanel() {
               className: (classSnap.data() as Class).name,
               createdAt: serverTimestamp(),
               date: metadata.date,
-              paymentMethod: "cash", // This is an internal transaction
+              paymentMethod: "system", // This is an internal transaction
               receivedBy: "admin",
               status: "confirmed",
               studentId: `manual_salary_${metadata.teacherId}`,
-              studentName: `Manual Salary: ${teacher.firstName} ${teacher.lastName} - ${metadata.subject}`,
+              studentName: `Salary: ${teacher.firstName} ${teacher.lastName} - ${metadata.subject}`,
               type: 'manual_salary_calculation'
           });
 
