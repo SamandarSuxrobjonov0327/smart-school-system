@@ -20,12 +20,13 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { sendMessage } from "@/ai/flows/send-message";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import type { Lesson } from "@/components/teachers/take-attendance-button";
+import type { Lesson } from "@/components/teachers/teacher-weekly-timetable";
 
 
 type AttendanceSheetProps = {
     lesson: Lesson | null;
-    onClose: (lessonKey: string) => void;
+    onClose: () => void;
+    onAttendanceSaved: (lessonKey: string) => void;
 };
 
 const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
@@ -39,6 +40,7 @@ const MAX_SAVES_PER_LESSON = 2;
 export function AttendanceSheet({ 
     lesson,
     onClose,
+    onAttendanceSaved,
 }: AttendanceSheetProps) {
     
     const [students, setStudents] = useState<Student[]>([]);
@@ -305,7 +307,8 @@ export function AttendanceSheet({
                 }
             }
             
-            onClose(lesson.key);
+            onAttendanceSaved(lesson.key);
+            onClose();
 
         } catch (error) {
              console.error("Error saving attendance: ", error);
@@ -354,7 +357,7 @@ export function AttendanceSheet({
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose('')}>
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="max-w-4xl">
                 <DialogHeader>
                     <DialogTitle>Davomat olish: {capitalizeWords(lesson?.subject || '')} ({capitalizeWords(lesson?.classOrGroupName || '')})</DialogTitle>
@@ -475,4 +478,3 @@ export function AttendanceSheet({
         </Dialog>
     );
 }
-

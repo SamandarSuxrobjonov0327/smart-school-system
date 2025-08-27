@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
-import { format, getDay } from 'date-fns';
+import { format, getDay, isToday } from 'date-fns';
 
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup } 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
-import { Home } from "lucide-react";
+import { Home, CheckCircle } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 
 export type Lesson = {
@@ -25,6 +25,7 @@ export type Lesson = {
     period?: number;
     classId?: string;
     groupId?: string;
+    roomId?: string;
     groupType?: 'major' | 'compulsory';
     groupLessons?: StudentGroup['lessons'];
 };
@@ -34,9 +35,9 @@ type TeacherWeeklyTimetableProps = {
     teacher: Teacher;
     allClasses: Class[];
     allRooms: Room[];
-    allTeachers: Teacher[];
     allSalaryGrades: SalaryGrade[];
     onLessonClick: (lesson: Lesson) => void;
+    attendedLessons: Set<string>;
 }
 
 const timeSlots = [
@@ -52,7 +53,7 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 
-export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allTeachers, allSalaryGrades, onLessonClick }: TeacherWeeklyTimetableProps) {
+export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalaryGrades, onLessonClick, attendedLessons }: TeacherWeeklyTimetableProps) {
     const { t } = useTranslation();
     const [regularTimetable, setRegularTimetable] = useState<TimetableEntry[]>([]);
     const [groupTimetable, setGroupTimetable] = useState<StudentGroup[]>([]);
@@ -162,15 +163,17 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allTeach
                                     </TableCell>
                                     {days.map(day => {
                                         const lesson = getLessonForSlot(day, index + 1);
-                                        const isToday = day === todayName;
+                                        const isAttended = lesson ? attendedLessons.has(lesson.key) : false;
+                                        const isCurrentDay = day === todayName;
                                         return (
                                             <TableCell 
                                                 key={day} 
-                                                className={cn(isToday && "bg-primary/10", (isToday && lesson) && "cursor-pointer hover:bg-primary/20")}
-                                                onClick={() => (isToday && lesson) ? onLessonClick(lesson) : undefined}
+                                                className={cn(isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
+                                                onClick={() => (isCurrentDay && lesson) ? onLessonClick(lesson) : undefined}
                                             >
                                                 {lesson ? (
-                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1">
+                                                    <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative">
+                                                        {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
                                                         <p className="font-bold text-sm">{capitalizeWords(lesson.subject)}</p>
                                                         <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
                                                         {lesson.roomId && (

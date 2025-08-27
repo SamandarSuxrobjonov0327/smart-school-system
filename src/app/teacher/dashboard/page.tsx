@@ -35,6 +35,7 @@ export default function TeacherDashboardPage() {
     
     // State for Attendance Sheet
     const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+    const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
 
     const router = useRouter();
 
@@ -111,12 +112,17 @@ export default function TeacherDashboardPage() {
         setSelectedLesson(lesson);
     };
 
-    const handleCloseAttendanceSheet = () => {
-        setSelectedLesson(null);
-        if (auth.currentUser) {
+    const handleAttendanceSaved = (lessonKey: string) => {
+        setAttendedLessons(prev => new Set(prev).add(lessonKey));
+        // Refetch salary after saving attendance
+        if(auth.currentUser) {
             fetchSalary(auth.currentUser);
         }
     };
+    
+    const handleCloseAttendanceSheet = () => {
+        setSelectedLesson(null);
+    }
 
 
     return (
@@ -168,18 +174,20 @@ export default function TeacherDashboardPage() {
                     teacher={teacherData}
                     allClasses={allClasses}
                     allRooms={allRooms}
-                    allTeachers={allTeachers}
                     allSalaryGrades={allSalaryGrades}
                     onLessonClick={handleLessonClick}
+                    attendedLessons={attendedLessons}
                 />
             )}
 
             {selectedLesson && (
                  <AttendanceSheet
                     lesson={selectedLesson}
-                    onClose={() => handleCloseAttendanceSheet()}
+                    onClose={handleCloseAttendanceSheet}
+                    onAttendanceSaved={handleAttendanceSaved}
                 />
             )}
         </div>
     );
 }
+
