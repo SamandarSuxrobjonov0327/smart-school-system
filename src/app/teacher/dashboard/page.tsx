@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -58,181 +59,182 @@ export default function TeacherDashboardPage() {
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
     const notifiedLessonsRef = useRef<string[]>([]);
-    
-    const fetchTeacherData = useCallback(async () => {
-        if (!auth.currentUser) return;
-        setIsLoading(true);
-        try {
-            const teacherDocRef = doc(db, "teachers", auth.currentUser.uid);
-            const teacherDocSnap = await getDoc(teacherDocRef);
-            if (teacherDocSnap.exists()) {
-                 const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
-                 setTeacherData(teacher);
-
-                 const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap, roomsSnap, groupsSnap] = await Promise.all([
-                    getDocs(collection(db, "classes")),
-                    getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
-                    getDocs(collection(db, "students")),
-                    getDocs(collection(db, "salaryGrades")),
-                    getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"))),
-                    getDocs(collection(db, "rooms")),
-                    getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id)))
-                ]);
-                
-                const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
-                setAllClasses(classesData);
-                setRooms(roomsSnap.docs.map(d => ({id: d.id, ...d.data()} as Room)));
-                setStudentGroups(groupsSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup)));
-
-
-                const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
-                setStudents(studentsData);
-
-                const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
-                setMyClass(teacherClass);
-
-                const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
-                setTimetable(teacherTimetable);
-                
-                const today = new Date();
-                const startDate = startOfMonth(today);
-                const endDate = today;
-                
-                const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
-                const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
-                const rate = teacherGrade?.rate || 0;
-                setTeacherRate(rate);
-
-                if (rate > 0 && (teacherTimetable.length > 0 || groupsSnap.docs.length > 0)) {
-                        const attendanceQuery = query(
-                        collection(db, "attendance"), 
-                        where("date", ">=", format(startDate, 'yyyy-MM-dd')),
-                        where("date", "<=", format(endDate, 'yyyy-MM-dd'))
-                    );
-                    const attendanceSnap = await getDocs(attendanceQuery);
-                    const attendanceByDate: Record<string, AttendanceRecord> = {};
-                    attendanceSnap.docs.forEach(doc => {
-                        const data = doc.data() as AttendanceRecord;
-                        const idParts = doc.id.split('_');
-                        const docDate = idParts.pop();
-                        const docId = idParts.join('_');
-                        // Use a composite key including date for accuracy
-                        attendanceByDate[`${docId}_${data.date}`] = data;
-                    });
-
-                    let totalSalary = 0;
-                    const newMissedLessons: MissedLessonWithStatus[] = [];
-                    const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
-
-                    for (const day of monthDays) {
-                        const dayName = dayMap[getDay(day)];
-                        const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
-
-                        for (const lesson of teacherLessonsForDay) {
-                            const dateString = format(day, 'yyyy-MM-dd');
-                            const attendanceRecordKey = `${lesson.classId}_${dateString}`;
-                            const attendanceRecord = attendanceByDate[attendanceRecordKey];
-                            const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
-                            const lessonTime = timeSlots[lesson.period - 1];
-                            const [hour, minute] = lessonTime.split(':').map(Number);
-                            const lessonDateTime = new Date(day);
-                            lessonDateTime.setHours(hour, minute, 0, 0);
-
-                            if(wasSaved) {
-                                const studentIds = Object.keys(attendanceRecord.records);
-                                let presentStudentCount = 0;
-                                for (const studentId of studentIds) {
-                                    const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
-                                    if (status === 'present' || status === 'late') {
-                                        presentStudentCount++;
-                                    }
-                                }
-                                totalSalary += presentStudentCount * rate;
-                            } else if (isBefore(new Date(), lessonDateTime) && isBefore(lessonDateTime, endOfMonth(new Date()))) {
-                                // This lesson is in the future this month, do nothing.
-                            }
-                            else if (isBefore(new Date(), lessonDateTime)) {
-                                // This is a future lesson.
-                            }
-                            else { // Lesson is in the past and was not saved
-                                const adminException = transactionsSnap.docs.some(tDoc => {
-                                    const tData = tDoc.data() as Transaction;
-                                    return tData.date === dateString &&
-                                            tData.classId === lesson.classId &&
-                                            tData.studentName.includes(lesson.subject) &&
-                                            tData.studentName.includes(teacher.id)
-                                });
-                                
-                                const studentCountInClass = studentsData.filter(s => s.classId === lesson.classId).length;
-                                const potentialSalary = studentCountInClass * rate;
-
-
-                                const isAlreadyMissed = newMissedLessons.some(ml => 
-                                    ml.day === lesson.day && 
-                                    ml.period === lesson.period &&
-                                    isEqual(ml.date, day) &&
-                                    ml.subject === lesson.subject &&
-                                    ml.classId === lesson.classId
-                                );
-
-                                if (!isAlreadyMissed) {
-                                    newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException, potentialSalary });
-                                }
-                                
-                                const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
-                                if (!notifiedLessonsRef.current.includes(notificationId) && !adminException) {
-                                    const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
-                                    createNotification({
-                                        title: "O'z vaqtida olinmagan davomat",
-                                        description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi.`,
-                                        type: 'alert',
-                                        metadata: {
-                                            teacherId: teacher.id,
-                                            classId: lesson.classId,
-                                            date: dateString,
-                                            period: lesson.period,
-                                            subject: lesson.subject,
-                                        }
-                                    });
-                                    notifiedLessonsRef.current.push(notificationId);
-                                }
-                            }
-                        }
-                    }
-                    setCurrentMonthSalary(totalSalary);
-                    setMissedLessons(newMissedLessons.sort((a, b) => b.date.getTime() - a.date.getTime()));
-                }
-            } else {
-                setTeacherData(null);
-            }
-        } catch (error) {
-            console.error("Error fetching teacher data:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
-
-    const handleCloseAttendanceSheet = () => {
-        setSelectedAttendance(null);
-    };
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 60000);
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            setUser(currentUser);
-            if (currentUser) {
-                fetchTeacherData();
-            } else {
+
+        const fetchTeacherData = async () => {
+            if (!auth.currentUser) {
                 setIsLoading(false);
                 setTeacherData(null);
+                return;
+            };
+
+            setIsLoading(true);
+            try {
+                const teacherDocRef = doc(db, "teachers", auth.currentUser.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists()) {
+                     const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
+                     setTeacherData(teacher);
+
+                     const [classesSnap, timetableSnap, studentsSnap, salaryGradesSnap, transactionsSnap, roomsSnap, groupsSnap] = await Promise.all([
+                        getDocs(collection(db, "classes")),
+                        getDocs(query(collection(db, "timetables"), where("teacherId", "==", teacher.id))),
+                        getDocs(collection(db, "students")),
+                        getDocs(collection(db, "salaryGrades")),
+                        getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"))),
+                        getDocs(collection(db, "rooms")),
+                        getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id)))
+                    ]);
+                    
+                    const classesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
+                    setAllClasses(classesData);
+                    setRooms(roomsSnap.docs.map(d => ({id: d.id, ...d.data()} as Room)));
+                    setStudentGroups(groupsSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup)));
+
+
+                    const studentsData = studentsSnap.docs.map(d => ({id: d.id, ...d.data()} as Student));
+                    setStudents(studentsData);
+
+                    const teacherClass = classesData.find(c => c.teacherId === teacher.id) || null;
+                    setMyClass(teacherClass);
+
+                    const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
+                    setTimetable(teacherTimetable);
+                    
+                    const today = new Date();
+                    const startDate = startOfMonth(today);
+                    const endDate = today;
+                    
+                    const salaryGrades = salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade));
+                    const teacherGrade = salaryGrades.find(sg => sg.id === teacher.salaryGradeId);
+                    const rate = teacherGrade?.rate || 0;
+                    setTeacherRate(rate);
+
+                    if (rate > 0 && (teacherTimetable.length > 0 || groupsSnap.docs.length > 0)) {
+                            const attendanceQuery = query(
+                            collection(db, "attendance"), 
+                            where("date", ">=", format(startDate, 'yyyy-MM-dd')),
+                            where("date", "<=", format(endDate, 'yyyy-MM-dd'))
+                        );
+                        const attendanceSnap = await getDocs(attendanceQuery);
+                        const attendanceByDate: Record<string, AttendanceRecord> = {};
+                        attendanceSnap.docs.forEach(doc => {
+                            const data = doc.data() as AttendanceRecord;
+                            const idParts = doc.id.split('_');
+                            const docDate = idParts.pop();
+                            const docId = idParts.join('_');
+                            // Use a composite key including date for accuracy
+                            attendanceByDate[`${docId}_${data.date}`] = data;
+                        });
+
+                        let totalSalary = 0;
+                        const newMissedLessons: MissedLessonWithStatus[] = [];
+                        const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
+
+                        for (const day of monthDays) {
+                            const dayName = dayMap[getDay(day)];
+                            const teacherLessonsForDay = teacherTimetable.filter(t => t.day === dayName);
+
+                            for (const lesson of teacherLessonsForDay) {
+                                const dateString = format(day, 'yyyy-MM-dd');
+                                const attendanceRecordKey = `${lesson.classId}_${dateString}`;
+                                const attendanceRecord = attendanceByDate[attendanceRecordKey];
+                                const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
+                                const lessonTime = timeSlots[lesson.period - 1];
+                                const [hour, minute] = lessonTime.split(':').map(Number);
+                                const lessonDateTime = new Date(day);
+                                lessonDateTime.setHours(hour, minute, 0, 0);
+
+                                if(wasSaved) {
+                                    const studentIds = Object.keys(attendanceRecord.records);
+                                    let presentStudentCount = 0;
+                                    for (const studentId of studentIds) {
+                                        const status = attendanceRecord.records[studentId]?.[lesson.period - 1];
+                                        if (status === 'present' || status === 'late') {
+                                            presentStudentCount++;
+                                        }
+                                    }
+                                    totalSalary += presentStudentCount * rate;
+                                } else if (isBefore(new Date(), lessonDateTime) && isBefore(lessonDateTime, endOfMonth(new Date()))) {
+                                    // This lesson is in the future this month, do nothing.
+                                }
+                                else if (isBefore(new Date(), lessonDateTime)) {
+                                    // This is a future lesson.
+                                }
+                                else { // Lesson is in the past and was not saved
+                                    const adminException = transactionsSnap.docs.some(tDoc => {
+                                        const tData = tDoc.data() as Transaction;
+                                        return tData.date === dateString &&
+                                                tData.classId === lesson.classId &&
+                                                tData.studentName.includes(lesson.subject) &&
+                                                tData.studentName.includes(teacher.id)
+                                    });
+                                    
+                                    const studentCountInClass = studentsData.filter(s => s.classId === lesson.classId).length;
+                                    const potentialSalary = studentCountInClass * rate;
+
+
+                                    const isAlreadyMissed = newMissedLessons.some(ml => 
+                                        ml.day === lesson.day && 
+                                        ml.period === lesson.period &&
+                                        isEqual(ml.date, day) &&
+                                        ml.subject === lesson.subject &&
+                                        ml.classId === lesson.classId
+                                    );
+
+                                    if (!isAlreadyMissed) {
+                                        newMissedLessons.push({ ...lesson, date: day, exceptionGranted: adminException, potentialSalary });
+                                    }
+                                    
+                                    const notificationId = `${dateString}-${lesson.classId}-${lesson.period}`;
+                                    if (!notifiedLessonsRef.current.includes(notificationId) && !adminException) {
+                                        const className = classesData.find(c => c.id === lesson.classId)?.name || 'N/A';
+                                        createNotification({
+                                            title: "O'z vaqtida olinmagan davomat",
+                                            description: `O'qituvchi ${teacher.firstName} ${teacher.lastName} ${className} sinfidagi ${capitalizeWords(lesson.subject)} darsida davomatni belgilamadi.`,
+                                            type: 'alert',
+                                            metadata: {
+                                                teacherId: teacher.id,
+                                                classId: lesson.classId,
+                                                date: dateString,
+                                                period: lesson.period,
+                                                subject: lesson.subject,
+                                            }
+                                        });
+                                        notifiedLessonsRef.current.push(notificationId);
+                                    }
+                                }
+                            }
+                        }
+                        setCurrentMonthSalary(totalSalary);
+                        setMissedLessons(newMissedLessons.sort((a, b) => b.date.getTime() - a.date.getTime()));
+                    }
+                } else {
+                    setTeacherData(null);
+                }
+            } catch (error) {
+                console.error("Error fetching teacher data:", error);
+            } finally {
+                setIsLoading(false);
             }
+        };
+        
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            setUser(currentUser);
+            fetchTeacherData();
         });
 
         return () => {
              clearInterval(timer);
              unsubscribe();
         }
-    }, [fetchTeacherData]);
+    }, []);
+
+    const handleCloseAttendanceSheet = () => {
+        setSelectedAttendance(null);
+    };
 
     const getTimetableEntry = (day: string, period: number) => {
         return timetable.find(e => e.day === day && e.period === period);
@@ -348,7 +350,9 @@ export default function TeacherDashboardPage() {
                 <Card className="lg:col-span-1">
                     <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Mening profilim</CardTitle>
-                         <EditMyProfileDialog teacher={teacherData} onProfileUpdated={fetchTeacherData}>
+                         <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => {
+                             // No need to call fetchTeacherData here, it will be handled by auth state change if needed, or is not necessary
+                         }}>
                             <Button variant="ghost" size="icon">
                                 <Edit className="h-4 w-4" />
                             </Button>
