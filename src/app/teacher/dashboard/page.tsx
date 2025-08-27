@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
@@ -29,7 +30,6 @@ import { BirthdayNotification } from "@/components/dashboard/birthday-notificati
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
-
 const timeSlots = [
     "08:20", "09:15", "10:10", "11:05",
     "12:50", "13:45", "14:40", "15:35"
@@ -38,7 +38,6 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const LESSON_DURATION_MINUTES = 45;
-
 
 type MissedLessonWithStatus = TimetableEntry & { date: Date; exceptionGranted: boolean; potentialSalary: number; };
 
@@ -357,7 +356,7 @@ export default function TeacherDashboardPage() {
                 <CardContent>
                     <div className="border rounded-lg overflow-auto">
                         <Table>
-                            <TableHeader><TableRow><TableHead className="min-w-[100px]">Vaqt</TableHead>{days.map(day => <TableHead key={day}>{day}</TableHead>)}</TableRow></TableHeader>
+                            <TableHeader><TableRow><TableHead className="min-w-[100px]">Vaqt</TableHead>{days.map(day => <TableHead key={day}>{capitalizeWords(day)}</TableHead>)}</TableRow></TableHeader>
                             <TableBody>
                                 {timeSlots.map((slot, i) => (
                                     <TableRow key={slot}>
@@ -403,8 +402,8 @@ export default function TeacherDashboardPage() {
                                     const isActive = isCurrentHighSchoolLesson(lesson.day, lesson.startTime, lesson.endTime);
                                     return (
                                         <TableRow key={index} onClick={() => handleHighSchoolLessonClick(lesson, isActive)} className={cn("cursor-pointer hover:bg-secondary", isActive && "bg-primary/10 border-l-4 border-primary hover:bg-primary/20")}>
-                                            <TableCell><div className="font-medium">{lesson.day}</div><div className="text-sm text-muted-foreground">{lesson.startTime} - {lesson.endTime}</div></TableCell>
-                                            <TableCell><div className="font-medium">{lesson.groupName}</div><div className="text-sm text-muted-foreground">{lesson.subject}</div></TableCell>
+                                            <TableCell><div className="font-medium">{capitalizeWords(lesson.day)}</div><div className="text-sm text-muted-foreground">{lesson.startTime} - {lesson.endTime}</div></TableCell>
+                                            <TableCell><div className="font-medium">{capitalizeWords(lesson.groupName)}</div><div className="text-sm text-muted-foreground">{capitalizeWords(lesson.subject)}</div></TableCell>
                                             <TableCell>{lesson.roomId ? getRoomInfo(lesson.roomId) : '-'}</TableCell>
                                             <TableCell><Badge variant={lesson.groupType === 'major' ? 'default' : 'secondary'}>{lesson.groupType === 'major' ? 'Asosiy' : 'Majburiy'}</Badge></TableCell>
                                         </TableRow>
@@ -487,3 +486,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
