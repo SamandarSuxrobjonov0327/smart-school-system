@@ -3,7 +3,7 @@
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, getDoc, doc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, getDoc, doc, orderBy } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,8 +38,8 @@ export function Header() {
             }
 
             const q = role === 'admin' 
-                ? query(collection(db, "notifications"), where("read", "==", false))
-                : query(collection(db, "notifications"), where("read", "==", false), where("userId", "in", [user.uid, null]));
+                ? query(collection(db, "notifications"), where("read", "==", false), orderBy('createdAt', 'desc'))
+                : query(collection(db, "notifications"), where("read", "==", false), where("userId", "in", [user.uid, null]), orderBy('createdAt', 'desc'));
 
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
                 setUnreadCount(snapshot.size);
