@@ -41,7 +41,7 @@ type TeacherWeeklyTimetableProps = {
     allClasses: (Class & { studentCount: number })[];
     allRooms: Room[];
     allSalaryGrades: SalaryGrade[];
-    onLessonClick: (lesson: Lesson, isMissed: boolean) => void;
+    onLessonClick: (lesson: Lesson) => void;
     attendedLessons: Set<string>;
 }
 
@@ -185,7 +185,7 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                                                     lesson={lesson} 
                                                     isAttended={isAttended}
                                                     isToday={isToday}
-                                                    onTakeAttendance={(isMissed) => onLessonClick(lesson, isMissed)}
+                                                    onTakeAttendance={() => onLessonClick(lesson)}
                                                 />
                                             ) : (
                                                 <div className="p-2 text-center text-muted-foreground">-</div>

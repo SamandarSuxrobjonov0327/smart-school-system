@@ -24,7 +24,7 @@ type TeacherGroupTimetableProps = {
     groups: StudentGroup[];
     allRooms: Room[];
     allSalaryGrades: SalaryGrade[];
-    onLessonClick: (lesson: Lesson, isMissed: boolean) => void;
+    onLessonClick: (lesson: Lesson) => void;
     attendedLessons: Set<string>;
 }
 
@@ -165,7 +165,7 @@ export function TeacherGroupTimetable({ teacher, groups, allRooms, allSalaryGrad
                                                 lesson={lesson} 
                                                 isAttended={isAttended}
                                                 isToday={isToday} 
-                                                onTakeAttendance={(isMissed) => onLessonClick(lesson, isMissed)}
+                                                onTakeAttendance={() => onLessonClick(lesson)}
                                             />
                                         )
                                     })

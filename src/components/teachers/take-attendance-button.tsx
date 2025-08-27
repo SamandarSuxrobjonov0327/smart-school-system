@@ -14,7 +14,7 @@ type TakeAttendanceButtonProps = {
     lesson: Lesson;
     isAttended: boolean;
     isToday: boolean;
-    onTakeAttendance: (isMissed: boolean) => void;
+    onTakeAttendance: () => void;
 };
 
 const lessonDurationMinutes = 45;
@@ -56,7 +56,7 @@ export function TakeAttendanceButton({ lesson, isAttended, isToday, onTakeAttend
             className={cn("h-auto p-4 text-left flex flex-col items-start justify-start relative w-full",
                 isMissed && "border-destructive hover:bg-destructive/10"
             )}
-            onClick={() => onTakeAttendance(isMissed)}
+            onClick={onTakeAttendance}
             disabled={!isCurrent}
         >
             {isAttended && <div className="absolute top-2 right-2 p-1 bg-green-500 rounded-full text-white"><CheckCircle className="h-4 w-4" /></div>}
