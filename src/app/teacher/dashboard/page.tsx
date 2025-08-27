@@ -21,7 +21,6 @@ import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialo
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TeacherWeeklyTimetable } from "@/components/teachers/teacher-weekly-timetable";
 import { TakeAttendanceButton, type Lesson } from "@/components/teachers/take-attendance-button";
-import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const timeSlots = [ "08:20", "09:15", "10:10", "11:05", "12:50", "13:45", "14:40", "15:35" ];
@@ -37,7 +36,6 @@ export default function TeacherDashboardPage() {
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
     const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
-    const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
     const router = useRouter();
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
@@ -150,7 +148,6 @@ export default function TeacherDashboardPage() {
     
     const handleAttendanceSaved = useCallback((lessonKey: string) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
-        setSelectedLesson(null);
         // We only update the state, no full refetch to avoid re-renders.
     }, []);
 
@@ -246,7 +243,7 @@ export default function TeacherDashboardPage() {
                                     lesson={lesson}
                                     isMissed={missedLessons.some(missed => missed.key === lesson.key)}
                                     attendedLessons={attendedLessons}
-                                    onTakeAttendance={() => setSelectedLesson(lesson)}
+                                    onAttendanceSaved={handleAttendanceSaved}
                                 />
                             ))}
                         </div>
@@ -303,13 +300,6 @@ export default function TeacherDashboardPage() {
                         </div>
                     </CardContent>
                 </Card>
-            )}
-
-            {selectedLesson && (
-                <AttendanceSheet
-                    lesson={selectedLesson}
-                    onClose={() => handleAttendanceSaved(selectedLesson.key)}
-                />
             )}
         </div>
     );
