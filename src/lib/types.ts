@@ -178,16 +178,6 @@ export type Transaction = {
     type: 'student_payment' | 'manual_salary_calculation';
 }
 
-export type Announcement = {
-    id: string;
-    title: string;
-    message: string;
-    targetRole: 'teacher' | 'parent' | 'all';
-    targetUserIds: string[]; // Can be teacher UIDs or student UIDs (for parents)
-    createdAt: Timestamp;
-    sentBy: string; // admin UID
-}
-
 export type SchoolSettings = {
     id: 'main';
     majorSubjectFee: number;

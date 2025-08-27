@@ -2,11 +2,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, getDocs, addDoc, serverTimestamp, query } from "firebase/firestore";
+import { collection, getDocs, addDoc, serverTimestamp, query, writeBatch } from "firebase/firestore";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Megaphone, Users, User, X, Bot } from "lucide-react";
+import { Megaphone, X } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
 
@@ -110,77 +110,81 @@ export default function AnnouncementsPage() {
   const onSubmit = async (data: AnnouncementFormData) => {
     setIsSending(true);
 
-    let targetUserIds: string[] = [];
-    let isTelegramMessage = false;
-    let telegramChatIds: string[] = [];
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+        toast({ variant: "destructive", title: "Xatolik!", description: "Foydalanuvchi avtorizatsiyadan o'tmagan."});
+        setIsSending(false);
+        return;
+    }
     
     const messageTitle = `*${data.title}*`;
     const telegramMessage = `${messageTitle}\n\n${data.message}`;
 
-    switch(data.audience) {
-        case 'all_teachers':
-            targetUserIds = teachers.map(t => t.id);
-            break;
-        case 'specific_teachers':
-            targetUserIds = selectedTeachers.map(t => t.id);
+    try {
+        if (data.audience === 'all_teachers') {
+            await createNotification({
+                title: data.title,
+                description: data.message,
+                type: 'info',
+                userId: null, // For all users
+            });
+            toast({
+                title: "E'lon yuborildi!",
+                description: `Sizning e'loningiz barcha o'qituvchilarga muvaffaqiyatli yuborildi.`
+            });
+        } else if (data.audience === 'specific_teachers') {
+            const targetUserIds = selectedTeachers.map(t => t.id);
             if (targetUserIds.length === 0) {
                  toast({ variant: "destructive", title: "O'qituvchi tanlanmagan!", description: "Iltimos, kamida bitta o'qituvchi tanlang."});
                  setIsSending(false);
                  return;
             }
-            break;
-        case 'all_parents_telegram':
-            isTelegramMessage = true;
-            telegramChatIds = students.map(s => s.telegramChatId).filter(id => !!id) as string[];
-            break;
-        case 'specific_parents_telegram':
-             isTelegramMessage = true;
-             telegramChatIds = selectedStudents.map(s => s.telegramChatId).filter(id => !!id) as string[];
+            
+            const batch = writeBatch(db);
+            targetUserIds.forEach(userId => {
+                const notificationRef = doc(collection(db, "notifications"));
+                batch.set(notificationRef, {
+                    title: data.title,
+                    description: data.message,
+                    type: 'info',
+                    userId: userId,
+                    read: false,
+                    createdAt: serverTimestamp(),
+                });
+            });
+            await batch.commit();
+
+            toast({
+                title: "E'lon yuborildi!",
+                description: `Sizning e'loningiz ${targetUserIds.length} nafar o'qituvchiga muvaffaqiyatli yuborildi.`
+            });
+        } else if (data.audience === 'all_parents_telegram') {
+            const telegramChatIds = students.map(s => s.telegramChatId).filter(id => !!id) as string[];
+            const uniqueChatIds = [...new Set(telegramChatIds)];
+            const telegramPromises = uniqueChatIds.map(chatId => sendMessage({ chatId, text: telegramMessage }));
+            await Promise.all(telegramPromises);
+            toast({
+                title: "E'lon Telegram orqali yuborildi!",
+                description: `Sizning e'loningiz ${uniqueChatIds.length} nafar ota-onaga muvaffaqiyatli yuborildi.`
+            });
+        } else if (data.audience === 'specific_parents_telegram') {
+             const telegramChatIds = selectedStudents.map(s => s.telegramChatId).filter(id => !!id) as string[];
               if (selectedStudents.length === 0) {
                  toast({ variant: "destructive", title: "O'quvchi tanlanmagan!", description: "Iltimos, kamida bitta o'quvchi tanlang."});
                  setIsSending(false);
                  return;
             }
-            break;
-    }
-
-    try {
-        if (isTelegramMessage) {
             const uniqueChatIds = [...new Set(telegramChatIds)];
-             if (uniqueChatIds.length === 0) {
+            if (uniqueChatIds.length === 0) {
                 toast({ variant: "destructive", title: "Qabul qiluvchilar topilmadi!", description: "Tanlangan o'quvchilar orasida Telegramga ulangan ota-onalar yo'q." });
                 setIsSending(false);
                 return;
             }
-            const telegramPromises = uniqueChatIds.map(chatId => {
-                return sendMessage({ chatId, text: telegramMessage });
-            });
+            const telegramPromises = uniqueChatIds.map(chatId => sendMessage({ chatId, text: telegramMessage }));
             await Promise.all(telegramPromises);
              toast({
                 title: "E'lon Telegram orqali yuborildi!",
                 description: `Sizning e'loningiz ${uniqueChatIds.length} nafar ota-onaga muvaffaqiyatli yuborildi.`
-            });
-
-        } else { // Notification to teachers
-            if (targetUserIds.length === 0) {
-                toast({ variant: "destructive", title: "Auditoriya bo'sh!", description: "Yuborish uchun hech kim topilmadi."});
-                setIsSending(false);
-                return;
-            }
-            const notificationPromises = targetUserIds.map(userId => {
-                return createNotification({
-                    title: data.title,
-                    description: data.message,
-                    type: 'info',
-                    userId: userId,
-                });
-            });
-
-            await Promise.all(notificationPromises);
-
-            toast({
-                title: "E'lon yuborildi!",
-                description: `Sizning e'loningiz ${targetUserIds.length} nafar o'qituvchiga muvaffaqiyatli yuborildi.`
             });
         }
         
