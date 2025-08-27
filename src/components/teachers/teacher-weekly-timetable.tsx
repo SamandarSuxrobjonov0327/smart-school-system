@@ -151,8 +151,8 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                     Davomat olish uchun bugungi dars katakchasini bosing.
                 </CardDescription>
             </CardHeader>
-            <ScrollArea className="w-full whitespace-nowrap px-6 pb-6">
-                <Table className="border">
+            <CardContent>
+                <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead className="min-w-[120px]">Vaqt</TableHead>
@@ -202,7 +202,7 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                         ))}
                     </TableBody>
                 </Table>
-            </ScrollArea>
+            </CardContent>
         </Card>
     )
 }
