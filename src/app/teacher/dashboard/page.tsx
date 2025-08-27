@@ -1,16 +1,16 @@
 
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, collection, query, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Edit, Users, ArrowRight, Wallet, CalendarDays } from "lucide-react";
 import { isAfter, startOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, StudentGroup, TimetableEntry, Room, Student } from "@/lib/types";
+import type { Teacher, Class, Room, SalaryGrade } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TeacherWeeklyTimetable } from "@/components/teachers/teacher-weekly-timetable";
+import type { Lesson } from "@/components/teachers/teacher-weekly-timetable";
+import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 
 export default function TeacherDashboardPage() {
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
@@ -28,8 +30,12 @@ export default function TeacherDashboardPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [allClasses, setAllClasses] = useState<Class[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
-    const [isWeeklyTimetableVisible, setIsWeeklyTimetableVisible] = useState(false);
+    const [allTeachers, setAllTeachers] = useState<Teacher[]>([]);
+    const [allSalaryGrades, setAllSalaryGrades] = useState<SalaryGrade[]>([]);
     
+    // State for Attendance Sheet
+    const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+
     const router = useRouter();
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
@@ -47,10 +53,12 @@ export default function TeacherDashboardPage() {
             const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
             setTeacherData(teacher);
 
-            const [classesSnap, roomsSnap, studentsSnap] = await Promise.all([
+            const [classesSnap, roomsSnap, studentsSnap, teachersSnap, salaryGradesSnap] = await Promise.all([
                  getDocs(query(collection(db, "classes"))),
                  getDocs(collection(db, "rooms")),
-                 getDocs(collection(db, "students"))
+                 getDocs(collection(db, "students")),
+                 getDocs(collection(db, "teachers")),
+                 getDocs(collection(db, "salaryGrades"))
             ]);
             
             const allClassesData = classesSnap.docs.map(doc => ({id: doc.id, ...doc.data() as Class}));
@@ -64,6 +72,8 @@ export default function TeacherDashboardPage() {
             
             setAllClasses(allClassesData);
             setAllRooms(allRoomsData);
+            setAllTeachers(teachersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Teacher)));
+            setAllSalaryGrades(salaryGradesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalaryGrade)));
 
         } catch (error) {
             console.error("Error fetching user data:", error);
@@ -96,6 +106,18 @@ export default function TeacherDashboardPage() {
         });
         return () => unsubscribe();
     }, [fetchDashboardData, fetchSalary, router]);
+
+    const handleLessonClick = (lesson: Lesson) => {
+        setSelectedLesson(lesson);
+    };
+
+    const handleCloseAttendanceSheet = () => {
+        setSelectedLesson(null);
+        if (auth.currentUser) {
+            fetchSalary(auth.currentUser);
+        }
+    };
+
 
     return (
         <div className="flex flex-col gap-8">
@@ -140,29 +162,22 @@ export default function TeacherDashboardPage() {
                 </Card>
             )}
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Haftalik Dars Jadvali</CardTitle>
-                    <CardDescription>
-                        To'liq dars jadvalingizni ko'rish yoki yashirish.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Button 
-                        onClick={() => setIsWeeklyTimetableVisible(!isWeeklyTimetableVisible)}
-                        variant="outline"
-                    >
-                        <CalendarDays className="mr-2 h-4 w-4" />
-                        {isWeeklyTimetableVisible ? "Jadvalni yopish" : "Haftalik jadvalni ko'rish"}
-                    </Button>
-                </CardContent>
-            </Card>
             
-            {isWeeklyTimetableVisible && teacherData && (
+            {teacherData && (
                  <TeacherWeeklyTimetable
-                    teacherId={teacherData.id}
+                    teacher={teacherData}
                     allClasses={allClasses}
                     allRooms={allRooms}
+                    allTeachers={allTeachers}
+                    allSalaryGrades={allSalaryGrades}
+                    onLessonClick={handleLessonClick}
+                />
+            )}
+
+            {selectedLesson && (
+                 <AttendanceSheet
+                    lesson={selectedLesson}
+                    onClose={() => handleCloseAttendanceSheet()}
                 />
             )}
         </div>

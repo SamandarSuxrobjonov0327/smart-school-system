@@ -1,43 +1,89 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
+import { format, getDay } from 'date-fns';
+
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { TimetableEntry, Class, Room } from "@/lib/types";
+import type { TimetableEntry, Class, Room, Teacher, SalaryGrade, StudentGroup } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { capitalizeWords } from "@/lib/utils";
+import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { Home } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 
+export type Lesson = {
+    key: string;
+    startTime: string;
+    endTime: string;
+    subject: string;
+    classOrGroupName: string;
+    teacherRate: number;
+    period?: number;
+    classId?: string;
+    groupId?: string;
+    groupType?: 'major' | 'compulsory';
+    groupLessons?: StudentGroup['lessons'];
+};
+
+
 type TeacherWeeklyTimetableProps = {
-    teacherId: string;
+    teacher: Teacher;
     allClasses: Class[];
     allRooms: Room[];
+    allTeachers: Teacher[];
+    allSalaryGrades: SalaryGrade[];
+    onLessonClick: (lesson: Lesson) => void;
 }
 
 const timeSlots = [
-    "08:20 - 09:05", "09:15 - 10:00", "10:10 - 10:55", "11:05 - 11:50",
-    "12:50 - 13:35", "13:45 - 14:30", "14:40 - 15:25", "15:35 - 16:20"
+    "08:20", "09:15", "10:10", "11:05",
+    "12:50", "13:45", "14:40", "15:35"
 ];
-const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const timeSlotsEnd = [
+    "09:05", "10:00", "10:55", "11:50",
+    "13:35", "14:20", "15:25", "16:20"
+];
 
-export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: TeacherWeeklyTimetableProps) {
+const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+
+export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allTeachers, allSalaryGrades, onLessonClick }: TeacherWeeklyTimetableProps) {
     const { t } = useTranslation();
     const [regularTimetable, setRegularTimetable] = useState<TimetableEntry[]>([]);
+    const [groupTimetable, setGroupTimetable] = useState<StudentGroup[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    const todayIndex = getDay(new Date()); // Sunday is 0, Monday is 1
+    const todayName = dayMap[todayIndex];
+
+    const teacherRate = useMemo(() => {
+        const grade = allSalaryGrades.find(g => g.id === teacher.salaryGradeId);
+        return grade?.rate || 0;
+    }, [teacher.salaryGradeId, allSalaryGrades]);
 
     useEffect(() => {
         const fetchTimetable = async () => {
             setIsLoading(true);
             try {
-                const timetableQuery = query(collection(db, "timetables"), where("teacherId", "==", teacherId));
-                const timetableSnap = await getDocs(timetableQuery);
+                const timetableQuery = query(collection(db, "timetables"), where("teacherId", "==", teacher.id));
+                const groupQuery = query(collection(db, "studentGroups"), where("teacherId", "==", teacher.id));
+
+                const [timetableSnap, groupSnap] = await Promise.all([
+                    getDocs(timetableQuery),
+                    getDocs(groupQuery)
+                ]);
+                
                 const timetableData = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
                 setRegularTimetable(timetableData);
+                
+                const groupData = groupSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup));
+                setGroupTimetable(groupData);
+
             } catch (error) {
                 console.error("Error fetching weekly timetable for teacher:", error);
             } finally {
@@ -45,7 +91,7 @@ export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: Teac
             }
         };
         fetchTimetable();
-    }, [teacherId]);
+    }, [teacher.id]);
 
 
     const getRoomInfo = (roomId: string) => {
@@ -53,17 +99,21 @@ export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: Teac
         return room ? `${room.number} - ${room.name}` : null;
     }
     
-    const getLessonForSlot = (day: string, period: number) => {
+    const getLessonForSlot = (day: string, period: number): Lesson | null => {
         const regularLesson = regularTimetable.find(e => e.day === day && e.period === period);
         if (regularLesson) {
              const className = allClasses.find(c => c.id === regularLesson.classId)?.name || 'N/A';
-             const roomInfo = regularLesson.roomId ? getRoomInfo(regularLesson.roomId) : null;
              return {
-                 key: regularLesson.id,
-                 subject: regularLesson.subject,
-                 name: className,
-                 roomInfo
-             };
+                key: regularLesson.id,
+                startTime: timeSlots[period - 1],
+                endTime: timeSlotsEnd[period - 1],
+                subject: regularLesson.subject,
+                classOrGroupName: className,
+                teacherRate: teacherRate,
+                period: regularLesson.period,
+                classId: regularLesson.classId,
+                roomId: regularLesson.roomId
+             } as Lesson;
         }
         return null;
     }
@@ -85,9 +135,9 @@ export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: Teac
     return (
         <Card>
             <CardHeader>
-                <CardTitle>An'anaviy Haftalik Dars Jadvali</CardTitle>
+                <CardTitle>Haftalik Dars Jadvali</CardTitle>
                 <CardDescription>
-                    Sizning hafta davomidagi oddiy sinflardagi darslaringiz.
+                    Davomat olish uchun bugungi dars katakchasini bosing.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -96,7 +146,11 @@ export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: Teac
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="min-w-[120px]">Vaqt</TableHead>
-                                {days.map(day => <TableHead key={day} className="min-w-[170px]">{t(day.toLowerCase() as any)}</TableHead>)}
+                                {days.map(day => 
+                                <TableHead key={day} className={cn("min-w-[170px]", day === todayName && "bg-primary/10")}>
+                                    {t(day.toLowerCase() as any)}
+                                </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -104,20 +158,25 @@ export function TeacherWeeklyTimetable({ teacherId, allClasses, allRooms }: Teac
                                 <TableRow key={slot}>
                                     <TableCell className="font-medium">
                                         <div className="text-sm">{index + 1}-soat</div>
-                                        <div className="text-xs text-muted-foreground">{slot}</div>
+                                        <div className="text-xs text-muted-foreground">{slot} - {timeSlotsEnd[index]}</div>
                                     </TableCell>
                                     {days.map(day => {
                                         const lesson = getLessonForSlot(day, index + 1);
+                                        const isToday = day === todayName;
                                         return (
-                                            <TableCell key={day}>
+                                            <TableCell 
+                                                key={day} 
+                                                className={cn(isToday && "bg-primary/10", (isToday && lesson) && "cursor-pointer hover:bg-primary/20")}
+                                                onClick={() => (isToday && lesson) ? onLessonClick(lesson) : undefined}
+                                            >
                                                 {lesson ? (
                                                     <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1">
                                                         <p className="font-bold text-sm">{capitalizeWords(lesson.subject)}</p>
-                                                        <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.name)}</p>
-                                                        {lesson.roomInfo && (
+                                                        <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
+                                                        {lesson.roomId && (
                                                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                                                 <Home className="h-3 w-3"/>
-                                                                <span>{lesson.roomInfo}</span>
+                                                                <span>{getRoomInfo(lesson.roomId)}</span>
                                                             </div>
                                                         )}
                                                     </div>
