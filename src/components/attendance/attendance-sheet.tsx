@@ -30,7 +30,6 @@ type AttendanceSheetProps = {
     date: Date;
     activePeriod?: number; // Period is 1-based index
     teacherRate?: number;
-    onSalaryUpdate?: (salary: number) => void;
     onClose?: () => void;
     groupType?: 'major' | 'compulsory';
     groupLessons?: StudentGroup['lessons'];
@@ -50,7 +49,6 @@ export function AttendanceSheet({
     date, 
     activePeriod, 
     teacherRate = 0, 
-    onSalaryUpdate, 
     onClose,
     groupType,
     groupLessons = []
@@ -350,13 +348,6 @@ export function AttendanceSheet({
 
     }, [attendance, activePeriod, students, teacherRate, groupType, groupLessons, date, schoolSettings]);
 
-    useEffect(() => {
-        if (onSalaryUpdate) {
-            onSalaryUpdate(lessonSalary);
-        }
-    }, [lessonSalary, onSalaryUpdate]);
-
-
     if (isLoading) {
         return (
              <Table>
@@ -513,3 +504,4 @@ export function AttendanceSheet({
     );
 }
 
+    

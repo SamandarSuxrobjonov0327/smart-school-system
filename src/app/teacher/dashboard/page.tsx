@@ -56,7 +56,6 @@ export default function TeacherDashboardPage() {
     
     const [now, setNow] = useState<Date | null>(null);
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory', groupLessons?: StudentGroup['lessons'] } | null>(null);
-    const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
     const notifiedLessonsRef = useRef<string[]>([]);
@@ -74,7 +73,6 @@ export default function TeacherDashboardPage() {
 
     const handleCloseAttendanceSheet = () => {
         setSelectedAttendance(null);
-        setLiveLessonSalary(0); 
     };
 
     useEffect(() => {
@@ -344,8 +342,6 @@ export default function TeacherDashboardPage() {
             </div>
         )
     }
-
-    const totalDisplayedSalary = currentMonthSalary + liveLessonSalary;
     
     const highSchoolTimetable = studentGroups.flatMap(group =>
         (group.lessons || []).map(lesson => ({
@@ -399,7 +395,7 @@ export default function TeacherDashboardPage() {
                             </div>
                             <div>
                                 <p className="text-sm text-muted-foreground">Hisoblangan</p>
-                                <p className="text-2xl font-bold">{totalDisplayedSalary.toLocaleString('uz-UZ')} so'm</p>
+                                <p className="text-2xl font-bold">{currentMonthSalary.toLocaleString('uz-UZ')} so'm</p>
                             </div>
                         </div>
                     </CardContent>
@@ -628,7 +624,6 @@ export default function TeacherDashboardPage() {
                             date={selectedAttendance.date}
                             activePeriod={selectedAttendance.period}
                             teacherRate={teacherRate}
-                            onSalaryUpdate={setLiveLessonSalary}
                             onClose={handleCloseAttendanceSheet}
                             groupType={selectedAttendance.groupType}
                             groupLessons={selectedAttendance.groupLessons}
@@ -640,3 +635,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
