@@ -38,6 +38,16 @@ export default function TeacherDashboardPage() {
     const [attendedLessons, setAttendedLessons] = useState<Set<string>>(new Set());
 
     const router = useRouter();
+    
+    const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
+         const monthStart = startOfMonth(new Date());
+         const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
+         const totalSalary = salarySnap.docs
+             .map(doc => doc.data())
+             .filter(transaction => isAfter(new Date(transaction.date), monthStart))
+             .reduce((sum, transaction) => sum + transaction.amount, 0);
+         setMonthlySalary(totalSalary);
+    }, []);
 
     const fetchDashboardData = useCallback(async (currentUser: FirebaseUser) => {
         setIsLoading(true);
@@ -86,16 +96,6 @@ export default function TeacherDashboardPage() {
         }
     }, [router]);
     
-    const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
-         const monthStart = startOfMonth(new Date());
-         const salarySnap = await getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
-         const totalSalary = salarySnap.docs
-             .map(doc => doc.data())
-             .filter(transaction => isAfter(new Date(transaction.date), monthStart))
-             .reduce((sum, transaction) => sum + transaction.amount, 0);
-         setMonthlySalary(totalSalary);
-    }, []);
-
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
@@ -112,17 +112,16 @@ export default function TeacherDashboardPage() {
         setSelectedLesson(lesson);
     };
 
-    const handleAttendanceSaved = (lessonKey: string) => {
+    const handleAttendanceSaved = useCallback((lessonKey: string) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
-        // Refetch salary after saving attendance
         if(auth.currentUser) {
             fetchSalary(auth.currentUser);
         }
-    };
+    }, [fetchSalary]);
     
-    const handleCloseAttendanceSheet = () => {
+    const handleCloseAttendanceSheet = useCallback(() => {
         setSelectedLesson(null);
-    }
+    }, []);
 
 
     return (
