@@ -10,7 +10,7 @@ import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet
 import { format, startOfMonth, getDay, isAfter, isBefore, set, parse, endOfMonth, eachDayOfInterval } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings } from "@/lib/types";
+import type { Teacher, Class, StudentGroup, TimetableEntry, SalaryGrade, Student, SchoolSettings, Room } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,9 +19,10 @@ import { BirthdayNotification } from "@/components/dashboard/birthday-notificati
 import { Button } from "@/components/ui/button";
 import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
 import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { createNotification } from "@/ai/flows/create-notification";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { TeacherWeeklyTimetable } from "@/components/teachers/teacher-weekly-timetable";
 
 type Lesson = {
     key: string;
@@ -53,6 +54,10 @@ export default function TeacherDashboardPage() {
     const [selectedAttendance, setSelectedAttendance] = useState<(Lesson & { date: Date }) | null>(null);
     const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const [studentCounts, setStudentCounts] = useState<{ [key: string]: number }>({});
+    const [weeklyTimetable, setWeeklyTimetable] = useState<TimetableEntry[]>([]);
+    const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
+    const [allClasses, setAllClasses] = useState<Class[]>([]);
+    const [allRooms, setAllRooms] = useState<Room[]>([]);
     const router = useRouter();
 
     const calculateLessonSalary = useCallback((lesson: Lesson, studentCount: number): number => {
@@ -107,31 +112,41 @@ export default function TeacherDashboardPage() {
             const dayName = dayMap[getDay(today)];
             
             const [
-                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, salaryTransactionsSnap, studentsSnap, settingsSnap
+                classesSnap, groupsSnap, timetableSnap, attendanceSnap, salaryGradesSnap, classesForSupervisionSnap, salaryTransactionsSnap, studentsSnap, settingsSnap, roomsSnap
             ] = await Promise.all([
                 getDocs(collection(db, "classes")),
                 getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", currentUser.uid))),
-                getDocs(query(collection(db, "timetables"), where("teacherId", "==", currentUser.uid), where("day", "==", dayName))),
+                getDocs(query(collection(db, "timetables"), where("teacherId", "==", currentUser.uid))),
                 getDocs(query(collection(db, "attendance"), where("updatedBy", "==", currentUser.uid), where("date", "==", todayStr))),
                 getDocs(collection(db, "salaryGrades")),
                 getDocs(query(collection(db, "classes"), where("teacherId", "==", currentUser.uid))),
                 getDocs(query(collection(db, "transactions"), where("studentId", "==", `manual_salary_${currentUser.uid}`))),
                 getDocs(collection(db, "students")),
                 getDoc(doc(db, "schoolSettings", "main")),
+                getDocs(collection(db, "rooms")),
             ]);
 
-            const allClasses = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
+            const allClassesData = classesSnap.docs.map(d => ({id: d.id, ...d.data()} as Class));
             const salaryGrades = salaryGradesSnap.docs.map(d => ({id: d.id, ...d.data()} as SalaryGrade));
             const allStudents = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student));
             const currentSchoolSettings = settingsSnap.exists() ? settingsSnap.data() as SchoolSettings : null;
+            const roomsData = roomsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Room));
+            
+            setAllClasses(allClassesData);
+            setAllRooms(roomsData);
             setSchoolSettings(currentSchoolSettings);
             
+            const teacherTimetable = timetableSnap.docs.map(d => ({id: d.id, ...d.data()} as TimetableEntry));
+            const teacherGroupData = groupsSnap.docs.map(d => ({id: d.id, ...d.data()} as StudentGroup));
+            setWeeklyTimetable(teacherTimetable);
+            setTeacherGroups(teacherGroupData);
+
             const counts: { [key: string]: number } = {};
-            allClasses.forEach(c => {
+            allClassesData.forEach(c => {
                 counts[c.id] = allStudents.filter(s => s.classId === c.id).length;
             });
-            groupsSnap.docs.forEach(d => {
-                counts[d.id] = (d.data().studentIds || []).length;
+            teacherGroupData.forEach(g => {
+                counts[g.id] = (g.studentIds || []).length;
             });
             setStudentCounts(counts);
 
@@ -144,9 +159,8 @@ export default function TeacherDashboardPage() {
             }
 
             const todayLessons: Lesson[] = [];
-            timetableSnap.forEach(doc => {
-                const entry = doc.data() as TimetableEntry;
-                const lessonClass = allClasses.find(c => c.id === entry.classId);
+            teacherTimetable.filter(entry => entry.day === dayName).forEach(entry => {
+                const lessonClass = allClassesData.find(c => c.id === entry.classId);
                 if (lessonClass) {
                     const startTime = timeSlots[entry.period - 1];
                     const [hour, minute] = startTime.split(':').map(Number);
@@ -159,8 +173,7 @@ export default function TeacherDashboardPage() {
                 }
             });
 
-            groupsSnap.forEach(doc => {
-                const group = doc.data() as StudentGroup;
+            teacherGroupData.forEach(group => {
                 (group.lessons || []).filter(l => l.day === dayName).forEach(lesson => {
                     todayLessons.push({
                         key: `${group.id}_1`, startTime: lesson.startTime, endTime: lesson.endTime, subject: group.subject,
@@ -383,6 +396,13 @@ export default function TeacherDashboardPage() {
                     )}
                 </CardContent>
             </Card>
+
+            <TeacherWeeklyTimetable
+                regularTimetable={weeklyTimetable}
+                groupTimetable={teacherGroups}
+                allClasses={allClasses}
+                allRooms={allRooms}
+            />
 
             {missedLessons.length > 0 && (
                  <Card className="border-destructive">
