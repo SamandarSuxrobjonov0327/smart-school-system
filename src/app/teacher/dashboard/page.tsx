@@ -55,7 +55,7 @@ export default function TeacherDashboardPage() {
     const [teacherRate, setTeacherRate] = useState(0);
     
     const [now, setNow] = useState<Date | null>(null);
-    const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory' } | null>(null);
+    const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory', groupLessons?: StudentGroup['lessons'] } | null>(null);
     const [liveLessonSalary, setLiveLessonSalary] = useState(0);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
@@ -296,13 +296,16 @@ export default function TeacherDashboardPage() {
     };
 
     const handleHighSchoolLessonClick = (lesson: any, isActive: boolean) => {
-        // Test uchun vaqtinchalik ochirildi: if (isActive)
-        setSelectedAttendance({ 
-            groupId: lesson.groupId, 
-            date: new Date(), 
-            period: 1, // Period is dummy here, but required
-            groupType: lesson.groupType
-        });
+        const group = studentGroups.find(g => g.id === lesson.groupId);
+        if (isActive) {
+            setSelectedAttendance({ 
+                groupId: lesson.groupId, 
+                date: new Date(), 
+                period: 1, // Period is dummy here, but required
+                groupType: lesson.groupType,
+                groupLessons: group?.lessons
+            });
+        }
     };
     
      const totalMissedSalary = missedLessons
@@ -628,7 +631,7 @@ export default function TeacherDashboardPage() {
                             onSalaryUpdate={setLiveLessonSalary}
                             onClose={handleCloseAttendanceSheet}
                             groupType={selectedAttendance.groupType}
-                            groupLessons={studentGroups.find(g => g.id === selectedAttendance.groupId)?.lessons}
+                            groupLessons={selectedAttendance.groupLessons}
                          />
                     </CardContent>
                 </Card>
