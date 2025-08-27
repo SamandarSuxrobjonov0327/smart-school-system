@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useRef } from "react";
@@ -77,7 +76,7 @@ export default function TeacherDashboardPage() {
 
     useEffect(() => {
         setNow(new Date());
-        const timer = setInterval(() => setNow(new Date()), 60000); 
+        const timer = setInterval(() => setNow(new Date()), 60000);
 
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             setUser(currentUser);
@@ -130,7 +129,7 @@ export default function TeacherDashboardPage() {
                         const rate = teacherGrade?.rate || 0;
                         setTeacherRate(rate);
 
-                        if (rate > 0 && teacherTimetable.length > 0) {
+                        if (rate > 0 && (teacherTimetable.length > 0 || groupsSnap.docs.length > 0)) {
                              const attendanceQuery = query(
                                 collection(db, "attendance"), 
                                 where("date", ">=", format(startDate, 'yyyy-MM-dd')),
@@ -635,7 +634,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    
-
-    

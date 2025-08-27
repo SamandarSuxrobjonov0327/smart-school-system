@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -503,7 +502,3 @@ export function AttendanceSheet({
         </div>
     );
 }
-
-    
-
-    
