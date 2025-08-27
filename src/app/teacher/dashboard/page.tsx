@@ -1,9 +1,11 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
+import { Edit } from "lucide-react";
 
 import { db, auth } from "@/lib/firebase";
 import type { Teacher } from "@/lib/types";
@@ -12,34 +14,39 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { capitalizeWords } from "@/lib/utils";
 import { BirthdayNotification } from "@/components/dashboard/birthday-notification";
+import { Button } from "@/components/ui/button";
+import { EditMyProfileDialog } from "@/components/teachers/edit-my-profile-dialog";
+
 
 export default function TeacherDashboardPage() {
     const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
 
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                try {
-                    const teacherDocRef = doc(db, "teachers", currentUser.uid);
-                    const teacherDocSnap = await getDoc(teacherDocRef);
+    const fetchTeacherData = useCallback(async (currentUser: FirebaseUser) => {
+        try {
+            const teacherDocRef = doc(db, "teachers", currentUser.uid);
+            const teacherDocSnap = await getDoc(teacherDocRef);
 
-                    if (teacherDocSnap.exists()) {
-                        setTeacherData({ id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher);
-                    } else {
-                        // If user is not found in teachers collection, maybe they are admin
-                         if (currentUser.email !== 'samandarsuhrobjonov@gmail.com') {
-                            // Redirect non-teacher, non-admin users away
-                            router.push('/login');
-                         }
-                    }
-                } catch (error) {
-                    console.error("Error fetching user data:", error);
+            if (teacherDocSnap.exists()) {
+                setTeacherData({ id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher);
+            } else {
+                 if (currentUser.email !== 'samandarsuhrobjonov@gmail.com') {
                     router.push('/login');
-                } finally {
-                    setIsLoading(false);
-                }
+                 }
+            }
+        } catch (error) {
+            console.error("Error fetching user data:", error);
+            router.push('/login');
+        } finally {
+            setIsLoading(false);
+        }
+    }, [router]);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            if (currentUser) {
+                fetchTeacherData(currentUser);
             } else {
                 router.push('/login');
                 setIsLoading(false);
@@ -47,7 +54,13 @@ export default function TeacherDashboardPage() {
         });
 
         return () => unsubscribe();
-    }, [router]);
+    }, [fetchTeacherData, router]);
+
+    const handleProfileUpdate = () => {
+        if(auth.currentUser) {
+            fetchTeacherData(auth.currentUser);
+        }
+    }
 
     if (isLoading) {
         return (
@@ -82,7 +95,14 @@ export default function TeacherDashboardPage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`} />
+            <PageHeader title={`Xush kelibsiz, ${capitalizeWords(teacherData.firstName)}!`}>
+                 <EditMyProfileDialog teacher={teacherData} onProfileUpdated={handleProfileUpdate}>
+                    <Button>
+                        <Edit className="mr-2 h-4 w-4" />
+                        Profilni tahrirlash
+                    </Button>
+                </EditMyProfileDialog>
+            </PageHeader>
             <BirthdayNotification />
             
             <Card>
