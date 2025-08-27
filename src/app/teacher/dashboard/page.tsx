@@ -6,7 +6,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import Link from "next/link";
 import { Banknote, BookOpen, Edit, Home, School, User as UserIcon, Users, XCircle, AlertTriangle, CheckCircle, ChevronDown, Group } from "lucide-react";
-import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow, setHours, setMinutes } from 'date-fns';
+import { startOfMonth, endOfMonth, format, getDay, eachDayOfInterval, isBefore, isEqual, parse, formatDistanceToNow, setHours, setMinutes, addMinutes } from 'date-fns';
 import { uz } from 'date-fns/locale';
 
 import { db, auth } from "@/lib/firebase";
@@ -38,6 +38,8 @@ const timeSlots = [
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const LESSON_DURATION_MINUTES = 45;
+
 
 type MissedLessonWithStatus = TimetableEntry & { date: Date; exceptionGranted: boolean; potentialSalary: number; };
 
@@ -54,7 +56,7 @@ export default function TeacherDashboardPage() {
     const [currentMonthSalary, setCurrentMonthSalary] = useState(0);
     const [teacherRate, setTeacherRate] = useState(0);
     
-    const [now, setNow] = useState<Date | null>(null);
+    const [now, setNow] = useState<Date>(new Date());
     const [selectedAttendance, setSelectedAttendance] = useState<{ classId?: string; groupId?: string, date: Date; period: number, groupType?: 'major' | 'compulsory', groupLessons?: StudentGroup['lessons'] } | null>(null);
     const [missedLessons, setMissedLessons] = useState<MissedLessonWithStatus[]>([]);
     
@@ -62,9 +64,10 @@ export default function TeacherDashboardPage() {
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 60000);
-
-        const fetchTeacherData = async () => {
-            if (!auth.currentUser) {
+        
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            setUser(currentUser);
+            if (!currentUser) {
                 setIsLoading(false);
                 setTeacherData(null);
                 return;
@@ -72,7 +75,7 @@ export default function TeacherDashboardPage() {
 
             setIsLoading(true);
             try {
-                const teacherDocRef = doc(db, "teachers", auth.currentUser.uid);
+                const teacherDocRef = doc(db, "teachers", currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
                      const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
@@ -142,10 +145,13 @@ export default function TeacherDashboardPage() {
                                 const attendanceRecordKey = `${lesson.classId}_${dateString}`;
                                 const attendanceRecord = attendanceByDate[attendanceRecordKey];
                                 const wasSaved = attendanceRecord?.saveCounts?.[lesson.period];
+                                
                                 const lessonTime = timeSlots[lesson.period - 1];
                                 const [hour, minute] = lessonTime.split(':').map(Number);
-                                const lessonDateTime = new Date(day);
-                                lessonDateTime.setHours(hour, minute, 0, 0);
+                                const lessonStartDateTime = new Date(day);
+                                lessonStartDateTime.setHours(hour, minute, 0, 0);
+                                const lessonEndDateTime = addMinutes(lessonStartDateTime, LESSON_DURATION_MINUTES);
+
 
                                 if(wasSaved) {
                                     const studentIds = Object.keys(attendanceRecord.records);
@@ -157,11 +163,8 @@ export default function TeacherDashboardPage() {
                                         }
                                     }
                                     totalSalary += presentStudentCount * rate;
-                                } else if (isBefore(new Date(), lessonDateTime) && isBefore(lessonDateTime, endOfMonth(new Date()))) {
-                                    // This lesson is in the future this month, do nothing.
-                                }
-                                else if (isBefore(new Date(), lessonDateTime)) {
-                                    // This is a future lesson.
+                                } else if (isBefore(new Date(), lessonEndDateTime)) {
+                                    // Lesson is not over yet. Do nothing.
                                 }
                                 else { // Lesson is in the past and was not saved
                                     const adminException = transactionsSnap.docs.some(tDoc => {
@@ -219,11 +222,6 @@ export default function TeacherDashboardPage() {
             } finally {
                 setIsLoading(false);
             }
-        };
-        
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            setUser(currentUser);
-            fetchTeacherData();
         });
 
         return () => {
@@ -254,8 +252,7 @@ export default function TeacherDashboardPage() {
         const lessonStartTime = new Date(now);
         lessonStartTime.setHours(startHour, startMinute, 0, 0);
     
-        const lessonEndTime = new Date(lessonStartTime);
-        lessonEndTime.setMinutes(lessonStartTime.getMinutes() + 45); 
+        const lessonEndTime = addMinutes(lessonStartTime, LESSON_DURATION_MINUTES); 
     
         return now >= lessonStartTime && now < lessonEndTime;
     };
