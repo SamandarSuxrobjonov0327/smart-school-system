@@ -39,15 +39,17 @@ type TakeAttendanceButtonProps = {
 
 export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAttendanceSaved }: TakeAttendanceButtonProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    // Create a stable date object for the current render.
+    // This prevents creating a new Date() object on every render.
+    const [now] = useState(new Date());
     
     const isCurrent = useMemo(() => {
-        const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const [endHour, endMinute] = lesson.endTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute, seconds: 0, milliseconds: 0 });
         const endTime = set(now, { hours: endHour, minutes: endMinute, seconds: 0, milliseconds: 0 });
         return isAfter(now, startTime) && isBefore(now, endTime);
-    }, [lesson.startTime, lesson.endTime]);
+    }, [lesson.startTime, lesson.endTime, now]);
 
     const isAttended = useMemo(() => attendedLessons.has(lesson.key), [attendedLessons, lesson.key]);
 
@@ -123,14 +125,14 @@ export function TakeAttendanceButton({ lesson, isMissed, attendedLessons, onAtte
                      <DialogHeader>
                         <DialogTitle>Davomat olish: {capitalizeWords(lesson.subject)} ({capitalizeWords(lesson.classOrGroupName)})</DialogTitle>
                         <DialogDescription>
-                            {format(new Date(), 'dd MMMM yyyy')} uchun davomat varaqasi.
+                            {format(now, 'dd MMMM yyyy')} uchun davomat varaqasi.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="p-0 pt-4">
                         <AttendanceSheet 
                             classId={lesson.classId}
                             groupId={lesson.groupId}
-                            date={new Date()}
+                            date={now}
                             activePeriod={lesson.classId ? lesson.period : 1}
                             teacherRate={lesson.teacherRate}
                             onClose={handleCloseDialog}
