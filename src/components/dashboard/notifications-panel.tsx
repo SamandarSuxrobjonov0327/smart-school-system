@@ -76,7 +76,6 @@ export function NotificationsPanel() {
                 createdAt: doc.data().createdAt?.toDate() || new Date()
             } as Notification));
             
-            // Sorting is now handled by the query's orderBy
             setNotifications(fetchedNotifications);
             setIsLoading(false);
         }, (error) => {
@@ -205,7 +204,7 @@ export function NotificationsPanel() {
                             <p className="font-semibold">{notification.title}</p>
                             <p className="text-muted-foreground">{notification.description}</p>
                             <p className="text-xs text-muted-foreground">
-                                {formatDistanceToNow(new Date(notification.createdAt as string), { addSuffix: true, locale: locales[locale] })}
+                                {formatDistanceToNow(new Date(notification.createdAt as any), { addSuffix: true, locale: locales[locale] })}
                             </p>
                             </div>
                             {!notification.read && (
