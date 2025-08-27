@@ -14,7 +14,8 @@ import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { Home, CheckCircle } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
-import type { Lesson } from "./teacher-weekly-timetable";
+import { TakeAttendanceButton } from "./take-attendance-button";
+
 
 export type Lesson = {
     key: string;
@@ -40,7 +41,7 @@ type TeacherWeeklyTimetableProps = {
     allClasses: (Class & { studentCount: number })[];
     allRooms: Room[];
     allSalaryGrades: SalaryGrade[];
-    onLessonClick: (lesson: Lesson) => void;
+    onLessonClick: (lesson: Lesson, isMissed: boolean) => void;
     attendedLessons: Set<string>;
 }
 
@@ -50,7 +51,7 @@ const timeSlots = [
 ];
 const timeSlotsEnd = [
     "09:05", "10:00", "10:55", "11:50",
-    "13:35", "14:20", "15:25", "16:20"
+    "13:35", "14:30", "15:25", "16:20"
 ];
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -177,21 +178,14 @@ export function TeacherWeeklyTimetable({ teacher, allClasses, allRooms, allSalar
                                     return (
                                         <TableCell 
                                             key={day} 
-                                            className={cn("p-2", isCurrentDay && "bg-primary/10", (isCurrentDay && lesson) && "cursor-pointer hover:bg-primary/20")}
-                                            onClick={() => (isCurrentDay && lesson) ? onLessonClick(lesson) : undefined}
+                                            className={cn("p-2", isCurrentDay && "bg-primary/10")}
                                         >
                                             {lesson ? (
-                                                <div className="p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative min-h-[70px]">
-                                                    {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
-                                                    <p className="font-bold text-sm whitespace-normal">{capitalizeWords(lesson.subject)}</p>
-                                                    <p className="text-xs text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
-                                                    {lesson.roomId && (
-                                                        <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
-                                                            <Home className="h-3 w-3"/>
-                                                            <span>{getRoomInfo(lesson.roomId)}</span>
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                <TakeAttendanceButton 
+                                                    lesson={lesson} 
+                                                    isAttended={isAttended} 
+                                                    onTakeAttendance={(isMissed) => onLessonClick(lesson, isMissed)}
+                                                />
                                             ) : (
                                                 <div className="p-2 text-center text-muted-foreground">-</div>
                                             )}

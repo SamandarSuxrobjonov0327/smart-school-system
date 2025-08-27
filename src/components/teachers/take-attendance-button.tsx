@@ -1,38 +1,30 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { isAfter, isBefore, set } from 'date-fns';
 import { BookOpen, CheckCircle, AlertTriangle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn, capitalizeWords } from "@/lib/utils";
-import type { StudentGroup } from "@/lib/types";
+import type { Lesson } from "./teacher-weekly-timetable";
 
-export type Lesson = {
-    key: string;
-    startTime: string;
-    endTime?: string; // Optional for regular lessons
-    period?: number; // Optional for group lessons
-    subject: string;
-    classOrGroupName: string;
-    classId?: string;
-    groupId?: string;
-    teacherRate: number;
-    groupType?: 'major' | 'compulsory';
-    groupLessons?: StudentGroup['lessons'];
-};
 
 type TakeAttendanceButtonProps = {
     lesson: Lesson;
     isAttended: boolean;
-    onTakeAttendance: () => void;
+    onTakeAttendance: (isMissed: boolean) => void;
 };
 
 const lessonDurationMinutes = 45;
 
 export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: TakeAttendanceButtonProps) {
-    const now = new Date();
+    const [now, setNow] = useState(new Date());
+
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 60000); // Update time every minute
+        return () => clearInterval(timer);
+    }, []);
     
     const { startTime, endTime, isCurrent, isMissed } = useMemo(() => {
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
@@ -60,15 +52,15 @@ export function TakeAttendanceButton({ lesson, isAttended, onTakeAttendance }: T
     return (
         <Button
             variant={isCurrent ? "default" : isAttended ? "outline" : "secondary"}
-            className={cn("h-auto p-4 text-left flex flex-col items-start justify-start relative",
+            className={cn("h-auto p-4 text-left flex flex-col items-start justify-start relative w-full",
                 isMissed && "border-destructive hover:bg-destructive/10"
             )}
-            onClick={onTakeAttendance}
+            onClick={() => onTakeAttendance(isMissed)}
             disabled={!isCurrent && !isMissed}
         >
             {isAttended && <div className="absolute top-2 right-2 p-1 bg-green-500 rounded-full text-white"><CheckCircle className="h-4 w-4" /></div>}
             {isMissed && !isAttended && <div className="absolute top-2 right-2 p-1 bg-destructive rounded-full text-white"><AlertTriangle className="h-4 w-4" /></div>}
-            <p className="text-xs text-muted-foreground">{lesson.startTime} - {endTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>
+            <p className="text-xs text-muted-foreground">{lesson.startTime} - {lesson.endTime}</p>
             <p className="font-bold text-lg">{capitalizeWords(lesson.subject)}</p>
             <div className="flex items-center gap-2 mt-1">
                 <BookOpen className="h-4 w-4" />

@@ -14,6 +14,7 @@ import { capitalizeWords, cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import { Home, CheckCircle } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
+import { TakeAttendanceButton } from "./take-attendance-button";
 import type { Lesson } from "./teacher-weekly-timetable";
 
 const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
@@ -23,7 +24,7 @@ type TeacherGroupTimetableProps = {
     groups: StudentGroup[];
     allRooms: Room[];
     allSalaryGrades: SalaryGrade[];
-    onLessonClick: (lesson: Lesson) => void;
+    onLessonClick: (lesson: Lesson, isMissed: boolean) => void;
     attendedLessons: Set<string>;
 }
 
@@ -97,12 +98,6 @@ export function TeacherGroupTimetable({ teacher, groups, allRooms, allSalaryGrad
         return studentCount * teacherRate;
     };
 
-
-    const getRoomInfo = (roomId: string) => {
-        const room = allRooms.find(r => r.id === roomId);
-        return room ? `${room.number} - ${room.name}` : null;
-    }
-    
     const allLessonsByDay = useMemo(() => {
         const lessons: Record<string, Lesson[]> = {};
         days.forEach(day => {
@@ -165,24 +160,12 @@ export function TeacherGroupTimetable({ teacher, groups, allRooms, allSalaryGrad
                                         const isAttended = attendedLessons.has(lesson.key);
                                         const isCurrentDay = day === todayName;
                                         return (
-                                            <div 
+                                           <TakeAttendanceButton 
                                                 key={lesson.key}
-                                                className={cn("p-2 rounded-lg bg-secondary text-secondary-foreground space-y-1 relative min-h-[70px]", 
-                                                            isCurrentDay && "cursor-pointer hover:bg-primary/20"
-                                                )}
-                                                onClick={() => isCurrentDay ? onLessonClick(lesson) : undefined}
-                                            >
-                                                 {isAttended && <div className="absolute top-1 right-1 p-0.5 bg-green-500 rounded-full text-white"><CheckCircle className="h-3 w-3" /></div>}
-                                                <p className="text-xs text-muted-foreground">{lesson.startTime} - {lesson.endTime}</p>
-                                                <p className="font-bold text-sm whitespace-normal">{capitalizeWords(lesson.subject)}</p>
-                                                <p className="text-xs font-medium text-muted-foreground">{capitalizeWords(lesson.classOrGroupName)}</p>
-                                                 {lesson.roomId && (
-                                                    <div className="flex items-center gap-1 text-xs text-muted-foreground pt-1">
-                                                        <Home className="h-3 w-3"/>
-                                                        <span>{getRoomInfo(lesson.roomId)}</span>
-                                                    </div>
-                                                )}
-                                            </div>
+                                                lesson={lesson} 
+                                                isAttended={isAttended} 
+                                                onTakeAttendance={(isMissed) => onLessonClick(lesson, isMissed)}
+                                            />
                                         )
                                     })
                                 ) : (

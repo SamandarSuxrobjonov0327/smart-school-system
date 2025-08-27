@@ -49,18 +49,18 @@ const attendanceReasoningPrompt = ai.definePrompt({
   output: {schema: AttendanceReasoningOutputSchema},
   prompt: `You are an AI assistant helping school administrators identify potentially abusive or edge-case attendance records.
 
-  A teacher has marked a student absent with the following details:
+  An event has occurred related to attendance with the following details:
 
   - Teacher ID: {{{teacherId}}}
   - Student ID: {{{studentId}}}
   - Lesson Time: {{{lessonTime}}}
-  - Absence Reason: {{{absenceReason}}}
+  - Reason/Event: {{{absenceReason}}}
 
-  Your task is to determine if the provided absence reason warrants flagging the record for administrator review.
+  Your task is to determine if this event warrants flagging for administrator review.
 
-  Consider these factors:
-  - Is the absence reason plausible given the context of a normal school day?
-  - Could the absence reason indicate a system error, misunderstanding, or potential abuse of the attendance system?
+  Key condition for flagging: The reason 'Teacher not present' is a critical event that MUST be flagged for review because it means the teacher missed their chance to take attendance.
+
+  Analyze the 'Reason/Event' field. If it is 'Teacher not present', you MUST set 'flagForReview' to true. For other reasons, you can use your judgment, but 'Teacher not present' is a mandatory flag.
 
   Respond with a JSON object indicating whether the record should be flagged for review and the reasoning behind your decision. You MUST respond with valid JSON and MUST NOT include any text outside of the JSON.`,
 });
