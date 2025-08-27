@@ -318,14 +318,15 @@ export function AttendanceSheet({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-xl">
+            <DialogContent className="max-w-xl flex flex-col max-h-[90vh]">
                 <DialogHeader>
                     <DialogTitle>Davomat olish: {capitalizeWords(lesson?.subject || '')} ({capitalizeWords(lesson?.classOrGroupName || '')})</DialogTitle>
                     <DialogDescription>
                         {format(date, 'dd MMMM yyyy')} uchun davomat varaqasi.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="p-0 pt-4">
+                
+                <div className="flex-grow overflow-y-auto pr-2">
                     {isLoading ? (
                          <Table>
                             <TableHeader>
@@ -339,7 +340,7 @@ export function AttendanceSheet({
                             <TableBody>
                                 {Array.from({ length: 5 }).map((_, i) => (
                                     <TableRow key={i}>
-                                        <TableCell><Skeleton className="h-10 w-48" /></TableCell>
+                                        <TableCell><Skeleton className="h-10 w-full" /></TableCell>
                                         {periodsToRender.map((j) => (
                                             <TableCell key={j}><Skeleton className="h-10 w-24" /></TableCell>
                                         ))}
@@ -358,79 +359,78 @@ export function AttendanceSheet({
                                     </AlertDescription>
                                 </Alert>
                             )}
-                            <ScrollArea className="w-full">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="w-[250px]">O'quvchi</TableHead>
-                                            {periodsToRender.map((i) => (
-                                                <TableHead key={i}>{getColumnHeader(i)}</TableHead>
-                                            ))}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {students.length > 0 ? (
-                                            students.map(student => {
-                                                const isInactive = student.status === 'inactive';
-                                                return (
-                                                <TableRow key={student.id} className={cn(isInactive && 'bg-red-100/50 dark:bg-red-900/20 opacity-60')}>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-3">
-                                                            <Avatar className="w-8 h-8">
-                                                                <AvatarImage src={student.avatarUrl} alt={student.firstName} />
-                                                                <AvatarFallback>{capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}</AvatarFallback>
-                                                            </Avatar>
-                                                            <div className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</div>
-                                                        </div>
-                                                    </TableCell>
-                                                    {periodsToRender.map((i) => (
-                                                        <TableCell key={i}>
-                                                            <RadioGroup
-                                                                value={attendance[student.id]?.[i] || 'present'}
-                                                                onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
-                                                                className="flex justify-center gap-2"
-                                                                disabled={!isEditable(i, student.status)}
-                                                            >
-                                                                <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
-                                                                <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
-                                                                <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
-                                                            </RadioGroup>
-                                                        </TableCell>
-                                                    ))}
-                                                </TableRow>
-                                                )
-                                            })
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
-                                                    Ushbu guruhda o'quvchilar topilmadi.
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[250px]">O'quvchi</TableHead>
+                                        {periodsToRender.map((i) => (
+                                            <TableHead key={i}>{getColumnHeader(i)}</TableHead>
+                                        ))}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {students.length > 0 ? (
+                                        students.map(student => {
+                                            const isInactive = student.status === 'inactive';
+                                            return (
+                                            <TableRow key={student.id} className={cn(isInactive && 'bg-red-100/50 dark:bg-red-900/20 opacity-60')}>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-3">
+                                                        <Avatar className="w-8 h-8">
+                                                            <AvatarImage src={student.avatarUrl} alt={student.firstName} />
+                                                            <AvatarFallback>{capitalizeWords(student.firstName)?.charAt(0)}{capitalizeWords(student.lastName)?.charAt(0)}</AvatarFallback>
+                                                        </Avatar>
+                                                        <div className="font-medium">{capitalizeWords(student.firstName)} {capitalizeWords(student.lastName)}</div>
+                                                    </div>
                                                 </TableCell>
+                                                {periodsToRender.map((i) => (
+                                                    <TableCell key={i}>
+                                                        <RadioGroup
+                                                            value={attendance[student.id]?.[i] || 'present'}
+                                                            onValueChange={(value) => handleStatusChange(student.id, i, value as AttendanceStatus)}
+                                                            className="flex justify-center gap-2"
+                                                            disabled={!isEditable(i, student.status)}
+                                                        >
+                                                            <RadioGroupItem value="present" id={`p-${student.id}-${i}`} className="text-green-500 border-green-500" />
+                                                            <RadioGroupItem value="absent" id={`a-${student.id}-${i}`} className="text-red-500 border-red-500" />
+                                                            <RadioGroupItem value="late" id={`l-${student.id}-${i}`} className="text-yellow-500 border-yellow-500"/>
+                                                        </RadioGroup>
+                                                    </TableCell>
+                                                ))}
                                             </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </ScrollArea>
-                            <div className="flex justify-between items-center mt-6">
-                                <div className="flex items-center gap-6 pl-4">
-                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div><span className="text-sm text-muted-foreground">{t('status_present')}</span></div>
-                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div><span className="text-sm text-muted-foreground">{t('status_absent')}</span></div>
-                                    <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    {activePeriod && teacherRate > 0 && (
-                                        <div className="text-right">
-                                            <p className="text-sm text-muted-foreground">Ushbu dars uchun hisoblangan ish haqi</p>
-                                            <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
-                                        </div>
+                                            )
+                                        })
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={periodsToRender.length + 1} className="h-24 text-center text-muted-foreground">
+                                                Ushbu guruhda o'quvchilar topilmadi.
+                                            </TableCell>
+                                        </TableRow>
                                     )}
-                                    {isEditable(activePeriod ? activePeriod -1 : undefined) && (
-                                        <Button onClick={handleSaveAttendance} disabled={isSubmitting}>{isSubmitting ? t('saving_button') : t('save_attendance_button')}</Button>
-                                    )}
-                                </div>
+                                </TableBody>
+                            </Table>
+                            <div className="flex items-center gap-6 p-4 mt-2">
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div><span className="text-sm text-muted-foreground">{t('status_present')}</span></div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div><span className="text-sm text-muted-foreground">{t('status_absent')}</span></div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
                             </div>
                         </>
                     )}
                 </div>
+                <DialogFooter className="pt-4 border-t">
+                     <div className="flex justify-between items-center w-full">
+                        {activePeriod && teacherRate > 0 && (
+                            <div className="text-right">
+                                <p className="text-sm text-muted-foreground">Ushbu dars uchun hisoblangan ish haqi</p>
+                                <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
+                            </div>
+                        )}
+                         <div className="flex-grow"></div>
+                        {isEditable(activePeriod ? activePeriod -1 : undefined) && (
+                            <Button onClick={handleSaveAttendance} disabled={isSubmitting}>{isSubmitting ? t('saving_button') : t('save_attendance_button')}</Button>
+                        )}
+                    </div>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );
