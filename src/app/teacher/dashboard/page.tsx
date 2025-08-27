@@ -6,7 +6,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle } from "lucide-react";
+import { Edit, Users, ArrowRight, BookOpen, AlertTriangle, CalendarCheck, Wallet, CheckCircle, Home } from "lucide-react";
 import { format, startOfMonth, getDay, isAfter, isBefore, set, endOfMonth } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
@@ -406,12 +406,42 @@ export default function TeacherDashboardPage() {
                     )}
                 </CardContent>
             </Card>
+            
+            {teacherGroups.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Yuqori sinflar uchun guruh darslari</CardTitle>
+                        <CardDescription>
+                            Sizning hafta davomidagi moslashuvchan dars jadvalingiz.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {teacherGroups.map(group => (
+                            <div key={group.id} className="p-4 rounded-lg border">
+                                <h3 className="font-bold">{capitalizeWords(group.name)}</h3>
+                                <p className="text-sm text-primary font-semibold">{capitalizeWords(group.subject)}</p>
+                                <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                                {(group.lessons || []).map(lesson => {
+                                    const room = lesson.roomId ? allRooms.find(r => r.id === lesson.roomId) : null;
+                                    return (
+                                        <div key={`${lesson.day}-${lesson.startTime}`} className="flex justify-between items-center">
+                                            <span>{lesson.day}, {lesson.startTime} - {lesson.endTime}</span>
+                                            {room && <span className="flex items-center gap-1.5"><Home className="h-4 w-4" /> {room.number}</span>}
+                                        </div>
+                                    )
+                                })}
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            )}
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Haftalik Dars Jadvali</CardTitle>
+                    <CardTitle>An'anaviy Haftalik Dars Jadvali</CardTitle>
                     <CardDescription>
-                        To'liq dars jadvalingizni ko'rish yoki yashirish.
+                        To'liq dars jadvalingizni ko'rish yoki yashirish. Bu yerda faqat oddiy sinflardagi darslar ko'rsatiladi.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -427,7 +457,6 @@ export default function TeacherDashboardPage() {
             {isWeeklyTimetableVisible && (
                  <TeacherWeeklyTimetable
                     regularTimetable={weeklyTimetable}
-                    groupTimetable={teacherGroups}
                     allClasses={allClasses}
                     allRooms={allRooms}
                 />
@@ -499,3 +528,5 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
+
+    
