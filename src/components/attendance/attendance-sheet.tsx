@@ -45,6 +45,7 @@ export function AttendanceSheet({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [userRole, setUserRole] = useState<'admin' | 'teacher' | 'parent' | null>(null);
+    const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
     const { toast } = useToast();
     const { t } = useTranslation();
 
@@ -98,6 +99,10 @@ export function AttendanceSheet({
 
         try {
             let studentsData: Student[] = [];
+            const settingsDoc = await getDoc(doc(db, "schoolSettings", "main"));
+            if (settingsDoc.exists()) {
+                setSchoolSettings(settingsDoc.data() as SchoolSettings);
+            }
             
             if (groupId) {
                 const groupDoc = await getDoc(doc(db, "studentGroups", groupId));
@@ -171,26 +176,45 @@ export function AttendanceSheet({
         });
     };
 
-    const lessonSalary = useMemo(() => {
-        if (!lesson || !activePeriod || !students.length || !teacherRate) return precalculatedSalary || 0;
-        
+    const { lessonSalary, salaryFormula } = useMemo(() => {
+        if (!lesson || !activePeriod || !students.length) return { lessonSalary: 0, salaryFormula: "" };
+
         const periodIndex = groupId ? 0 : activePeriod - 1;
+        const presentStudents = students.filter(student => (attendance[student.id]?.[periodIndex] || '') === 'present').length;
 
-        const presentStudents = students.filter(student => {
-            const status = attendance[student.id]?.[periodIndex];
-            return status === 'present' || status === 'late';
-        });
-        const presentCount = presentStudents.length;
+        if (groupType === 'major') {
+            const majorSubjectFee = schoolSettings?.majorSubjectFee || 250000;
+            const weekDaysInUz = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            
+            let totalLessonsInMonth = 0;
+            if (groupLessons && groupLessons.length > 0) {
+                 const monthStart = startOfMonth(new Date());
+                 const monthEnd = endOfMonth(new Date());
+                 let currentLoopDate = new Date(monthStart);
+                 while(currentLoopDate <= monthEnd) {
+                    const dayName = weekDaysInUz[getDay(currentLoopDate)];
+                    totalLessonsInMonth += groupLessons.filter(l => l.day === dayName).length;
+                    currentLoopDate.setDate(currentLoopDate.getDate() + 1);
+                 }
+            }
+            
+            if (totalLessonsInMonth === 0) return { lessonSalary: 0, salaryFormula: "O'quvchilar soni yoki darslar soni nolga teng" };
 
-        // The salary is pre-calculated based on full attendance. 
-        // We adjust it based on actual attendance.
-        const fullAttendanceCount = students.length;
-        if (fullAttendanceCount === 0) return 0;
-        
-        const adjustedSalary = (precalculatedSalary || 0) * (presentCount / fullAttendanceCount);
-        return Math.round(adjustedSalary);
+            const feePerLesson = majorSubjectFee / totalLessonsInMonth;
+            const finalSalary = Math.round(feePerLesson * presentStudents);
+            const formula = `${presentStudents} o'quvchi x (${majorSubjectFee.toLocaleString('uz-UZ')} / ${totalLessonsInMonth} dars)`;
+            return { lessonSalary: finalSalary, salaryFormula: formula };
+        }
 
-    }, [attendance, lesson, activePeriod, students, teacherRate, precalculatedSalary, groupId]);
+        // For regular and compulsory lessons
+        if (!teacherRate) return { lessonSalary: 0, salaryFormula: "O'qituvchi stavkasi belgilanmagan" };
+
+        const finalSalary = presentStudents * teacherRate;
+        const formula = `${presentStudents} o'quvchi x ${teacherRate.toLocaleString('uz-UZ')} so'm`;
+        return { lessonSalary: finalSalary, salaryFormula: formula };
+
+    }, [attendance, lesson, activePeriod, students, teacherRate, precalculatedSalary, groupId, groupType, groupLessons, schoolSettings]);
+
 
     const handleSaveAttendance = async () => {
         if (!currentUser || !lesson || !attendanceDocId) {
@@ -413,7 +437,7 @@ export function AttendanceSheet({
                             <div className="flex items-center gap-6 p-4 mt-2">
                                 <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500"></div><span className="text-sm text-muted-foreground">{t('status_present')}</span></div>
                                 <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-red-500/20 border border-red-500"></div><span className="text-sm text-muted-foreground">{t('status_absent')}</span></div>
-                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded-full bg-yellow-500/20 border-yellow-500"></div><span className="text-sm text-muted-foreground">{t('status_late')}</span></div>
                             </div>
                         </>
                     )}
@@ -424,6 +448,7 @@ export function AttendanceSheet({
                             <div className="text-right">
                                 <p className="text-sm text-muted-foreground">Ushbu dars uchun hisoblangan ish haqi</p>
                                 <p className="font-bold text-lg">{lessonSalary.toLocaleString('uz-UZ')} so'm</p>
+                                <p className="text-xs text-muted-foreground">({salaryFormula})</p>
                             </div>
                         )}
                          <div className="flex-grow"></div>
