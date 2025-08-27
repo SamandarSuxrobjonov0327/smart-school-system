@@ -1,3 +1,4 @@
+
 "use client";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,26 +36,18 @@ export function Header() {
                     role = 'teacher';
                 }
             }
-
-            const q = role === 'admin' 
-                ? query(collection(db, "notifications"), where("read", "==", false))
-                : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
+            
+            const q = role === 'admin'
+              ? query(collection(db, "notifications"), where("read", "==", false))
+              : query(collection(db, "notifications"), where("userId", "in", [user.uid, null]));
 
             const unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-                const unread = snapshot.docs.filter(d => {
-                  const data = d.data();
-                  // For teachers/parents, we need to check both their own unread and global unread
-                  if (role !== 'admin') {
-                     // This condition seems complex but it is correct for Firestore's SDK behavior.
-                     // The query returns docs where userId is in [user.uid, null]
-                     // We then filter client-side for the 'read' status.
-                    return !data.read;
-                  }
-                  // Admin query already filters by read: false
-                  return true;
-                }).length;
+                const unread = snapshot.docs.filter(d => !d.data().read).length;
                 setUnreadCount(unread);
+            }, (error) => {
+                console.error(`Error fetching notification count for role ${role}:`, error);
             });
+
             return () => unsubscribeSnapshot();
         } else {
             setUnreadCount(0);
