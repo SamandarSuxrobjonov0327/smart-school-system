@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -49,14 +50,14 @@ export default function TeacherDashboardPage() {
 
     const router = useRouter();
 
-    const handleMissedAttendanceNotification = useCallback(async (lesson: Lesson) => {
-        if (notifiedLessons.has(lesson.key) || !teacherData) {
+    const handleMissedAttendanceNotification = useCallback(async (lesson: Lesson, teacher: Teacher) => {
+        if (notifiedLessons.has(lesson.key) || !teacher) {
             return;
         }
 
         try {
             const { flagForReview } = await attendanceReasoning({
-                teacherId: teacherData.id,
+                teacherId: teacher.id,
                 studentId: 'N/A',
                 lessonTime: lesson.startTime,
                 absenceReason: 'Teacher not present'
@@ -64,11 +65,11 @@ export default function TeacherDashboardPage() {
 
             if (flagForReview) {
                 await createNotification({
-                    title: `Davomat olinmadi: ${capitalizeWords(teacherData.lastName)}`,
-                    description: `${capitalizeWords(teacherData.firstName)} ${capitalizeWords(teacherData.lastName)} ${format(new Date(), 'dd.MM.yyyy')} sanasidagi darsga davomat qilmadi. Maosh hisoblanmadi.`,
+                    title: `Davomat olinmadi: ${capitalizeWords(teacher.lastName)}`,
+                    description: `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)} ${format(new Date(), 'dd.MM.yyyy')} sanasidagi darsga davomat qilmadi. Maosh hisoblanmadi.`,
                     type: 'alert',
                     metadata: {
-                        teacherId: teacherData.id,
+                        teacherId: teacher.id,
                         classId: lesson.classId,
                         date: format(new Date(), 'yyyy-MM-dd'),
                         period: lesson.period,
@@ -76,11 +77,16 @@ export default function TeacherDashboardPage() {
                     }
                 });
                 setNotifiedLessons(prev => new Set(prev).add(lesson.key));
+                 toast({
+                    variant: 'destructive',
+                    title: "Dars o'tkazib yuborildi!",
+                    description: `Siz ${lesson.subject} darsiga davomat olishga ulgurmadingiz. Bu haqida ma'muriyatga xabar berildi.`,
+                });
             }
         } catch (error) {
             console.error("Error creating missed attendance notification:", error);
         }
-    }, [teacherData, notifiedLessons]);
+    }, [notifiedLessons, toast]);
 
     const fetchSalary = useCallback(async (currentUser: FirebaseUser) => {
          const monthStart = startOfMonth(new Date());
@@ -136,8 +142,7 @@ export default function TeacherDashboardPage() {
                         attendedLessonKeys.add(`${group?.id}_${lessonForDay.day}_${lessonForDay.startTime}`);
                      }
                 } else if (data.classId) {
-                     const regularLesson = timetableSnap.docs.find(t => t.id === lessonKey);
-                     if (regularLesson) attendedLessonKeys.add(regularLesson.id);
+                     attendedLessonKeys.add(data.id);
                 }
             });
             setAttendedLessons(attendedLessonKeys);
@@ -172,9 +177,9 @@ export default function TeacherDashboardPage() {
                     if (isAfter(now, endTime) && !attendedLessonKeys.has(entry.id)) {
                         const lesson: Lesson = {
                             key: entry.id, subject: entry.subject, classId: entry.classId, classOrGroupName: "",
-                            startTime: "", endTime: "", period: entry.period, teacherRate: teacherRate, salary: 0,
+                            startTime: timeSlotsEnd[entry.period -1], endTime: "", period: entry.period, teacherRate: teacherRate, salary: 0,
                         };
-                         handleMissedAttendanceNotification(lesson);
+                         handleMissedAttendanceNotification(lesson, teacher);
                     }
                 }
             });
@@ -193,7 +198,7 @@ export default function TeacherDashboardPage() {
                                 key: lessonKey, subject: group.subject, groupId: groupDoc.id, classOrGroupName: "",
                                 startTime: lessonEntry.startTime, endTime: lessonEntry.endTime, teacherRate: teacherRate, salary: 0,
                             };
-                            handleMissedAttendanceNotification(lesson);
+                            handleMissedAttendanceNotification(lesson, teacher);
                         }
                     }
                 });
@@ -214,7 +219,7 @@ export default function TeacherDashboardPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [router, handleMissedAttendanceNotification]);
+    }, []);
     
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -226,12 +231,21 @@ export default function TeacherDashboardPage() {
             }
         });
         return () => unsubscribe();
-    }, [fetchDashboardData, fetchSalary, router]);
+    }, [router]);
 
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const now = new Date();
         const [startHour, startMinute] = lesson.startTime.split(':').map(Number);
         const startTime = set(now, { hours: startHour, minutes: startMinute });
+        
+        if (notifiedLessons.has(lesson.key)) {
+            toast({
+                variant: 'destructive',
+                title: "Vaqt o'tib ketgan",
+                description: "Bu darsga davomat olish muddati tugagan va bu haqda ma'muriyatga xabar berilgan."
+            });
+            return;
+        }
 
         if (isAfter(now, startTime)) {
             setSelectedLesson(lesson);
@@ -242,7 +256,7 @@ export default function TeacherDashboardPage() {
                 description: "Davomatni faqat dars vaqtida yoki darsdan keyin olishingiz mumkin."
             });
         }
-    }, [toast]);
+    }, [toast, notifiedLessons]);
 
     const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
