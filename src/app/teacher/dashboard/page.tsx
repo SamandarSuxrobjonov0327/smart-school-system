@@ -38,7 +38,6 @@ type Lesson = {
 };
 
 const dayMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const lessonDurationMinutes = 45;
 const timeSlots = [ "08:20", "09:15", "10:10", "11:05", "12:50", "13:45", "14:40", "15:35" ];
 const DEFAULT_MAJOR_SUBJECT_FEE_PER_MONTH = 250000;
 
@@ -133,6 +132,8 @@ export default function TeacherDashboardPage() {
                 const classData = { id: classDoc.id, studentCount: counts[classDoc.id] || 0, ...classDoc.data() } as Class & { studentCount: number };
                 setTeacherClass(classData);
             }
+
+            const lessonDurationMinutes = 45;
 
             const todayLessons: Lesson[] = [];
             teacherTimetable.filter(entry => entry.day === dayName).forEach(entry => {
@@ -528,5 +529,3 @@ export default function TeacherDashboardPage() {
         </div>
     );
 }
-
-    
