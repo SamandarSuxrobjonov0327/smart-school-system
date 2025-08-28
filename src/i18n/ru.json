@@ -35,6 +35,7 @@
     "sidebar_admissions": "Приемная",
     "sidebar_treasury": "Казна",
     "sidebar_announcements": "Объявления",
+    "sidebar_dormitory": "Общежитие",
     "sidebar_settings": "Настройки",
 
     "search_placeholder": "Поиск...",
@@ -129,7 +130,7 @@
 
     "payroll_title": "Зарплата",
     "generate_report_title": "Создать отчет о зарплате",
-    "generate_report_description": "Выберите месяц и год для создания отчета о зарплате на основе проведенных уроков и посещаемости учеников.",
+    "generate_report_description": "Выберите месяц и год для создания отчета о зарплаate на основе проведенных уроков и посещаемости учеников.",
     "label_year": "Год",
     "select_year_placeholder": "Выберите год",
     "label_month": "Месяц",
@@ -204,5 +205,7 @@
     "confirming_button": "Подтверждение...",
     "payment_success_title": "Платеж успешен!",
     "payment_success_description": "Платеж на сумму {amount} сум для {studentName} был принят.",
-    "payment_error_description": "Произошла ошибка при проведении платежа."
+    "payment_error_description": "Произошла ошибка при проведении платежа.",
+
+    "dormitory_title": "Управление общежитием"
 }

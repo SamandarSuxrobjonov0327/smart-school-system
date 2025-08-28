@@ -35,6 +35,7 @@
     "sidebar_admissions": "Qabulxona",
     "sidebar_treasury": "G'azna",
     "sidebar_announcements": "E'lonlar",
+    "sidebar_dormitory": "Yotoqxona",
     "sidebar_settings": "Sozlamalar",
 
     "search_placeholder": "Qidiruv...",
@@ -205,5 +206,7 @@
     "confirming_button": "Tasdiqlanmoqda...",
     "payment_success_title": "To'lov muvaffaqiyatli!",
     "payment_success_description": "{studentName} uchun {amount} so'm to'lov qabul qilindi.",
-    "payment_error_description": "To'lovni amalga oshirishda xatolik yuz berdi."
+    "payment_error_description": "To'lovni amalga oshirishda xatolik yuz berdi.",
+
+    "dormitory_title": "Yotoqxona Boshqaruvi"
 }
