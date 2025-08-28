@@ -1,10 +1,10 @@
+
 "use server";
 
 import { doc, updateDoc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/firebase";
-import type { Notification, Teacher, Class, SalaryGrade, Transaction } from "./types";
+import type { Notification } from "./types";
 
 export async function confirmSalaryCalculation( { notificationId }: { notificationId: string } ) {
     if (!notificationId) {
@@ -44,7 +44,4 @@ export async function confirmSalaryCalculation( { notificationId }: { notificati
     await updateDoc(notificationRef, {
         read: true,
     });
-    
-    // Revalidate the path to update the UI
-    revalidatePath("/unaccounted-lessons");
 }

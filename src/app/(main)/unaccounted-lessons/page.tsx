@@ -2,13 +2,13 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { collection, query, where, onSnapshot, doc, updateDoc, writeBatch, getDoc, getDocs } from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { HandCoins } from "lucide-react";
 
 import { db, auth } from "@/lib/firebase";
-import type { Notification, Teacher, Class, Student, SalaryGrade, Transaction } from "@/lib/types";
+import type { Notification, Teacher, Class } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -88,6 +88,7 @@ export default function UnaccountedLessonsPage() {
                 title: "Muvaffaqiyatli!",
                 description: `${getTeacherName(notification.metadata?.teacherId)} uchun maosh hisoblandi.`
             });
+            // No need to manually refetch, onSnapshot will do it.
         } catch (error) {
             console.error("Error confirming salary calculation:", error);
             toast({
