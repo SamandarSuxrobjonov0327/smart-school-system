@@ -26,6 +26,7 @@ import { createNotification } from "@/ai/flows/create-notification";
 import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const timeSlotsEnd = [
     "09:05", "10:00", "10:55", "11:50",
@@ -221,8 +222,23 @@ export default function TeacherDashboardPage() {
                 const unsubscribeSalary = onSnapshot(q, () => {
                    fetchSalary(currentUser);
                 });
+                
+                const qAlerts = query(
+                    collection(db, "notifications"),
+                    where("type", "==", "alert"),
+                    where("metadata.teacherId", "==", currentUser.uid),
+                    where("read", "==", false)
+                );
+                const unsubscribeAlerts = onSnapshot(qAlerts, (snapshot) => {
+                    const lessons = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Notification))
+                        .sort((a,b) => (b.createdAt as any).toDate() - (a.createdAt as any).toDate());
+                    setUnaccountedLessons(lessons);
+                });
 
-                return () => unsubscribeSalary();
+                return () => {
+                    unsubscribeSalary();
+                    unsubscribeAlerts();
+                };
             } else {
                 router.push('/login');
             }
@@ -233,6 +249,15 @@ export default function TeacherDashboardPage() {
         };
     }, [router, handleMissedAttendanceNotification, notifiedLessons]);
 
+    const totalMissedSalary = useMemo(() => {
+        return unaccountedLessons.reduce((sum, lesson) => sum + (lesson.metadata?.missedSalary || 0), 0);
+    }, [unaccountedLessons]);
+    
+    const getClassName = (classId: string | undefined | null) => {
+        if (!classId) return "Guruh darsi";
+        const foundClass = allClasses.find(c => c.id === classId);
+        return foundClass ? capitalizeWords(foundClass.name) : "Noma'lum sinf";
+    }
 
     const handleLessonClick = useCallback((lesson: Lesson) => {
         const now = new Date();
@@ -286,13 +311,45 @@ export default function TeacherDashboardPage() {
                     icon={Wallet}
                     cardClassName="bg-green-100 dark:bg-green-900/50 border-green-500/50"
                 />
-                 <StatCard
-                    title="Hisoblanmagan darslar soni"
-                    value={isLoading ? <Skeleton className="h-8 w-32" /> : "0"}
-                    icon={FileWarning}
-                    cardClassName="bg-red-100 dark:bg-red-900/50 border-red-500/50"
-                    description="O'z vaqtida davomat olinmagan darslar"
-                />
+                 <Card className="bg-red-100 dark:bg-red-900/50 border-red-500/50">
+                    <CardHeader>
+                        <StatCard
+                            title="Hisoblanmagan darslar uchun jami summa"
+                            value={isLoading ? <Skeleton className="h-8 w-32" /> : `${totalMissedSalary.toLocaleString('uz-UZ')} so'm`}
+                            icon={FileWarning}
+                            description="O'z vaqtida davomat olinmagan darslar"
+                        />
+                    </CardHeader>
+                    {unaccountedLessons.length > 0 && (
+                        <CardContent>
+                            <h4 className="font-semibold mb-2 text-sm">Batafsil ro'yxat:</h4>
+                            <ScrollArea className="h-40">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Sana</TableHead>
+                                            <TableHead>Fan</TableHead>
+                                            <TableHead>Sinf/Guruh</TableHead>
+                                            <TableHead className="text-right">Summa</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {unaccountedLessons.map(lesson => (
+                                            <TableRow key={lesson.id}>
+                                                <TableCell>{lesson.metadata?.date}</TableCell>
+                                                <TableCell>{capitalizeWords(lesson.metadata?.subject || '')}</TableCell>
+                                                <TableCell><Badge variant="secondary">{getClassName(lesson.metadata?.classId)}</Badge></TableCell>
+                                                <TableCell className="text-right font-semibold text-destructive">
+                                                   - {(lesson.metadata?.missedSalary || 0).toLocaleString('uz-UZ')}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </ScrollArea>
+                        </CardContent>
+                    )}
+                </Card>
             </div>
 
             {teacherClass && (
