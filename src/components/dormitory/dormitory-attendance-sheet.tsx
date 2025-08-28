@@ -28,9 +28,9 @@ type AttendanceStatus = "present" | "absent";
 type AttendanceState = Record<string, AttendanceStatus[]>;
 
 const timeSlots = [
-  { name: 'Ertalab', start: 7, end: 8, icon: Sun },
   { name: 'Kunduzgi', start: 17, end: 18, icon: Sunset },
   { name: 'Kechki', start: 20, end: 21, icon: Moon },
+  { name: 'Ertalab', start: 7, end: 8, icon: Sun },
 ];
 
 export function DormitoryAttendanceSheet({ students, isLoading, onAttendanceTaken }: DormitoryAttendanceSheetProps) {
