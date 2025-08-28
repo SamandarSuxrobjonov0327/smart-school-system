@@ -1,7 +1,8 @@
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { collection, query, where, onSnapshot, doc, updateDoc, writeBatch, getDoc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, doc, updateDoc, writeBatch, getDoc, getDocs } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { HandCoins } from "lucide-react";
