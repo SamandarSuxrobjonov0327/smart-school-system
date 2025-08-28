@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { doc, setDoc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import type { Student, AttendanceRecord } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -16,7 +16,8 @@ import { format, setHours, setMinutes, isWithinInterval, isToday, startOfDay } f
 import { capitalizeWords, cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Sun, Sunset, Moon } from "lucide-react";
+import { Sunset, Moon, Sun } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
 
 type DormitoryAttendanceSheetProps = {
     students: Student[];
@@ -95,6 +96,12 @@ export function DormitoryAttendanceSheet({ students, isLoading, onAttendanceTake
     };
 
     const handleSaveAttendance = async (slotIndex: number) => {
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
+            toast({variant: "destructive", title: "Xatolik!", description: "Davomatni saqlash uchun tizimga kirishingiz kerak."});
+            return;
+        }
+
         setIsSubmitting(prev => ({ ...prev, [slotIndex]: true }));
         try {
             const docRef = doc(db, "attendance", attendanceDocId);
@@ -104,7 +111,7 @@ export function DormitoryAttendanceSheet({ students, isLoading, onAttendanceTake
                 date: format(date, 'yyyy-MM-dd'),
                 records: attendance,
                 lastUpdated: new Date().toISOString(),
-                updatedBy: 'admin',
+                updatedBy: currentUser.uid,
             }, { merge: true });
 
             toast({

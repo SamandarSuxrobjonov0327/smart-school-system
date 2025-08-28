@@ -80,15 +80,21 @@ export default function DormitoryPage() {
         const monthStart = startOfMonth(selectedDate);
         const monthEnd = endOfMonth(selectedDate);
         const monthDays = eachDayOfInterval({ start: monthStart, end: monthEnd });
+        const startDateString = format(monthStart, 'yyyy-MM-dd');
+        const endDateString = format(monthEnd, 'yyyy-MM-dd');
 
-        const dateStrings = monthDays.map(day => `dormitory_${format(day, 'yyyy-MM-dd')}`);
-
-        const attendanceQuery = query(collection(db, "attendance"), where('__name__', 'in', dateStrings));
+        const attendanceQuery = query(
+            collection(db, "attendance"), 
+            where('classId', '==', 'dormitory_main'),
+            where("date", ">=", startDateString),
+            where("date", "<=", endDateString)
+        );
         const attendanceSnap = await getDocs(attendanceQuery);
         
         const attendanceData: Record<string, AttendanceRecord> = {};
         attendanceSnap.forEach(doc => {
-            attendanceData[doc.id] = doc.data() as AttendanceRecord;
+            // Use date field to map since ID is not predictable anymore
+            attendanceData[doc.data().date] = doc.data() as AttendanceRecord;
         });
 
         const reportData: any[] = [];
@@ -103,7 +109,7 @@ export default function DormitoryPage() {
         dormitoryStudents.forEach(student => {
             const row: Record<string, string> = { "O'quvchi F.I.Sh.": `${capitalizeWords(student.firstName)} ${capitalizeWords(student.lastName)}` };
             monthDays.forEach(day => {
-                const dayStr = `dormitory_${format(day, 'yyyy-MM-dd')}`;
+                const dayStr = format(day, 'yyyy-MM-dd');
                 const dayRecord = attendanceData[dayStr];
                 
                 timeSlotNames.forEach((slotName, slotIndex) => {
