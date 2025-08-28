@@ -1,9 +1,8 @@
-
 "use client"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList, Landmark, Megaphone } from "lucide-react"
+import { Banknote, Bell, CalendarDays, ChefHat, LogOut, ChevronDown, ClipboardCheck, Home, LayoutDashboard, School, Settings, Users, UserCog, CreditCard, ClipboardList, Landmark, Megaphone, FileWarning } from "lucide-react"
 import { useState, useEffect } from "react"
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 
@@ -146,6 +145,7 @@ export function AppSidebar() {
         { href: "/attendance", label: "sidebar_attendance", icon: ClipboardCheck },
         { href: "/timetable", label: "sidebar_timetable", icon: CalendarDays },
         { href: "/high-school-schedule", label: "Yuqori sinflar jadvali", icon: ClipboardList },
+        { href: "/unaccounted-lessons", label: "Hisoblanmagan darslar", icon: FileWarning },
       ],
     },
     {

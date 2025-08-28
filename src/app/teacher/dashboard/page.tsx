@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -56,29 +55,31 @@ export default function TeacherDashboardPage() {
         setNotifiedLessons(prev => new Set(prev).add(lesson.key));
         
         try {
-            const { flagForReview } = await attendanceReasoning({
+             // We don't need the reasoning anymore for this flow, but the action is what matters.
+             // The reasoning can be simplified or removed from the flow if not needed elsewhere.
+            await attendanceReasoning({
                 teacherId: teacher.id,
-                studentId: 'N/A',
+                studentId: 'N/A', // Not applicable for a whole missed lesson
                 lessonTime: lesson.startTime,
                 absenceReason: 'Teacher not present'
             });
 
-            if (flagForReview) {
-                await createNotification({
-                    title: `Davomat olinmadi: ${capitalizeWords(teacher.lastName)}`,
-                    description: `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)} ${format(new Date(), 'dd.MM.yyyy')} sanasidagi darsga davomat qilmadi. Maosh hisoblanmadi.`,
-                    type: 'alert',
-                    userId: teacher.id, // Also notify the teacher
-                    metadata: {
-                        teacherId: teacher.id,
-                        classId: lesson.classId,
-                        date: format(new Date(), 'yyyy-MM-dd'),
-                        period: lesson.period,
-                        subject: lesson.subject,
-                        missedSalary: lesson.salary,
-                    }
-                });
-            }
+            await createNotification({
+                title: `O'qituvchi davomat qilmadi: ${capitalizeWords(teacher.lastName)}`,
+                description: `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)} ${format(new Date(), 'dd.MM.yyyy')} sanasidagi darsga davomat qilmadi.`,
+                type: 'alert', // This type will be queried by the new admin page
+                read: false, // Unread by default, admin action will mark it as read
+                userId: null, // Admin-facing notification
+                metadata: {
+                    teacherId: teacher.id,
+                    classId: lesson.classId,
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    period: lesson.period,
+                    subject: lesson.subject,
+                    missedSalary: lesson.salary,
+                }
+            });
+            
         } catch (error) {
             console.error("Error creating missed attendance notification:", error);
             // Revert state if API call fails
@@ -91,10 +92,9 @@ export default function TeacherDashboardPage() {
     }, []);
 
     useEffect(() => {
-        const fetchAllData = async (currentUser: FirebaseUser) => {
+        const fetchDashboardData = async (currentUser: FirebaseUser) => {
             setIsLoading(true);
             try {
-                // --- Fetch primary data ---
                 const teacherDocRef = doc(db, "teachers", currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
 
@@ -106,10 +106,9 @@ export default function TeacherDashboardPage() {
                 const teacher = { id: teacherDocSnap.id, ...teacherDocSnap.data() } as Teacher;
                 setTeacherData(teacher);
 
-                // --- Fetch secondary data in parallel ---
                 const [
                     classesSnap, roomsSnap, studentsSnap, salaryGradesSnap, 
-                    groupsSnap, attendanceSnap, timetableSnap, salarySnap
+                    groupsSnap, attendanceSnap, timetableSnap
                 ] = await Promise.all([
                      getDocs(query(collection(db, "classes"))),
                      getDocs(collection(db, "rooms")),
@@ -118,15 +117,7 @@ export default function TeacherDashboardPage() {
                      getDocs(query(collection(db, "studentGroups"), where("teacherId", "==", currentUser.uid))),
                      getDocs(query(collection(db, "attendance"), where("updatedBy", "==", currentUser.uid), where("date", "==", format(new Date(), 'yyyy-MM-dd')))),
                      getDocs(query(collection(db, "timetables"), where("teacherId", "==", currentUser.uid))),
-                     getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"), where("studentId", "==", `manual_salary_${currentUser.uid}`)))
                 ]);
-                
-                // --- Process and set state ---
-                const salaryThisMonth = salarySnap.docs
-                    .map(doc => doc.data() as Transaction)
-                    .filter(transaction => isAfter(new Date(transaction.date), startOfMonth(new Date())))
-                    .reduce((sum, transaction) => sum + transaction.amount, 0);
-                setMonthlySalary(salaryThisMonth);
                 
                 const attendedLessonKeys = new Set<string>();
                 attendanceSnap.forEach(docSnap => {
@@ -157,15 +148,13 @@ export default function TeacherDashboardPage() {
                 setAllSalaryGrades(gradesData);
                 setTeacherGroups(groupsSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as StudentGroup)));
 
-                // --- Automatic Missed Lesson Check ---
                 const teacherRate = gradesData.find(g => g.id === teacher.salaryGradeId)?.rate || 0;
                 const todayName = dayMap[getDay(new Date())];
                 const now = new Date();
                 
-                // Regular lessons
                 timetableSnap.docs.forEach(entryDoc => {
                     const entry = entryDoc.data() as TimetableEntry;
-                    const lessonKey = entryDoc.id; // Use firestore doc id as key
+                    const lessonKey = entryDoc.id; 
                     if (entry.day === todayName && !notifiedLessons.has(lessonKey) && !attendedLessonKeys.has(lessonKey)) {
                         const [endHour, endMinute] = timeSlotsEnd[entry.period - 1].split(':').map(Number);
                         const endTime = set(now, { hours: endHour, minutes: endMinute });
@@ -182,7 +171,6 @@ export default function TeacherDashboardPage() {
                     }
                 });
                 
-                // Group lessons
                 groupsSnap.docs.forEach(groupDoc => {
                     const group = groupDoc.data() as StudentGroup;
                     (group.lessons || []).forEach(lessonEntry => {
@@ -196,7 +184,7 @@ export default function TeacherDashboardPage() {
                                 const lesson: Lesson = {
                                     key: lessonKey, subject: group.subject, groupId: groupDoc.id, classOrGroupName: "",
                                     startTime: lessonEntry.startTime, endTime: lessonEntry.endTime, teacherRate: teacherRate, 
-                                    salary: studentCount * teacherRate // Simplified for now
+                                    salary: studentCount * teacherRate
                                 };
                                 handleMissedAttendanceNotification(lesson, teacher);
                             }
@@ -206,35 +194,43 @@ export default function TeacherDashboardPage() {
 
             } catch (error) {
                 console.error("Error fetching dashboard data:", error);
-                if ((error as any).code === 'permission-denied' || (error as any).code === 'unauthenticated') {
-                    router.push('/login');
-                }
             } finally {
                 setIsLoading(false);
             }
         };
 
+        const fetchSalary = async (currentUser: FirebaseUser) => {
+            const salarySnap = await getDocs(query(collection(db, "transactions"), where("type", "==", "manual_salary_calculation"), where("studentId", "==", `manual_salary_${currentUser.uid}`)));
+             const salaryThisMonth = salarySnap.docs
+                .map(doc => doc.data() as Transaction)
+                .filter(transaction => isAfter(new Date(transaction.date), startOfMonth(new Date())))
+                .reduce((sum, transaction) => sum + transaction.amount, 0);
+            setMonthlySalary(salaryThisMonth);
+        }
+
         const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
-                fetchAllData(currentUser);
+                fetchDashboardData(currentUser);
+                fetchSalary(currentUser);
+
                 const q = query(
-                    collection(db, "notifications"), 
-                    where("type", "==", "alert"), 
-                    where("userId", "==", currentUser.uid),
-                    where("read", "==", false)
+                    collection(db, "transactions"), 
+                    where("type", "==", "manual_salary_calculation"), 
+                    where("studentId", "==", `manual_salary_${currentUser.uid}`)
                 );
-                const unsubscribeNotifications = onSnapshot(q, (snapshot) => {
-                    const alerts = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Notification))
-                        .sort((a,b) => (b.createdAt as any).toDate() - (a.createdAt as any).toDate());
-                    setUnaccountedLessons(alerts);
+                const unsubscribeSalary = onSnapshot(q, () => {
+                   fetchSalary(currentUser);
                 });
-                return () => unsubscribeNotifications();
+
+                return () => unsubscribeSalary();
             } else {
                 router.push('/login');
-                setIsLoading(false);
             }
         });
-        return () => unsubscribeAuth();
+
+        return () => {
+            unsubscribeAuth();
+        };
     }, [router, handleMissedAttendanceNotification, notifiedLessons]);
 
 
@@ -263,24 +259,18 @@ export default function TeacherDashboardPage() {
         }
     }, [toast, notifiedLessons]);
 
-    const handleAttendanceSaved = useCallback((lessonKey: string, lessonSalary: number) => {
+    const handleAttendanceSaved = useCallback((lessonKey: string) => {
         setAttendedLessons(prev => new Set(prev).add(lessonKey));
-        setMonthlySalary(prev => prev + lessonSalary);
     }, []);
     
     const handleCloseAttendanceSheet = useCallback(() => {
         setSelectedLesson(null);
     }, []);
     
-    const totalUnaccountedSalary = useMemo(() => {
-        return unaccountedLessons.reduce((sum, notif) => sum + (notif.metadata?.missedSalary || 0), 0);
-    }, [unaccountedLessons]);
-
-
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title={isLoading ? <Skeleton className="h-8 w-48"/> : `Xush kelibsiz, ${capitalizeWords(teacherData?.firstName || '')}!`}>
-                 {teacherData && <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => auth.currentUser && onAuthStateChanged(auth, u => u && fetchAllData(u))}>
+                 {teacherData && <EditMyProfileDialog teacher={teacherData} onProfileUpdated={() => auth.currentUser && onAuthStateChanged(auth, u => u && fetchDashboardData(u))}>
                     <Button>
                         <Edit className="mr-2 h-4 w-4" />
                         Profilni tahrirlash
@@ -297,46 +287,13 @@ export default function TeacherDashboardPage() {
                     cardClassName="bg-green-100 dark:bg-green-900/50 border-green-500/50"
                 />
                  <StatCard
-                    title="Hisoblanmagan darslar uchun jami summa"
-                    value={isLoading ? <Skeleton className="h-8 w-32" /> : `${totalUnaccountedSalary.toLocaleString('uz-UZ')} so'm`}
+                    title="Hisoblanmagan darslar soni"
+                    value={isLoading ? <Skeleton className="h-8 w-32" /> : "0"}
                     icon={FileWarning}
                     cardClassName="bg-red-100 dark:bg-red-900/50 border-red-500/50"
                     description="O'z vaqtida davomat olinmagan darslar"
                 />
             </div>
-
-            {unaccountedLessons.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                           <CalendarX2 className="w-6 h-6 text-destructive"/>
-                            Hisobga Olinmagan Darslar Ro'yxati
-                        </CardTitle>
-                        <CardDescription>
-                            Quyidagi darslar uchun davomat o'z vaqtida olinmagan va maosh hisoblanmagan.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ScrollArea className="h-48">
-                            <div className="space-y-2">
-                                {unaccountedLessons.map(notif => (
-                                    <div key={notif.id} className="flex justify-between items-center p-3 border rounded-lg">
-                                        <div>
-                                            <p className="font-semibold">{notif.metadata?.subject}</p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {notif.metadata?.date} / {notif.metadata?.period}-dars
-                                            </p>
-                                        </div>
-                                        <Badge variant="destructive">
-                                            - {(notif.metadata?.missedSalary || 0).toLocaleString('uz-UZ')} so'm
-                                        </Badge>
-                                    </div>
-                                ))}
-                            </div>
-                        </ScrollArea>
-                    </CardContent>
-                </Card>
-            )}
 
             {teacherClass && (
                  <Card>
