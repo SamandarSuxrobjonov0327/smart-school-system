@@ -145,6 +145,7 @@ export type Notification = {
     date?: string; // YYYY-MM-DD
     period?: number;
     subject?: string;
+    missedSalary?: number;
   };
 }
 
@@ -183,5 +184,3 @@ export type SchoolSettings = {
     id: 'main';
     majorSubjectFee: number;
 }
-
-    

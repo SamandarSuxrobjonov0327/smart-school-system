@@ -1,15 +1,15 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { doc, getDoc, collection, query, getDocs, where, addDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, collection, query, getDocs, where, addDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { Edit, Users, ArrowRight, Wallet, AlertTriangle } from "lucide-react";
+import { Edit, Users, ArrowRight, Wallet, AlertTriangle, FileWarning, CalendarX2 } from "lucide-react";
 import { isAfter, startOfMonth, format, set, getDay, isToday } from 'date-fns';
 
 import { db, auth } from "@/lib/firebase";
-import type { Teacher, Class, Room, SalaryGrade, Transaction, StudentGroup, TimetableEntry } from "@/lib/types";
+import type { Teacher, Class, Room, SalaryGrade, Transaction, StudentGroup, TimetableEntry, Notification } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +25,8 @@ import { AttendanceSheet } from "@/components/attendance/attendance-sheet";
 import { useToast } from "@/hooks/use-toast";
 import { createNotification } from "@/ai/flows/create-notification";
 import { attendanceReasoning } from "@/ai/flows/attendance-reasoning";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
 
 const timeSlotsEnd = [
     "09:05", "10:00", "10:55", "11:50",
@@ -37,6 +39,7 @@ export default function TeacherDashboardPage() {
     const [teacherClass, setTeacherClass] = useState<Class | null>(null);
     const [teacherGroups, setTeacherGroups] = useState<StudentGroup[]>([]);
     const [monthlySalary, setMonthlySalary] = useState(0);
+    const [unaccountedLessons, setUnaccountedLessons] = useState<Notification[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [allClasses, setAllClasses] = useState<(Class & { studentCount: number })[]>([]);
     const [allRooms, setAllRooms] = useState<Room[]>([]);
@@ -65,12 +68,14 @@ export default function TeacherDashboardPage() {
                     title: `Davomat olinmadi: ${capitalizeWords(teacher.lastName)}`,
                     description: `${capitalizeWords(teacher.firstName)} ${capitalizeWords(teacher.lastName)} ${format(new Date(), 'dd.MM.yyyy')} sanasidagi darsga davomat qilmadi. Maosh hisoblanmadi.`,
                     type: 'alert',
+                    userId: teacher.id, // Also notify the teacher
                     metadata: {
                         teacherId: teacher.id,
                         classId: lesson.classId,
                         date: format(new Date(), 'yyyy-MM-dd'),
                         period: lesson.period,
                         subject: lesson.subject,
+                        missedSalary: lesson.salary,
                     }
                 });
             }
@@ -83,7 +88,7 @@ export default function TeacherDashboardPage() {
                 return newSet;
             });
         }
-    }, []); // No dependencies needed, it's a stable function
+    }, []);
 
     useEffect(() => {
         const fetchAllData = async (currentUser: FirebaseUser) => {
@@ -160,15 +165,17 @@ export default function TeacherDashboardPage() {
                 // Regular lessons
                 timetableSnap.docs.forEach(entryDoc => {
                     const entry = entryDoc.data() as TimetableEntry;
-                    const lessonKey = `${entry.classId}_${format(new Date(), 'yyyy-MM-dd')}_${entry.period}`;
+                    const lessonKey = entryDoc.id; // Use firestore doc id as key
                     if (entry.day === todayName && !notifiedLessons.has(lessonKey) && !attendedLessonKeys.has(lessonKey)) {
                         const [endHour, endMinute] = timeSlotsEnd[entry.period - 1].split(':').map(Number);
                         const endTime = set(now, { hours: endHour, minutes: endMinute });
 
                         if (isAfter(now, endTime)) {
+                             const studentCount = allClassesData.find(c => c.id === entry.classId)?.studentCount || 0;
                             const lesson: Lesson = {
                                 key: lessonKey, subject: entry.subject, classId: entry.classId, classOrGroupName: "",
-                                startTime: timeSlotsEnd[entry.period -1], endTime: "", period: entry.period, teacherRate: teacherRate, salary: 0,
+                                startTime: timeSlotsEnd[entry.period -1], endTime: "", period: entry.period, teacherRate: teacherRate, 
+                                salary: studentCount * teacherRate,
                             };
                              handleMissedAttendanceNotification(lesson, teacher);
                         }
@@ -180,14 +187,16 @@ export default function TeacherDashboardPage() {
                     const group = groupDoc.data() as StudentGroup;
                     (group.lessons || []).forEach(lessonEntry => {
                         const lessonKey = `${groupDoc.id}_${lessonEntry.day}_${lessonEntry.startTime}`;
-                        if (lessonEntry.day === todayName && !notifiedLessons.has(lessonKey) && !attendedLessonKeys.has(lessonKey)) {
+                        if (lessonEntry.day === todayName && !notifiedLessons.has(lessonKey) && !attendedLessons.has(lessonKey)) {
                             const [endHour, endMinute] = lessonEntry.endTime.split(':').map(Number);
                             const endTime = set(now, { hours: endHour, minutes: endMinute });
 
                             if (isAfter(now, endTime)) {
+                                 const studentCount = group.studentIds?.length || 0;
                                 const lesson: Lesson = {
                                     key: lessonKey, subject: group.subject, groupId: groupDoc.id, classOrGroupName: "",
-                                    startTime: lessonEntry.startTime, endTime: lessonEntry.endTime, teacherRate: teacherRate, salary: 0,
+                                    startTime: lessonEntry.startTime, endTime: lessonEntry.endTime, teacherRate: teacherRate, 
+                                    salary: studentCount * teacherRate // Simplified for now
                                 };
                                 handleMissedAttendanceNotification(lesson, teacher);
                             }
@@ -205,15 +214,27 @@ export default function TeacherDashboardPage() {
             }
         };
 
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+        const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
                 fetchAllData(currentUser);
+                const q = query(
+                    collection(db, "notifications"), 
+                    where("type", "==", "alert"), 
+                    where("userId", "==", currentUser.uid),
+                    where("read", "==", false)
+                );
+                const unsubscribeNotifications = onSnapshot(q, (snapshot) => {
+                    const alerts = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Notification))
+                        .sort((a,b) => (b.createdAt as any).toDate() - (a.createdAt as any).toDate());
+                    setUnaccountedLessons(alerts);
+                });
+                return () => unsubscribeNotifications();
             } else {
                 router.push('/login');
                 setIsLoading(false);
             }
         });
-        return () => unsubscribe();
+        return () => unsubscribeAuth();
     }, [router, handleMissedAttendanceNotification, notifiedLessons]);
 
 
@@ -250,6 +271,10 @@ export default function TeacherDashboardPage() {
     const handleCloseAttendanceSheet = useCallback(() => {
         setSelectedLesson(null);
     }, []);
+    
+    const totalUnaccountedSalary = useMemo(() => {
+        return unaccountedLessons.reduce((sum, notif) => sum + (notif.metadata?.missedSalary || 0), 0);
+    }, [unaccountedLessons]);
 
 
     return (
@@ -264,12 +289,54 @@ export default function TeacherDashboardPage() {
             </PageHeader>
             <BirthdayNotification />
             
-            <StatCard
-                title="Shu oydagi jami hisoblangan maoshingiz"
-                value={isLoading ? <Skeleton className="h-8 w-32" /> : `${monthlySalary.toLocaleString('uz-UZ')} so'm`}
-                icon={Wallet}
-                cardClassName="bg-green-100 dark:bg-green-900/50 border-green-500/50"
-             />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <StatCard
+                    title="Shu oydagi jami hisoblangan maoshingiz"
+                    value={isLoading ? <Skeleton className="h-8 w-32" /> : `${monthlySalary.toLocaleString('uz-UZ')} so'm`}
+                    icon={Wallet}
+                    cardClassName="bg-green-100 dark:bg-green-900/50 border-green-500/50"
+                />
+                 <StatCard
+                    title="Hisoblanmagan darslar uchun jami summa"
+                    value={isLoading ? <Skeleton className="h-8 w-32" /> : `${totalUnaccountedSalary.toLocaleString('uz-UZ')} so'm`}
+                    icon={FileWarning}
+                    cardClassName="bg-red-100 dark:bg-red-900/50 border-red-500/50"
+                    description="O'z vaqtida davomat olinmagan darslar"
+                />
+            </div>
+
+            {unaccountedLessons.length > 0 && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                           <CalendarX2 className="w-6 h-6 text-destructive"/>
+                            Hisobga Olinmagan Darslar Ro'yxati
+                        </CardTitle>
+                        <CardDescription>
+                            Quyidagi darslar uchun davomat o'z vaqtida olinmagan va maosh hisoblanmagan.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ScrollArea className="h-48">
+                            <div className="space-y-2">
+                                {unaccountedLessons.map(notif => (
+                                    <div key={notif.id} className="flex justify-between items-center p-3 border rounded-lg">
+                                        <div>
+                                            <p className="font-semibold">{notif.metadata?.subject}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {notif.metadata?.date} / {notif.metadata?.period}-dars
+                                            </p>
+                                        </div>
+                                        <Badge variant="destructive">
+                                            - {(notif.metadata?.missedSalary || 0).toLocaleString('uz-UZ')} so'm
+                                        </Badge>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </CardContent>
+                </Card>
+            )}
 
             {teacherClass && (
                  <Card>

@@ -25,6 +25,7 @@ const CreateNotificationInputSchema = z.object({
       date: z.string().optional(), // YYYY-MM-DD
       period: z.number().optional(),
       subject: z.string().optional(),
+      missedSalary: z.number().optional(),
   }).optional()
 });
 export type CreateNotificationInput = z.infer<typeof CreateNotificationInputSchema>;
@@ -58,5 +59,3 @@ const createNotificationFlow = ai.defineFlow(
     }
   }
 );
-
-    
